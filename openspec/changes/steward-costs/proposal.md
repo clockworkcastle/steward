@@ -1,42 +1,51 @@
 ## Why
 
-Steward knows each API's allowance and refuses one action that won't fit, but an app still works out every
-cost itself: how many calls a refresh needs, what a long-running job will use, whether "up to" fits, what a day's plan
-adds up to. Each app does those sums in several places (services, pop-ups, page scripts), each a little differently,
-and none knows what an action really cost last time. Steward should own the arithmetic and the memory; the app
-should only say what it's about to do.
+On a free tier an allowance is small (1,000 calls a day, 500 credits a month), and the API spends it first come,
+first served: a background refresh can use the last calls, and the call that mattered fails later. Steward (0.1)
+keeps the total and refuses what won't fit, but every call counts the same, the app works out every cost itself,
+and Steward only knows what a call cost if the app tells it. Its purpose is to **spend a small allowance on what
+matters**: that needs priorities, costs it can see for itself, and plans.
 
 ## What Changes
 
-- **Actions with declared costs.** An app declares each action of an API once, as *base + per unit x units*, e.g.
-  "forecast refresh: 1 per city", "live feed: 3 per poll + 1 per alert". The app passes the units (only it knows how
-  many cities, how many polls its settings make), Steward does the sums. A cost can be **a range**: at least, likely,
-  at most ("up to 75 calls" when the app only knows the most it can be).
-- **Two ways to run an action**, so nothing overspends:
-  - **all or nothing** (a batch that's no use half done): checked against its most before it starts;
-  - **step by step** (work that can stop at any call): planned on its likely cost, then every call is checked as it
-    goes; low on allowance, the next call is refused at the reserve and the action stops with a warning ("Stopped: 3
-    calls left until it resets").
-- **Measured costs.** Every spend is recorded against its action (and the run it belongs to, e.g. one live feed),
-  tagged with the settings it ran under (a short text the app gives, e.g. "every 2 min, alerts on"). Steward then
-  says what an action really costs ("about 80 per run, last 10") and uses that instead of the declared cost once there
-  are enough runs under the same settings; a big gap from the declared cost is a warning.
-- **Plans.** A list of actions (and when) added up against what's left and the reserve: total, fits or not, to spare;
-  an item after the reset counts against the next period. Batches count at their most, step-by-step work at its
-  likely cost.
-- **Cost lines, number first:** "up to 75 calls · 902 left", "about 80 calls (up to 120)"; `steward.actions(api)`
-  gives each action's cost now (an app's API can serve it; Quartermaster's `GET /api/allowances` does).
+1. **Priorities.** A call or action is essential, normal or background. Thresholds per allowance decide what's still
+   allowed: essential always (it may spend the reserve), normal down to the reserve, background only while plenty is
+   left (default: above 30%). Running low, background work stops first.
+2. **Affordable now? (caches).** `steward.affordable(api, cost, priority)` for work that's optional: a cache refresh
+   runs when there's plenty, is skipped when low (the app serves what it has), and near the reset with lots unused
+   ("use it or lose it") Steward says it's a good time to prefetch. Caching itself stays in the app or Spring.
+3. **A guard on the HTTP client.** `steward.guard(api, priority)` is a `RestClient` interceptor (Spring's): checked
+   before a request is sent, the answer's usage headers read after (an error answer too), the request and answer
+   untouched. Nothing slips past; nothing needs wiring call by call.
+4. **Where each API says its numbers.** An allowance names its headers: ready-made `X_RATELIMIT` and `IETF`
+   (`RateLimit-*`), or its own names (left, limit, reset, this call's cost). The app declares them, beside its vendor
+   code; Steward has no vendor in it.
+5. **Real costs and mismatch warnings.** A call's real cost from the API (its cost header, else left before less
+   after), recorded instead of the declared one. Warnings, as likely misconfiguration: the API's limit isn't the
+   declared one; its count falls faster than our spends (another program on the key, or calls cost more); no usage
+   headers read in the last 20 calls (wrong header names); measured cost far from the declared one. "Left" says how
+   sure it is: from the API (and when), or our count.
+6. **Actions, ranges and plans.** Named actions with declared costs (base + per unit x units, a range "up to"),
+   all-or-nothing (checked at their most) or step-by-step (each call checked, stopping at its threshold with a
+   warning); measured averages per action and settings (last 10 runs); plans added up against what's left
+   ("249 calls · fits · 653 to spare"), items after the reset against the next period.
+7. **Optional: metrics.** Steward's numbers (left, spent, reserve per API) published to Micrometer (Spring's), for
+   anyone's dashboards.
 
-Steward still depends only on the JDK and Spring, and knows nothing of any app's subject: an action is a name, a
-cost and a mode. Settings stay in the app, which turns them into units.
+Steward still depends only on the JDK and Spring (the guard adds `spring-web`), and has no subject words: an action
+is a name, a cost, a mode and a priority. Settings stay in the app, which turns them into units.
 
-Out of scope: metering our own API, cross-machine budgets, forecasting from history beyond averages.
+Out of scope: guarding the app's own API (inbound: `docs/ideas.md`), caching itself, rate limits, budgets shared
+between machines.
 
 ## Capabilities
 
-- **api-allowance**: modified: actions, ranges, modes, measured costs, plans.
+- **api-allowance**: modified: priorities, affordability, the guard, header readers, real costs and warnings,
+  actions, ranges, measured costs, plans.
 
 ## Impact
 
-Steward (new: `Action`, `Cost`, `Plan`; a `steward_spend` table in `steward/schema.sql`), README. Quartermaster's
-`GET /api/allowances` shows actions and serves plans; apps move their cost sums onto it (the betting app first).
+Steward (new: `Priority`, `Headers`, the guard, `Action`, `Cost`, `Plan`; `steward_spend` in `steward/schema.sql`),
+README. Quartermaster: `GET /api/allowances` shows actions, warnings and how sure; a plan endpoint. The betting app
+moves onto it: guards on its two clients, its actions and priorities, the Settings page and pop-ups reading Steward's
+cost lines.

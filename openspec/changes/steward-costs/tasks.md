@@ -1,12 +1,23 @@
-## 1. Steward
+## 1. Priorities and the guard (first: they give Steward its purpose and its numbers)
 
-- [ ] 1.1 `Cost` (base, per unit, range: least / likely / most), `Action` (name, cost, mode: all-or-nothing / step-by-step), declared on an `Allowance`
-- [ ] 1.2 `steward.estimate(api, action, units)`; `spend(api, action, run, cost, call)`; the step-by-step stop at the reserve
-- [ ] 1.3 `steward_spend` in `steward/schema.sql`: each spend (api, action, run, settings, amount, at); averages per action and settings (last 10 runs), drift warning
-- [ ] 1.4 `Plan`: items added up, fits / to spare, the reset; `steward.plan(...)`, `steward.actions(api)`
-- [ ] 1.5 Tests (each scenario below), `StewardBoundaryTest` still green; README; archive
+- [ ] 1.1 `Priority` (essential, normal, background) and per-allowance thresholds; `spend`/`check` take a priority
+- [ ] 1.2 `affordable(api, cost, priority)`, with the "use it or lose it" hint near the reset
+- [ ] 1.3 `Headers` (X_RATELIMIT, IETF, named) on `Allowance`; `guard(api, priority)`: a RestClient interceptor
+- [ ] 1.4 Real costs (cost header, else left before less after); mismatch warnings; "left" from the API or our count
 
-## 2. Quartermaster and the betting app (in their repos)
+## 2. Actions and plans
 
-- [ ] 2.1 Quartermaster: `GET /api/allowances` lists actions; `POST /api/allowances/plan`
-- [ ] 2.2 Betting app: declares its actions; the Settings page and the pop-ups read Steward's cost lines instead of working them out
+- [ ] 2.1 `Cost` (base, per unit, range), `Action` (name, cost, mode, priority); `estimate(api, action, units)`
+- [ ] 2.2 `steward_spend` (api, action, run, settings, amount, at); averages per action and settings; drift warning
+- [ ] 2.3 `Plan`: items added up, fits / to spare, the reset
+- [ ] 2.4 Optional: Micrometer gauges
+
+## 3. Finish (each group: tests first, green, commit)
+
+- [ ] 3.1 README, spec, archive
+
+## 4. In their repos
+
+- [ ] 4.1 Quartermaster: `GET /api/allowances` shows actions, warnings, how sure; a plan endpoint
+- [ ] 4.2 Betting app: guards on The Odds API's and GOAL API's clients, priorities (bet-window odds essential,
+      Refresh Matches background...), its actions; the Settings page and pop-ups read Steward's cost lines

@@ -15,18 +15,5 @@ an app's own endpoints, e.g. "each API key: 1,000 calls a day to /api/forecast/*
 - Rates (5 a second) stay with Bucket4j beside it; Steward keeps the budget.
 - Not for a local single-user app (its only caller is the browser): for an API others call.
 
-## Spending the reserve (priorities)
-
-A reserve that nothing can spend only matters if something else uses the key. Calls should say how much they matter:
-ordinary ones stop at the reserve, essential ones may spend it (e.g. the bet-window odds that a bet depends on, not a
-background refresh). Goes with `steward-costs`.
-
-## Knowing what a call really cost, by itself
-
-Today the caller says what a call cost, and the API's own count (`said`) corrects what's left. Better:
-
-- a `RestClient` interceptor per vendor (`steward.guard("goal-api")`) that checks before sending and reads the answer's
-  headers itself, so nothing needs wiring call by call and nothing slips past;
-- per-vendor header readers (`X-RateLimit-Remaining`, `x-requests-remaining`, `x-requests-last`...);
-- the real cost from the API (its "this call cost" header, else what's left before less after), recorded instead of
-  the declared one, with a warning when they differ.
+Priorities, the guard, real costs, mismatch warnings and cache affordability are now planned in
+`openspec/changes/steward-costs`.

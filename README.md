@@ -1,16 +1,30 @@
 # Steward
 
-**Keeps your app within its API allowances.**
+**Spend a small API allowance on what matters.**
 
-An outside API often comes with an allowance: 1,000 calls a day, 500 credits a month. Go over it and calls fail,
-or cost money. Steward keeps a Spring Boot app within it:
+Steward tracks your app's API usage against the API's own count, puts important calls first, and skips the rest
+when you're running low. It's most useful on **free tiers**, where every call counts: 1,000 calls a day, 500 credits
+a month.
 
-- it **refuses a call before it would overspend** (keeping a reserve spare if you want one);
-- it **records what each call spent**, and takes **the API's own count** when an answer gives one (it wins over ours);
-- it **starts again each period** (a day or a month, UTC);
-- it keeps all of it **in your app's database**, so it survives restarts; an answer that says nothing wipes nothing.
+The API would stop you at its limit anyway, but first come, first served: a background refresh can spend the last
+calls of the day, and the call that mattered fails later. Steward decides what the allowance is spent on before the
+API decides by accident:
 
-It needs only Java 25, Spring and a database. Nothing else.
+- it **refuses a call before it's sent** when the allowance can't take it, saying why;
+- it keeps a **reserve** for what matters most;
+- it **takes the API's own count** when an answer gives one (it wins over ours), and **starts again each period**;
+- it keeps it **in your app's database**, so it survives restarts; an answer that says nothing wipes nothing.
+
+**Coming next** (`openspec/changes/steward-costs`): priorities (essential, normal, background), "is a refresh
+affordable now?" for caches, a guard on your HTTP client so nothing slips past, warnings when its numbers and the
+API's disagree, and plans ("249 calls · fits · 653 to spare").
+
+**Lightweight:** a 17 KB jar, about 300 lines, no dependencies beyond Spring (`spring-jdbc`, Spring Boot's
+auto-configuration), one table in your existing database. Nothing extra to run.
+
+**Not a rate limiter.** A rate limit is speed (10 calls a second: Bucket4j, Resilience4j); an allowance is the total
+(1,000 calls a day). Steward keeps the total in step with the vendor and spends it by priority; use a rate limiter
+beside it if the API has both. Not for budgets shared between machines either: there, an API gateway.
 
 ---
 
@@ -214,12 +228,11 @@ run again, and Steward only ever adds to it.
 
 ## Why it exists
 
-Every app with a paid or rationed API needs this, and nothing official does it: Resilience4j and Bucket4j limit
-**rates** (calls a second), not a **budget** (calls a month) read back from the vendor. If allowances outgrow Steward
-(many users, budgets shared between machines), the next step is a metering service or an API gateway.
-
-**Coming next** (`openspec/changes/steward-costs`): named actions with declared costs ("1 per city"), "up to" ranges,
-costs measured from real runs ("about 80 per match"), and plans checked as a whole ("249 calls · fits · 653 to spare").
+Every app on a rationed API needs this, and nothing we know of does it: rate limiters (Bucket4j, Resilience4j) count
+calls in the app, without the vendor's count or any idea which calls matter; metrics (Micrometer) measure after the
+fact; gateways and metering services are for budgets shared between machines. Steward is the step before those: one
+app, one allowance per API, spent by priority. (In a castle household the steward kept the provisions and decided
+how they were shared out.)
 
 ## Build and contribute
 
