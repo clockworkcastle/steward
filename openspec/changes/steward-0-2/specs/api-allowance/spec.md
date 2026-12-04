@@ -36,10 +36,10 @@ Checked by: `StewardTest`, `RefusedTest`
 - **THEN** the 503 says `Retry-After: 3600`
 
 ### Requirement: The API's answers read
-An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit in its earlier or its current
-structured form, or its own header names); every answer SHALL be read for what's left, the limit, the reset and the
-call's real cost (its cost header, else what was left before less after, else the declared cost), and an interceptor
-on an HTTP client SHALL check each request before it's sent and read each answer, errors included.
+An allowance SHALL say which headers its API gives its numbers in. Every answer SHALL be read for what's left, the
+limit, the reset and the call's real cost (its cost header, else what was left before less after, else the declared
+cost). An interceptor on an HTTP client SHALL check each request before it's sent and read each answer, errors
+included.
 
 Checked by: `PrioritiesTest`, `AllowanceInterceptorTest`, `RateLimitsTest`
 
