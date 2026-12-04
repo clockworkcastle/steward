@@ -2,49 +2,40 @@
 
 *Keeps the provisions and decides how they're shared out.* Part of [Clockwork Castle](https://github.com/clockworkcastle).
 
-**This Java library manages your app's resources and priorities on strictly limited APIs, databases, AI tokens
-and more, so the work that matters goes first.**
-
-**Start:** [Why Steward](#why-steward) · [Install](#install) · [Set up](#set-up)<br>
+**Start:** [Install](#install) · [Set up](#set-up)<br>
 **Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
 [Rate limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **Reference:** [Configuration](#configuration) · [Warnings](#warnings) · [Limitations](#limitations) ·
 [Example projects](#example-projects)
 
-The examples use one made-up football API, introduced in [Set up](#set-up).
-
----
-
-## Why Steward
-
 ### What it is
 
-Steward is a lightweight Java library that manages your resource quotas. It decides how each quota is spent, so the
-work that matters most always has some left. It also tells you what work will cost before you run it, and when
-there's enough to spare to fetch on its own.
+Steward is a lightweight Java library that shares out usage limits. It spends each one on what matters most: when
+it runs low, only important work goes on. And before work starts, it adds up what it will cost (a page that makes 5
+API calls, or a whole day's jobs) and says whether it fits.
 
 For example:
 
 - **API calls:** free tiers can be very restrictive, such as 1,000 calls a day.
 - **Database reads:** a free plan's limit on reads or writes a month.
 - **AI tokens:** a monthly allowance, or a spending cap you set yourself.
-- **Pay-as-you-go services:** a free allowance, then billed per use. Stop before the bill starts, or at a budget you
-  choose.
+- **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
+  the bill starts, or at a budget you choose.
 
 *Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
 
-#### The problem
+### The problem
 
-An API with a limited allowance doesn't know which of your calls matter. It answers every call until the allowance
-runs out, then refuses the next one, whatever it is. So a call that could have waited can use up what an important
-one needed later. And you only find out what a job cost after it has run.
+A usage limit doesn't know which of your work matters. An API answers every call until the allowance runs out, then
+refuses the next one, whatever it is, or keeps going and bills you. So work that could have waited can use up what
+important work needed later. And you only find out what a job cost after it has run.
 
 ### What Steward does
 
 | When | Steward |
 |---|---|
 | Before a call | checks there's enough left at the call's priority; if not, refuses it and says why (nothing is sent) |
-| Running low | keeps calls back for essential work; optional work stops first |
+| Running low | stops work by priority: **optional** work at 30% left, **normal** work at the reserve, and **essential** work may spend everything ([Keep calls for important work](#keep-calls-for-important-work)) |
 | After a call | takes the API's own count from its answer |
 | Before a job | estimates it before anything is sent: "about 132 calls, 6 more fit today" |
 | Before a day's work | adds the jobs up: "309 calls · fits · 593 to spare" |
@@ -79,6 +70,10 @@ sequenceDiagram
   limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
   month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
 - **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
+
+The examples use one made-up football API, introduced in [Set up](#set-up).
+
+---
 
 ## Install
 
