@@ -34,8 +34,8 @@ public interface Allowance {
         return 0;
     }
 
-    /** Background calls stop once less than this share of the limit is left (default 0.3: 30%). */
-    default double backgroundFloor() {
+    /** Optional calls stop once less than this share of the limit is left (default 0.3: 30%). */
+    default double optionalFloor() {
         return 0.3;
     }
 

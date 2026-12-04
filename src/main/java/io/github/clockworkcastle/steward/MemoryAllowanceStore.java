@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Keeps allowances in memory: no database needed, but a restart forgets what was spent. Steward then waits for the
- * API's own count (its next answer's headers, or its usage check) before letting background work spend.
+ * API's own count (its next answer's headers, or its usage check) before letting optional work spend.
  */
 public class MemoryAllowanceStore implements AllowanceStore {
 

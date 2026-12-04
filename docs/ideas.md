@@ -19,7 +19,7 @@ an app's own endpoints, e.g. "each API key: 1,000 calls a day to /api/forecast/*
 
 ## Wait out a 429's Retry-After
 
-After a `429 Too Many Requests`, hold background work on that API until the time its `Retry-After` gives, so an app
+After a `429 Too Many Requests`, hold optional work on that API until the time its `Retry-After` gives, so an app
 doesn't spend its retries on a wall. Normal and essential work would still go (and fail fast) as now.
 
 Priorities, the guard, real costs, mismatch warnings and cache affordability are now planned in

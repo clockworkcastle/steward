@@ -18,11 +18,11 @@ import java.util.function.ToLongFunction;
 
 /**
  * Spends a small API allowance on what matters. It refuses a call before it's sent when the allowance can't take it
- * at the call's priority (background work stops first, normal work at the reserve, essential work may spend it),
+ * at the call's priority (optional work stops first, normal work at the reserve, essential work may spend it),
  * records what calls really cost (from the API's answers when they say), takes the API's own count when it gives one,
  * starts again each period, and keeps it in the database across restarts: an answer that says nothing wipes nothing.
  * It warns when its numbers and the API's disagree, saying how sure it is.
- * <p>Kept in the app's database, or in memory: after a restart in memory it doesn't know what was spent, so background
+ * <p>Kept in the app's database, or in memory: after a restart in memory it doesn't know what was spent, so optional
  * work waits until the API says its count (its next answer, or its usage check: catchUp).
  * <p>Made by StewardAutoConfiguration from the app's Allowance beans; needs only the JDK and Spring.
  */
@@ -58,6 +58,10 @@ public class Steward {
         }
     }
 
+    /** How many more runs of an action fit now, e.g. "about 3 more (81 calls each, 262 left)". */
+    public record Room(long times, long each, long available, String text) {
+    }
+
     /** A call refused because the allowance can't take it (a 503: Steward says why). */
     public static class Refused extends IllegalStateException {
         Refused(String why) {
@@ -81,7 +85,7 @@ public class Steward {
     private final AllowanceStore saved;
     private final Clock clock;
     private final Map<String, Watch> watching = new ConcurrentHashMap<>();
-    /** APIs whose spending isn't known since the start (kept in memory): background work waits for the API's count. */
+    /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
     private final Set<String> unsure = ConcurrentHashMap.newKeySet();
 
     /** What's been noticed about an API's answers since the app started (not kept: patterns are re-learnt). */
@@ -140,8 +144,8 @@ public class Steward {
         long floor = switch (priority) {
             case ESSENTIAL -> 0;
             case NORMAL -> n.reserve();
-            case BACKGROUND -> unsure.contains(api) ? n.left()
-                    : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(api).backgroundFloor()));
+            case OPTIONAL -> unsure.contains(api) ? n.left()
+                    : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(api).optionalFloor()));
         };
         return Math.max(0, n.left() - floor);
     }
@@ -177,8 +181,8 @@ public class Steward {
             String held = switch (priority) {
                 case ESSENTIAL -> "";
                 case NORMAL -> n.reserve() > 0 ? " (" + n.reserve() + " kept spare)" : "";
-                case BACKGROUND -> unsure.contains(api) ? " for background work (it waits for the API's count after a restart)"
-                        : " for background work (it stops below " + Math.round(allowance(api).backgroundFloor() * 100) + "%)";
+                case OPTIONAL -> unsure.contains(api) ? " for optional work (it waits for the API's count after a restart)"
+                        : " for optional work (it stops below " + Math.round(allowance(api).optionalFloor() * 100) + "%)";
             };
             throw new Refused(cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
         }
@@ -364,6 +368,24 @@ public class Steward {
         return new Estimate(fits, cost, can, fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets");
     }
 
+    /**
+     * How many more runs of an action fit now, at its priority: what's left divided by what a run costs (learnt from
+     * its runs under these settings, once there are 3), e.g. "about 3 more (81 calls each, 262 left)". "At least" for
+     * an "up to" action, counted at its most.
+     */
+    public synchronized Room room(Action action, long units, String settings) {
+        Now n = now(action.api());
+        long can = available(action.api(), action.priority());
+        long each = planned(action, units, settings);
+        boolean learnt = action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
+        if (each <= 0) {
+            return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + can + " " + n.unit() + " left)");
+        }
+        long times = can / each;
+        String about = learnt ? "about " : action.upTo() ? "at least " : "";
+        return new Room(times, each, can, about + times + " more (" + each + " " + n.unit() + " each, " + can + " left)");
+    }
+
     /** A plan of actions on this API, to add up before they run. */
     public Plan plan(String api) {
         allowance(api);
@@ -479,7 +501,7 @@ public class Steward {
         Watch w = watching.get(a.api());
         List<Warning> out = new ArrayList<>();
         if (unsure.contains(a.api())) {
-            out.add(new Warning("Not checked since the restart: background work waits until the API says its count.", true));
+            out.add(new Warning("Not checked since the restart: optional work waits until the API says its count.", true));
         }
         if (w == null) {
             return out;

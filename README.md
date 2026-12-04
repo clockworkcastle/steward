@@ -8,7 +8,7 @@ Free tiers are small: 1,000 calls a day, 500 credits a month. The API serves cal
 background job can use up the day and the call that mattered fails. Steward decides what the allowance is spent on.
 
 - **Checks every call before it's sent**, and refuses what won't fit, saying why.
-- **Puts important work first.** Running low, background work stops first.
+- **Puts important work first.** Running low, optional work stops first.
 - **Reads the API's own numbers** from its answers. They win over Steward's count.
 - **Adds up what your app plans to do**: "249 calls · fits · 653 to spare".
 - **Keeps a speed limit** if the API has one too: 10 calls a minute.
@@ -100,7 +100,7 @@ A refused call throws `Steward.Refused` before anything is sent:
 |---|---|
 | Declares the allowance and its actions | Keeps the count, across restarts |
 | Guards its client once | Checks every call, reads every answer |
-| Says what matters: departures `ESSENTIAL`, timetables `BACKGROUND` | Stops background work first |
+| Says what matters: departures `ESSENTIAL`, timetables `OPTIONAL` | Stops optional work first |
 | Turns its settings into units: "every 1 min for an hour" = 60 | Adds it up, says if it fits, learns the real cost |
 | Caches timetables | Says when a refresh is worth it |
 | Shows the cost lines and warnings | Writes them, number first |
@@ -115,11 +115,11 @@ Steward never reads your settings, so it works the same in every app.
 |---|---|---|
 | `ESSENTIAL` | anything's left, the reserve too | departures from the station you're standing at |
 | `NORMAL` (default) | more than the reserve is left | looking up a route |
-| `BACKGROUND` | more than 30% is left | refreshing timetables overnight |
+| `OPTIONAL` | more than 30% is left | refreshing timetables overnight |
 
 ```java
 Steward.at(Priority.ESSENTIAL, () -> trains.get().uri("/departures/{s}", here).retrieve().body(Board.class));
-Steward.at(Priority.BACKGROUND, () -> refreshTimetables());
+Steward.at(Priority.OPTIONAL, () -> refreshTimetables());
 ```
 
 Every guarded call inside counts at that priority.
@@ -147,7 +147,7 @@ Name what your app does, once, with what it costs:
 ```java
 static final Action ROUTE      = Action.of("trains-api", "route", Cost.fixed(2));
 static final Action TIMETABLES = Action.of("trains-api", "timetables", Cost.each(1))   // 1 per station
-        .ranged().at(Priority.BACKGROUND);                                              // up to that many
+        .ranged().at(Priority.OPTIONAL);                                              // up to that many
 static final Action LIVE_BOARD = Action.of("trains-api", "live board", Cost.each(1))   // 1 per refresh
         .stepByStep();
 ```
@@ -162,8 +162,15 @@ static final Action LIVE_BOARD = Action.of("trains-api", "live board", Cost.each
 **Its cost line**, before a button spends anything:
 
 ```java
-steward.estimate(TIMETABLES, 40, null).text();            // "up to 40 calls · 652 left" (background: above 30%)
+steward.estimate(TIMETABLES, 40, null).text();            // "up to 40 calls · 652 left" (optional: above 30%)
 steward.estimate(LIVE_BOARD, 60, "every 1 min").text();   // "about 57 calls · 902 left"
+```
+
+**How many more fit**, e.g. "you can watch about 15 more boards today":
+
+```java
+steward.room(LIVE_BOARD, 60, "every 1 min").text();       // "about 15 more (57 calls each, 902 left)"
+steward.room(LIVE_BOARD, 60, "every 1 min").times();      // 15
 ```
 
 "About" means learnt: once an action has run 3 times under the same settings, its cost is the average of its last 10
@@ -191,7 +198,7 @@ steward.plan("trains-api")
 Timetables barely change: keep them, and refresh only when the allowance can spare it.
 
 ```java
-Steward.Affordable a = steward.affordable("trains-api", 40, Priority.BACKGROUND);
+Steward.Affordable a = steward.affordable("trains-api", 40, Priority.OPTIONAL);
 if (a.yes()) refreshTimetables();                       // plenty left
 if (a.useItOrLoseIt()) refreshTomorrowsTimetables();   // lots unused, and the reset is near
 ```
@@ -269,7 +276,7 @@ steward:
 **In memory**, a restart forgets what was spent:
 
 - Steward catches up from the API's next answer.
-- Until then, background work waits. Normal and essential work go on.
+- Until then, optional work waits. Normal and essential work go on.
 - If the API has a usage endpoint, say how to ask, and it catches up at start-up:
 
 ```java
@@ -350,7 +357,7 @@ List<Departure> board = steward.spend("trains-db", 100, () -> repo.departures(st
 
 Everything else works the same:
 
-- **Priorities:** a traveller's board is `ESSENTIAL`; the nightly stats rebuild is `BACKGROUND`, so it stops first.
+- **Priorities:** a traveller's board is `ESSENTIAL`; the nightly stats rebuild is `OPTIONAL`, so it stops first.
 - **Actions:** `steward.run(STATS_REBUILD, ...)` learns what a rebuild really reads ("about 12,000 reads").
 - **Caches:** reload the timetables only when `affordable(...)` says yes.
 - **The provider's own count:** if it has a usage endpoint, `usage()` reads it (providers often count rows scanned,

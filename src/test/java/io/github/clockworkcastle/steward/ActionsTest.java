@@ -58,6 +58,8 @@ class ActionsTest {
         steward.spent("prices-api", 48);                                                   // 902 to spend
         assertThat(steward.estimate(REFRESH, 6, null).text()).isEqualTo("6 calls · 902 left");
         assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls · 902 left");
+        assertThat(steward.room(REFRESH, 6, null).text()).isEqualTo("150 more (6 calls each, 902 left)");
+        assertThat(steward.room(BACKFILL, 75, null).text()).isEqualTo("at least 12 more (75 calls each, 902 left)");
         assertThat(Cost.each(1).plus(2).total(5)).isEqualTo(7);
         assertThat(Cost.fixed(3).total(40)).isEqualTo(3);
     }
@@ -105,6 +107,8 @@ class ActionsTest {
 
         assertThat(steward.likely(FEED, 30, "every 2 min")).isEqualTo(81);
         assertThat(steward.estimate(FEED, 30, "every 2 min").text()).isEqualTo("about 81 calls · 707 left");
+        assertThat(steward.room(FEED, 30, "every 2 min").text()).isEqualTo("about 8 more (81 calls each, 707 left)");
+        assertThat(steward.room(FEED, 30, "every 2 min").times()).isEqualTo(8);
         assertThat(steward.likely(FEED, 30, "every 5 min")).isEqualTo(90);               // not learnt yet: as declared
         assertThat(steward.estimate(FEED, 30, "every 5 min").text()).isEqualTo("90 calls · 707 left");
     }

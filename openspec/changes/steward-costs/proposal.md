@@ -8,9 +8,9 @@ matters**: that needs priorities, costs it can see for itself, and plans.
 
 ## What Changes
 
-1. **Priorities.** A call or action is essential, normal or background. Thresholds per allowance decide what's still
-   allowed: essential always (it may spend the reserve), normal down to the reserve, background only while plenty is
-   left (default: above 30%). Running low, background work stops first.
+1. **Priorities.** A call or action is essential, normal or optional (was: background). Thresholds per allowance decide what's still
+   allowed: essential always (it may spend the reserve), normal down to the reserve, optional only while plenty is
+   left (default: above 30%). Running low, optional work stops first.
 2. **Affordable now? (caches).** `steward.affordable(api, cost, priority)` for work that's optional: a cache refresh
    runs when there's plenty, is skipped when low (the app serves what it has), and near the reset with lots unused
    ("use it or lose it") Steward says it's a good time to prefetch. Caching itself stays in the app or Spring.

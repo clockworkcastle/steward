@@ -53,10 +53,10 @@ class StewardGuardTest {
         assertThat(steward.now("weather-api").left()).isEqualTo(319);                 // an error answer counts too
         api.verify();
 
-        // running low (300 left: background work stops below 30%): refused before anything's sent (no third request)
+        // running low (300 left: optional work stops below 30%): refused before anything's sent (no third request)
         steward.said("weather-api", 300L, null, null);
-        assertThatThrownBy(() -> Steward.at(Priority.BACKGROUND,
+        assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL,
                 () -> weather.get().uri("http://weather/forecast").retrieve().body(String.class)))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("background work");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("optional work");
     }
 }

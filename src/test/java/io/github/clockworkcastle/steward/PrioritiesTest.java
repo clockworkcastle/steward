@@ -22,7 +22,7 @@ class PrioritiesTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
-    /** 1,000 calls a day, 50 kept spare, background work stops below 30%; says its numbers in X-RateLimit headers. */
+    /** 1,000 calls a day, 50 kept spare, optional work stops below 30%; says its numbers in X-RateLimit headers. */
     static final Allowance WEATHER = new Allowance() {
         public String api() { return "weather-api"; }
         public String label() { return "Example Weather API"; }
@@ -67,14 +67,14 @@ class PrioritiesTest {
     }
 
     @Test
-    void runningLowBackgroundWorkStopsFirstThenNormalAtTheReserve() {
+    void runningLowOptionalWorkStopsFirstThenNormalAtTheReserve() {
         Steward s = at(TEN_AM);
         s.said("weather-api", 320L, null, null);
-        assertThat(s.available("weather-api", Priority.BACKGROUND)).isEqualTo(20);   // stops below 300 (30%)
+        assertThat(s.available("weather-api", Priority.OPTIONAL)).isEqualTo(20);   // stops below 300 (30%)
         assertThat(s.available("weather-api", Priority.NORMAL)).isEqualTo(270);      // stops at the 50 spare
         assertThat(s.available("weather-api", Priority.ESSENTIAL)).isEqualTo(320);   // may spend it all
-        assertThatThrownBy(() -> s.check("weather-api", 21, Priority.BACKGROUND))
-                .hasMessage("21 calls needed, 20 left for background work (it stops below 30%) until it resets");
+        assertThatThrownBy(() -> s.check("weather-api", 21, Priority.OPTIONAL))
+                .hasMessage("21 calls needed, 20 left for optional work (it stops below 30%) until it resets");
         s.said("weather-api", 30L, null, null);
         assertThatThrownBy(() -> s.check("weather-api", 1, Priority.NORMAL)).hasMessageContaining("(50 kept spare)");
         s.check("weather-api", 30, Priority.ESSENTIAL);
@@ -85,7 +85,7 @@ class PrioritiesTest {
         Steward s = at(TEN_AM);
         s.said("weather-api", 320L, null, null);
         assertThat(Steward.priority()).isEqualTo(Priority.NORMAL);
-        assertThatThrownBy(() -> Steward.at(Priority.BACKGROUND, () -> s.spend("weather-api", 25, () -> "cached")))
+        assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL, () -> s.spend("weather-api", 25, () -> "cached")))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(Steward.at(Priority.ESSENTIAL, () -> s.spend("weather-api", 25, () -> "now"))).isEqualTo("now");
     }
@@ -94,13 +94,13 @@ class PrioritiesTest {
     void aCacheRefreshIsAffordableWithPlentyAndAGoodIdeaJustBeforeTheReset() {
         Steward s = at(TEN_AM);
         s.said("weather-api", 900L, null, null);
-        Steward.Affordable now = s.affordable("weather-api", 20, Priority.BACKGROUND);
+        Steward.Affordable now = s.affordable("weather-api", 20, Priority.OPTIONAL);
         assertThat(now.yes()).isTrue();
         assertThat(now.useItOrLoseIt()).isFalse();                                   // 14 hours to go
         Steward late = at(Instant.parse("2026-12-04T22:30:00Z"));                    // 1.5 hours to the reset, 900 unused
-        assertThat(late.affordable("weather-api", 20, Priority.BACKGROUND).useItOrLoseIt()).isTrue();
+        assertThat(late.affordable("weather-api", 20, Priority.OPTIONAL).useItOrLoseIt()).isTrue();
         s.said("weather-api", 310L, null, null);
-        assertThat(s.affordable("weather-api", 20, Priority.BACKGROUND).yes()).isFalse();   // low: serve what's saved
+        assertThat(s.affordable("weather-api", 20, Priority.OPTIONAL).yes()).isFalse();   // low: serve what's saved
     }
 
     @Test

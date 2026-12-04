@@ -52,3 +52,13 @@ Checked by: `ActionsTest`
 #### Scenario: Too much
 - **WHEN** the plan is a 950-call backfill now and 120 after the reset, with 902 to spend
 - **THEN** it reads "950 calls · 48 short · 120 after the reset"
+
+### Requirement: How many more fit
+Steward SHALL say how many more runs of an action fit now at its priority: what's left divided by a run's cost
+(learnt, once there are 3 runs under the same settings; "at least" for an "up to" action, counted at its most).
+
+Checked by: `ActionsTest`
+
+#### Scenario: Watching more
+- **WHEN** "live feed" runs have cost about 81 calls under "every 2 min" and 707 are left to spend
+- **THEN** it reads "about 8 more (81 calls each, 707 left)"

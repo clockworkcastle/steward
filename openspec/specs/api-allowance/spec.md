@@ -60,14 +60,14 @@ Checked by: `StewardTest`
 - **THEN** the estimate reads "12 calls · 488 left"
 
 ### Requirement: Priorities
-Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, background work stops
-below the allowance's background floor (30% of the limit by default).
+Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, optional work stops
+below the allowance's optional floor (30% of the limit by default).
 
 Checked by: `PrioritiesTest`, `StewardGuardTest`
 
 #### Scenario: Running low
 - **WHEN** 320 of 1,000 calls are left, 50 kept spare
-- **THEN** background work may spend 20, normal work 270, essential work 320
+- **THEN** optional work may spend 20, normal work 270, essential work 320
 
 ### Requirement: The API's answers read
 An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit in its earlier or its current structured form, or its own header names); every
@@ -95,7 +95,7 @@ Checked by: `PrioritiesTest`
 
 #### Scenario: Before midnight
 - **WHEN** 900 of 1,000 are left at 22:30 UTC, with the reset at midnight
-- **THEN** a 20-call background refresh is affordable, and it's "use it or lose it"
+- **THEN** a 20-call optional refresh is affordable, and it's "use it or lose it"
 
 ### Requirement: Mismatch warnings
 Steward SHALL warn, saying whether it's certain (the API said it) or possible (a pattern in 3 of the last 5
@@ -164,7 +164,7 @@ Checked by: `ChargesTest`
 
 ### Requirement: In the database or in memory
 Steward SHALL keep allowances in the app's database, or in memory when there's no database or `steward.store` is
-`memory`. Kept in memory, after a start it SHALL let background work spend nothing until the API says its count (an
+`memory`. Kept in memory, after a start it SHALL let optional work spend nothing until the API says its count (an
 answer's headers, or the allowance's usage check, asked once the app has started), warn that it hasn't been checked,
 and treat a new period as unspent.
 
@@ -172,8 +172,8 @@ Checked by: `MemoryStoreTest`, `StewardAutoConfigurationTest`
 
 #### Scenario: Restarted in memory
 - **WHEN** an app restarts with 1,000 calls a day kept in memory, 50 kept spare
-- **THEN** background work may spend 0 and normal work 950, until an answer says 700 are left; then background work may spend 400
+- **THEN** optional work may spend 0 and normal work 950, until an answer says 700 are left; then optional work may spend 400
 
 #### Scenario: A usage endpoint
 - **WHEN** the app starts with an allowance of 500 credits whose usage check says 400 are left
-- **THEN** 400 are left, and background work may spend 250
+- **THEN** 400 are left, and optional work may spend 250
