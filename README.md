@@ -10,7 +10,7 @@ and more, so the work that matters goes first.**
 [How calls are counted](#how-calls-are-counted) · [Rate limits](#rate-limits) · [Warnings](#warnings) ·
 [Limitations](#limitations) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing) · [Example projects](#example-projects)
 
-The examples use one made-up football API, introduced in [Why Steward](#why-steward).
+The examples use one made-up football API, introduced in [Set up](#set-up).
 
 ---
 
@@ -21,26 +21,8 @@ The examples use one made-up football API, introduced in [Why Steward](#why-stew
 Your app uses an API with a free allowance, say 1,000 calls a day. The API answers calls in the order they come. So
 a background job can use up the day, and then the call you actually needed fails.
 
-#### Example: a football API
-
-Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its answers
-carry `X-RateLimit-*` headers saying what's left.
-
-| Endpoint | Gives | Costs | The app keeps it |
-|---|---|---|---|
-| `GET /fixtures/{league}` | this week's fixtures | 1 call | in a cache, for an hour |
-| `GET /results/{league}?season=&page=` | a season's results, a page at a time | 1 call a page | in its own table: a past season never changes |
-| `GET /teams/{id}/squad` | a team's players | 1 call | in a cache, for a week |
-| `GET /matches/{id}/live` | a live match's score and minute | 1 call | not kept: it's live |
-| `GET /matches/{id}/stats` | a live match's stats | 1 call | not kept |
-| `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each | not kept |
-| `GET /usage` | calls left today | free | Steward reads it |
-
-Following a live match refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal, card
-or substitution.
-
-Here, the call that fails would be the live score of the match you're watching, because a background job fetching
-last season's results used up the day first.
+For example: a job fetching last season's results uses up the day at 10am, and at 8pm the call that shows a live
+score fails.
 
 ### What Steward does
 
@@ -49,7 +31,7 @@ Steward sits in your app, between your code and the API, and decides what the al
 - **Before each call**, it checks there's enough left. If not, it refuses the call and says why. Nothing is sent.
 - **Important work goes first.** Some calls are kept spare for essential work, and optional work stops first.
 - **After each call**, it reads what the API says is left. The API's count always wins.
-- **Before you start something**, it estimates the cost: "following a match costs about 132 calls, 6 more fit today".
+- **Before you start something**, it estimates the cost: "about 132 calls, 6 more fit today".
 
 One call, from your code to the API and back:
 
@@ -57,8 +39,8 @@ One call, from your code to the API and back:
 sequenceDiagram
     participant App as Your code
     participant S as Steward
-    participant API as Football Scores API
-    App->>S: GET /matches/42/live (essential)
+    participant API as The API
+    App->>S: a call (essential)
     S->>S: enough left at this priority?
     alt yes
         S->>API: the request
@@ -111,6 +93,24 @@ mvn install
 Three steps: tell Steward about the API's allowance, connect your HTTP client, and handle the odd refused call.
 For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients)
 below. Every option is in [Configuration](#configuration).
+
+### The example: a football app
+
+From here on, every example is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its answers
+carry `X-RateLimit-*` headers saying what's left.
+
+| Endpoint | Gives | Costs | The app keeps it |
+|---|---|---|---|
+| `GET /fixtures/{league}` | this week's fixtures | 1 call | in a cache, for an hour |
+| `GET /results/{league}?season=&page=` | a season's results, a page at a time | 1 call a page | in its own table: a past season never changes |
+| `GET /teams/{id}/squad` | a team's players | 1 call | in a cache, for a week |
+| `GET /matches/{id}/live` | a live match's score and minute | 1 call | not kept: it's live |
+| `GET /matches/{id}/stats` | a live match's stats | 1 call | not kept |
+| `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each | not kept |
+| `GET /usage` | calls left today | free | Steward reads it |
+
+Following a live match refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal, card
+or substitution.
 
 ### 1. Declare an allowance
 
