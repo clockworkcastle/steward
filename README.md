@@ -8,7 +8,7 @@ and more, so the work that matters goes first.**
 **Contents:** [Why Steward](#why-steward) · [Install](#install) · [Set up](#set-up) ·
 [Other clients and resources](#other-clients-and-resources) · [Configuration](#configuration) · [Usage](#usage) ·
 [How calls are counted](#how-calls-are-counted) · [Rate limits](#rate-limits) · [Warnings](#warnings) ·
-[Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing) · [Example projects](#example-projects)
+[Limitations](#limitations) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing) · [Example projects](#example-projects)
 
 ### The example
 
@@ -631,6 +631,19 @@ API said.
 | "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
 | "The API refused a call as its allowance is used up: nothing is sent until …" | the API said no ([When the API refuses a call](#when-the-api-refuses-a-call)) | nothing: it clears at that time |
 | "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
+
+## Limitations
+
+**Steward only knows what the API tells it.** Two cases where that's not enough:
+
+- **Used up, then upgraded.** If the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
+  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if
+  the API has a usage check (`usage()`, asked again once its number is 15 minutes old).
+- **An API that never says its limit**, in its headers or a usage check. Then the limit you declare is all Steward
+  knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
+  settings change it, so a user who upgrades can say so.
+
+And by design, it doesn't share one allowance between several machines, or protect your own server from callers.
 
 ## Storage
 
