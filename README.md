@@ -47,6 +47,25 @@ Steward sits in your app, between your code and the API, and decides what the al
 - **After each call**, it reads what the API says is left. The API's count always wins.
 - **Before you start something**, it estimates the cost: "following a match costs about 132 calls, 6 more fit today".
 
+One call, from your code to the API and back:
+
+```mermaid
+sequenceDiagram
+    participant App as Your code
+    participant S as Steward
+    participant API as Football Scores API
+    App->>S: GET /matches/42/live (essential)
+    S->>S: enough left at this priority?
+    alt yes
+        S->>API: the request
+        API-->>S: the answer + X-RateLimit-Remaining: 587
+        S->>S: keep 587 (the API's own count)
+        S-->>App: the answer
+    else no
+        S-->>App: Steward.Refused: "1 calls needed, 0 left until it resets"
+    end
+```
+
 It's small: one jar, Spring only, and two tables in your database (or none: it can keep its count in memory).
 
 ### What it isn't
@@ -270,6 +289,15 @@ Three priorities say what matters most:
 | `NORMAL` (default) | more than the reserve is left | this week's fixtures |
 | `OPTIONAL` | more than 30% is left | last season's results, as a one-off backfill |
 
+With 1,000 a day, 50 kept spare and optional work stopping at 30%, each priority may spend down to its own line:
+
+```mermaid
+flowchart LR
+    A["1,000 left"] -->|optional work stops at 300| B["300 left"]
+    B -->|normal work stops at 50| C["50 left: the reserve"]
+    C -->|only essential work| D["0 left"]
+```
+
 Wrap work in `Steward.at(...)`. Every call made inside it, however deep in your code, is checked at that priority.
 Calls outside any `Steward.at` are `NORMAL`.
 
@@ -470,6 +498,40 @@ steward.spend("scores-api", 1, () -> client.results(team), r -> r.isEmpty() ? 0 
 ```
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
+
+### When the count can drift
+
+Steward's count is only as good as what it can see. Where the number comes from after each answer:
+
+```mermaid
+flowchart TD
+    A[An answer comes back] --> B{Usage headers?}
+    B -->|yes| C["Keep the API's number<br/>(in sync)"]
+    B -->|no| D["Count it ourselves:<br/>declared cost and charges()"]
+    D --> E["A guess at how the API counts<br/>(can drift)"]
+    E --> F["Corrected only by the API's usage endpoint:<br/>steward.catchUp(...)"]
+    F --> C
+```
+
+What can put it out of step, and what puts it right:
+
+| What happens | API sends usage headers | API sends none |
+|---|---|---|
+| The API doesn't charge for some answers (empty, errors, a free endpoint) | in sync: its header says so | drifts, unless `charges()` matches the API's rules |
+| A call made without Steward (no interceptor on that client) | put right by the next counted answer | drifts until a usage check |
+| Another app uses the same key | put right by the next answer; out of date in between; a warning if it keeps happening | drifts until a usage check |
+| The day or month starts again | in sync | Steward starts again at the declared period |
+| A restart, count kept in memory | the next answer, or the usage check at start-up | the usage check at start-up |
+
+Steward only asks the usage endpoint at start-up (in memory) or when you call `catchUp`. For an API without usage
+headers, or a key another app shares, check it yourself on a schedule:
+
+```java
+@Scheduled(fixedDelay = 15, timeUnit = TimeUnit.MINUTES)
+void checkUsage() {
+    steward.catchUp("scores-api");   // GET /usage: free, and not counted
+}
+```
 
 ## Rate limits
 
