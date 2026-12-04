@@ -98,8 +98,9 @@ below. Every option is in [Configuration](#configuration).
 
 ### The example: a football app
 
-From here on, every example is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its answers
-carry `X-RateLimit-*` headers saying what's left.
+From here on, every example is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its
+answers carry `X-RateLimit-*` headers saying what's left. Football is only there for concrete numbers: swap in your
+own API (weather, maps, an AI model) and everything works the same.
 
 | Endpoint | Gives | Costs | The app keeps it |
 |---|---|---|---|
