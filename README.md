@@ -326,8 +326,37 @@ tables or columns; it never changes or removes them.
 
 ## Not just APIs
 
-Anything with a limit and a period fits: a free database's reads a day, an AI model's tokens a month, texts a day.
-Use `spend` around the work, with your unit (`"reads"`, `"tokens"`).
+Anything with a limit and a period fits: an AI model's tokens a month, emails a day, storage reads, CI minutes, even
+money ("£5 a month", in pence). Declare it with its unit, and spend through Steward around the work.
+
+**Example: a free hosted database** that allows 50,000 row reads a day.
+
+```java
+@Component
+class DatabaseAllowance implements Allowance {
+    public String api()    { return "trains-db"; }
+    public String label()  { return "Hosted database"; }
+    public String unit()   { return "reads"; }
+    public long limit()    { return 50_000; }
+    public Period period() { return Period.DAY; }
+}
+```
+
+Wrap the queries. The cost can come from the answer: here, the rows read.
+
+```java
+List<Departure> board = steward.spend("trains-db", 100, () -> repo.departures(station), List::size);
+```
+
+Everything else works the same:
+
+- **Priorities:** a traveller's board is `ESSENTIAL`; the nightly stats rebuild is `BACKGROUND`, so it stops first.
+- **Actions:** `steward.run(STATS_REBUILD, ...)` learns what a rebuild really reads ("about 12,000 reads").
+- **Caches:** reload the timetables only when `affordable(...)` says yes.
+- **The provider's own count:** if it has a usage endpoint, `usage()` reads it (providers often count rows scanned,
+  not rows returned, so theirs is the truth).
+
+Only HTTP clients have an automatic guard today. For a database, wrap the calls (or a repository's methods) as above.
 
 ## Without Spring Boot, and testing
 
