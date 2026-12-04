@@ -99,7 +99,7 @@ Checked by: `PrioritiesTest`
 
 ### Requirement: Mismatch warnings
 Steward SHALL warn, saying whether it's certain (the API said it) or possible (a pattern in 3 of the last 5
-answers), when the API's limit isn't the declared one, calls cost more than declared, the API's count falls faster
+answers), when the API's limit isn't the declared one, calls cost other than declared, the API's count falls faster
 than its calls, or no usage headers were read in 20 answers; warnings SHALL NOT change what it allows.
 
 Checked by: `PrioritiesTest`

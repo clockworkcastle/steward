@@ -90,8 +90,8 @@ class RateLimitsTest {
         assertThat(n.left()).isEqualTo(15);
         assertThat(n.limit()).isEqualTo(100);                                           // the first policy's
         assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));    // 50,400 s after 10:00
-        assertThat(Steward.parameter("\"default\";r=15;t=23", "t")).isEqualTo("23");
-        assertThat(Steward.parameter("\"default\";r=15", "q")).isNull();
+        assertThat(Headers.parameter("\"default\";r=15;t=23", "t")).isEqualTo("23");
+        assertThat(Headers.parameter("\"default\";r=15", "q")).isNull();
     }
 
     @Test

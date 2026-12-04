@@ -38,7 +38,7 @@ public class StewardGuard implements ClientHttpRequestInterceptor {
         steward.pace(api);          // waits for a free slot, if the API has a speed limit too
         ClientHttpResponse response = execution.execute(request, body);
         if (response.getStatusCode().value() == 429) {
-            steward.refused(api, response.getHeaders()::getFirst);
+            steward.rateLimited(api, response.getHeaders()::getFirst);
         } else {
             int status = response.getStatusCode().value();
             boolean empty = status == 204 || response.getHeaders().getContentLength() == 0;

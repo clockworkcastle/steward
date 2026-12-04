@@ -56,6 +56,39 @@ public record Headers(String left, String limit, String reset, Reset resetIs, St
         return new Headers(left, limit, reset, resetIs, header);
     }
 
+    /** A header's value; "Name;key" is the key parameter of a structured header's first item. */
+    static String value(java.util.function.Function<String, String> header, String name) {
+        if (name == null) {
+            return null;
+        }
+        int semi = name.indexOf(';');
+        if (semi < 0) {
+            return header.apply(name);
+        }
+        String value = header.apply(name.substring(0, semi));
+        return value == null ? null : parameter(value, name.substring(semi + 1));
+    }
+
+    /** A parameter of a structured header's first item: r is 15 in {@code "default";r=15;t=23}. */
+    static String parameter(String value, String key) {
+        for (String part : value.split(",", 2)[0].split(";")) {
+            String p = part.trim();
+            if (p.startsWith(key + "=")) {
+                return p.substring(key.length() + 1).replace("\"", "").trim();
+            }
+        }
+        return null;
+    }
+
+    /** A whole number, or null for none or nonsense. */
+    static Long number(String v) {
+        try {
+            return v == null || v.isBlank() ? null : Long.valueOf(v.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     /** Says anything at all. */
     public boolean any() {
         return left != null || limit != null || reset != null || cost != null;

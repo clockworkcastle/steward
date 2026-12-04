@@ -128,7 +128,7 @@ class PrioritiesTest {
             s.answered("weather-api", headers("X-RateLimit-Remaining", String.valueOf(498 - 2 * i))::get, 1);
         }
         assertThat(s.now("weather-api").warnings()).extracting(Steward.Warning::certain).containsExactly(true, false);
-        assertThat(s.now("weather-api").warnings().get(1).text()).startsWith("Possibly calls cost more than declared: about 2 calls");
+        assertThat(s.now("weather-api").warnings().get(1).text()).startsWith("Possibly calls cost about 2 calls");
     }
 
     @Test

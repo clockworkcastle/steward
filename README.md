@@ -258,7 +258,7 @@ In `steward.now(api).warnings()`. They never change what Steward allows.
 | Warning | Usually means |
 |---|---|
 | "The API says its limit is 500; declared 1000." | the declared limit is wrong |
-| "Possibly calls cost more than declared: about 2 calls each lately." | the declared cost is wrong |
+| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the declared cost is wrong |
 | "Possibly something else is using this key: …" | another program shares the key |
 | "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones |
 | "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers |

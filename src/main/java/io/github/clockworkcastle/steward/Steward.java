@@ -88,7 +88,7 @@ public class Steward {
     /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
     private final Set<String> unsure = ConcurrentHashMap.newKeySet();
     /** Calls refused per API since the start (for metrics). */
-    private final Map<String, AtomicLong> refused = new ConcurrentHashMap<>();
+    private final Map<String, AtomicLong> refusalCounts = new ConcurrentHashMap<>();
 
     /** What's been noticed about an API's answers since the app started (not kept: patterns are re-learnt). */
     private static final class Watch {
@@ -101,13 +101,7 @@ public class Steward {
         int shortWindows;                                     // times it came round again since
     }
 
-    /** Waits between paced calls (tests replace it, to move their clock instead). */
-    interface Waiting {
-        void sleep(Duration d) throws InterruptedException;
-    }
-
-    private final Map<String, Deque<Instant>> paced = new ConcurrentHashMap<>();
-    private Waiting waiting = d -> Thread.sleep(d);
+    private final Pacer pacer;
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
     public Steward(List<Allowance> allowances, AllowanceStore saved) {
@@ -119,6 +113,7 @@ public class Steward {
         allowances.forEach(a -> this.allowances.put(a.api(), a));
         this.saved = saved;
         this.clock = clock;
+        this.pacer = new Pacer(clock);
         if (!saved.keepsAcrossRestarts()) {
             unsure.addAll(this.allowances.keySet());
         }
@@ -172,7 +167,7 @@ public class Steward {
 
     // ---------------------------------------------------------------- spending
 
-    /** Refuses (IllegalStateException: a 503 saying why) a call the allowance can't take now, at the current priority. */
+    /** Refuses (Steward.Refused: a 503 saying why) a call the allowance can't take now, at the current priority. */
     public void check(String api, long cost) {
         check(api, cost, priority());
     }
@@ -254,8 +249,8 @@ public class Steward {
     public synchronized void answered(String api, Function<String, String> header, long declared) {
         Allowance a = allowance(api);
         Headers h = a.headers();
-        Long left = number(read(header, h.left())), limit = number(read(header, h.limit())), cost = number(read(header, h.cost()));
-        Instant reset = resetOf(read(header, h.reset()), h.resetIs());
+        Long left = Headers.number(Headers.value(header, h.left())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
+        Instant reset = resetOf(Headers.value(header, h.reset()), h.resetIs());
         noteReset(a, reset);
         AllowanceStore.Row before = current(a);
         Watch w = watch(api);
@@ -284,49 +279,28 @@ public class Steward {
      * refuses (Refused) one that would wait longer than the pace allows. The guard and spend call it.
      */
     public void pace(String api) {
-        Pace pace = allowance(api).pace();
-        if (!pace.any()) {
-            return;
-        }
-        Deque<Instant> recent = paced.computeIfAbsent(api, k -> new ArrayDeque<>());
-        synchronized (recent) {                                   // waiters queue here, one slot each
-            while (true) {
-                Instant now = clock.instant();
-                while (!recent.isEmpty() && !recent.peekFirst().isAfter(now.minus(pace.per()))) {
-                    recent.removeFirst();
-                }
-                if (recent.size() < pace.calls()) {
-                    recent.addLast(now);
-                    return;
-                }
-                Duration wait = Duration.between(now, recent.peekFirst().plus(pace.per()));
-                if (wait.compareTo(pace.longestWait()) > 0) {
-                    throw refuse(api, "Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s");
-                }
-                try {
-                    waiting.sleep(wait);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new Refused("Stopped while waiting to keep " + pace.text());
-                }
-            }
+        try {
+            pacer.keep(api, allowance(api).pace());
+        } catch (Refused tooFast) {
+            refusalCounts.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
+            throw tooFast;
         }
     }
 
     /** Calls refused on an API since the app started (the allowance couldn't take them, or too fast). */
     public long refusals(String api) {
-        AtomicLong n = refused.get(api);
+        AtomicLong n = refusalCounts.get(api);
         return n == null ? 0 : n.get();
     }
 
     private Refused refuse(String api, String why) {
-        refused.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
+        refusalCounts.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
         return new Refused(why);
     }
 
     /** Waits with this instead of sleeping (tests). */
-    void waitWith(Waiting w) {
-        this.waiting = w;
+    void waitWith(Pacer.Waiting w) {
+        pacer.waiting = w;
     }
 
     // ---------------------------------------------------------------- actions, runs and plans
@@ -364,8 +338,7 @@ public class Steward {
      */
     public synchronized long likely(Action action, long units, String settings) {
         List<Long> runs = runs(action, settings);
-        return runs.size() >= RUNS_NEEDED ? Math.round(runs.stream().mapToLong(Long::longValue).average().orElse(0))
-                : action.cost().total(units);
+        return runs.size() >= RUNS_NEEDED ? average(runs) : action.cost().total(units);
     }
 
     /**
@@ -377,8 +350,7 @@ public class Steward {
         Now n = now(action.api());
         long can = available(action.api(), action.priority());
         long cost = planned(action, units, settings);
-        boolean learnt = action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
-        String amount = (learnt ? "about " : action.upTo() ? "up to " : "") + cost + " " + n.unit();
+        String amount = (learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + cost + " " + n.unit();
         boolean fits = cost <= can;
         return new Estimate(fits, cost, can, fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets");
     }
@@ -392,12 +364,11 @@ public class Steward {
         Now n = now(action.api());
         long can = available(action.api(), action.priority());
         long each = planned(action, units, settings);
-        boolean learnt = action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
         if (each <= 0) {
             return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + can + " " + n.unit() + " left)");
         }
         long times = can / each;
-        String about = learnt ? "about " : action.upTo() ? "at least " : "";
+        String about = learnt(action, settings) ? "about " : action.upTo() ? "at least " : "";
         return new Room(times, each, can, about + times + " more (" + each + " " + n.unit() + " each, " + can + " left)");
     }
 
@@ -420,7 +391,7 @@ public class Steward {
         if (runs.size() < RUNS_NEEDED || declared <= 0) {
             return;
         }
-        long learnt = Math.round(runs.stream().mapToLong(Long::longValue).average().orElse(0));
+        long learnt = average(runs);
         Map<String, String> notes = watch(action.api()).actionCosts;
         if (Math.abs(learnt - declared) * 3 > declared) {
             String under = key(settings).isEmpty() ? "" : " under \"" + settings + "\"";
@@ -429,6 +400,15 @@ public class Steward {
         } else {
             notes.remove(key);
         }
+    }
+
+    /** Whether a step-by-step action's cost is learnt here (3 runs or more under these settings). */
+    private boolean learnt(Action action, String settings) {
+        return action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
+    }
+
+    private static long average(List<Long> runs) {
+        return Math.round(runs.stream().mapToLong(Long::longValue).average().orElse(0));
     }
 
     private List<Long> runs(Action action, String settings) {
@@ -451,11 +431,11 @@ public class Steward {
      * The API refused a call as too fast (429 Too Many Requests): nothing was spent, but what its headers say is still
      * taken (some APIs answer 429 when the allowance itself has run out).
      */
-    public synchronized void refused(String api, Function<String, String> header) {
+    public synchronized void rateLimited(String api, Function<String, String> header) {
         Headers h = allowance(api).headers();
-        Instant reset = resetOf(read(header, h.reset()), h.resetIs());
+        Instant reset = resetOf(Headers.value(header, h.reset()), h.resetIs());
         noteReset(allowance(api), reset);
-        said(api, number(read(header, h.left())), number(read(header, h.limit())), reset);
+        said(api, Headers.number(Headers.value(header, h.left())), Headers.number(Headers.value(header, h.limit())), reset);
     }
 
     /**
@@ -549,9 +529,10 @@ public class Steward {
         }
         long off = w.costs.stream().filter(c -> c[0] != c[1]).count();
         if (w.costs.size() >= DRIFT_SEEN && off >= DRIFT_SEEN) {
-            double avg = w.costs.stream().mapToLong(c -> c[1]).average().orElse(0);
-            out.add(new Warning("Possibly calls cost more than declared: about " + Math.round(avg) + " " + a.unit()
-                    + " each lately.", false));
+            long real = Math.round(w.costs.stream().mapToLong(c -> c[1]).average().orElse(0));
+            long declared = Math.round(w.costs.stream().mapToLong(c -> c[0]).average().orElse(0));
+            out.add(new Warning("Possibly calls cost about " + real + " " + a.unit() + " each lately, not " + declared
+                    + " as declared.", false));
         }
         w.actionCosts.values().stream().sorted().forEach(text -> out.add(new Warning(text, false)));
         if (w.shortWindows >= DRIFT_SEEN) {
@@ -592,38 +573,6 @@ public class Steward {
             w.shortWindows++;
         }
         w.shortReset = reset;
-    }
-
-    /** A header's value; "Name;key" is the key parameter of a structured header's first item. */
-    private static String read(Function<String, String> header, String name) {
-        if (name == null) {
-            return null;
-        }
-        int semi = name.indexOf(';');
-        if (semi < 0) {
-            return header.apply(name);
-        }
-        String value = header.apply(name.substring(0, semi));
-        return value == null ? null : parameter(value, name.substring(semi + 1));
-    }
-
-    /** A parameter of a structured header's first item: r is 15 in {@code "default";r=15;t=23}. */
-    static String parameter(String value, String key) {
-        for (String part : value.split(",", 2)[0].split(";")) {
-            String p = part.trim();
-            if (p.startsWith(key + "=")) {
-                return p.substring(key.length() + 1).replace("\"", "").trim();
-            }
-        }
-        return null;
-    }
-
-    private static Long number(String v) {
-        try {
-            return v == null || v.isBlank() ? null : Long.valueOf(v.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private Instant resetOf(String v, Headers.Reset as) {
