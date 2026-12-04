@@ -109,8 +109,21 @@ class ActionsTest {
         assertThat(steward.estimate(FEED, 30, "every 2 min").text()).isEqualTo("about 81 calls · 707 left");
         assertThat(steward.room(FEED, 30, "every 2 min").text()).isEqualTo("about 8 more (81 calls each, 707 left)");
         assertThat(steward.room(FEED, 30, "every 2 min").times()).isEqualTo(8);
+        assertThat(steward.now("prices-api").warnings()).isEmpty();                     // 81 isn't far from 90
         assertThat(steward.likely(FEED, 30, "every 5 min")).isEqualTo(90);               // not learnt yet: as declared
         assertThat(steward.estimate(FEED, 30, "every 5 min").text()).isEqualTo("90 calls · 707 left");
+    }
+
+    @Test
+    void aLearntCostFarFromTheDeclaredOneWarns() {
+        for (long cost : new long[] {84, 78, 81}) {                                     // declared: 45 x 3 = 135
+            steward.run(FEED, 45, "every 2 min", () -> {
+                steward.spent("prices-api", cost);
+                return null;
+            });
+        }
+        assertThat(steward.now("prices-api").warnings()).extracting(Steward.Warning::text)
+                .containsExactly("Possibly \"live feed\" costs about 81 calls under \"every 2 min\", not 135 as declared.");
     }
 
     @Test

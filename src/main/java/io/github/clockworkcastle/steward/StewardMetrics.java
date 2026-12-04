@@ -1,0 +1,46 @@
+package io.github.clockworkcastle.steward;
+
+import java.util.Locale;
+
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.MeterBinder;
+
+/**
+ * Steward's numbers as Micrometer meters, tagged with the API, for a dashboard (Grafana...) to chart and alert on:
+ * steward.left, steward.spent, steward.limit, steward.available (per priority), steward.warnings and the counter
+ * steward.refused. A Spring Boot app with Micrometer gets them from StewardAutoConfiguration.
+ */
+public class StewardMetrics implements MeterBinder {
+
+    private final Steward steward;
+
+    public StewardMetrics(Steward steward) {
+        this.steward = steward;
+    }
+
+    @Override
+    public void bindTo(MeterRegistry registry) {
+        for (Steward.Now n : steward.all()) {
+            String api = n.api();
+            Tags tags = Tags.of("api", api);
+            Gauge.builder("steward.left", steward, s -> s.now(api).left()).tags(tags).baseUnit(n.unit())
+                    .description("What's left this period").register(registry);
+            Gauge.builder("steward.spent", steward, s -> s.now(api).spent()).tags(tags).baseUnit(n.unit())
+                    .description("What's been spent this period").register(registry);
+            Gauge.builder("steward.limit", steward, s -> s.now(api).limit()).tags(tags).baseUnit(n.unit())
+                    .description("What a period gives").register(registry);
+            for (Priority p : Priority.values()) {
+                Gauge.builder("steward.available", steward, s -> s.available(api, p))
+                        .tags(tags.and("priority", p.name().toLowerCase(Locale.ROOT))).baseUnit(n.unit())
+                        .description("What work at this priority may still spend").register(registry);
+            }
+            Gauge.builder("steward.warnings", steward, s -> s.now(api).warnings().size()).tags(tags)
+                    .description("Warnings: Steward's numbers and the API's disagree").register(registry);
+            FunctionCounter.builder("steward.refused", steward, s -> s.refusals(api)).tags(tags)
+                    .description("Calls refused: the allowance couldn't take them, or too fast").register(registry);
+        }
+    }
+}

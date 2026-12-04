@@ -87,6 +87,8 @@ public class Steward {
     private final Map<String, Watch> watching = new ConcurrentHashMap<>();
     /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
     private final Set<String> unsure = ConcurrentHashMap.newKeySet();
+    /** Calls refused per API since the start (for metrics). */
+    private final Map<String, AtomicLong> refused = new ConcurrentHashMap<>();
 
     /** What's been noticed about an API's answers since the app started (not kept: patterns are re-learnt). */
     private static final class Watch {
@@ -94,6 +96,7 @@ public class Steward {
         final Deque<long[]> costs = new ArrayDeque<>();       // [declared, real], newest last
         final Deque<long[]> drops = new ArrayDeque<>();       // [expected left, the API's left]
         Long saidLimit;
+        final Map<String, String> actionCosts = new ConcurrentHashMap<>();    // per action and settings: learnt far from declared
         Instant shortReset;                                   // the last reset seen within the hour
         int shortWindows;                                     // times it came round again since
     }
@@ -184,7 +187,7 @@ public class Steward {
                 case OPTIONAL -> unsure.contains(api) ? " for optional work (it waits for the API's count after a restart)"
                         : " for optional work (it stops below " + Math.round(allowance(api).optionalFloor() * 100) + "%)";
             };
-            throw new Refused(cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
+            throw refuse(api, cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
         }
     }
 
@@ -298,7 +301,7 @@ public class Steward {
                 }
                 Duration wait = Duration.between(now, recent.peekFirst().plus(pace.per()));
                 if (wait.compareTo(pace.longestWait()) > 0) {
-                    throw new Refused("Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s");
+                    throw refuse(api, "Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s");
                 }
                 try {
                     waiting.sleep(wait);
@@ -308,6 +311,17 @@ public class Steward {
                 }
             }
         }
+    }
+
+    /** Calls refused on an API since the app started (the allowance couldn't take them, or too fast). */
+    public long refusals(String api) {
+        AtomicLong n = refused.get(api);
+        return n == null ? 0 : n.get();
+    }
+
+    private Refused refuse(String api, String why) {
+        refused.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
+        return new Refused(why);
     }
 
     /** Waits with this instead of sleeping (tests). */
@@ -333,6 +347,7 @@ public class Steward {
             T result = ScopedValue.where(PRIORITY, action.priority()).where(RUN, run).call(work::get);
             synchronized (this) {
                 saved.recordRun(action.api(), action.name(), key(settings), run.spent().get(), clock.instant());
+                compareWithDeclared(action, units, settings);
             }
             return new Ran<>(result, run.spent().get(), null);
         } catch (Refused low) {
@@ -395,6 +410,25 @@ public class Steward {
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
     long planned(Action action, long units, String settings) {
         return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.cost().total(units) : likely(action, units, settings);
+    }
+
+    /** Notes (as a possible warning) a learnt cost more than a third away from the declared one. */
+    private void compareWithDeclared(Action action, long units, String settings) {
+        List<Long> runs = runs(action, settings);
+        String key = action.name() + "\n" + key(settings);
+        long declared = action.cost().total(units);
+        if (runs.size() < RUNS_NEEDED || declared <= 0) {
+            return;
+        }
+        long learnt = Math.round(runs.stream().mapToLong(Long::longValue).average().orElse(0));
+        Map<String, String> notes = watch(action.api()).actionCosts;
+        if (Math.abs(learnt - declared) * 3 > declared) {
+            String under = key(settings).isEmpty() ? "" : " under \"" + settings + "\"";
+            notes.put(key, "Possibly \"" + action.name() + "\" costs about " + learnt + " " + allowance(action.api()).unit()
+                    + under + ", not " + declared + " as declared.");
+        } else {
+            notes.remove(key);
+        }
     }
 
     private List<Long> runs(Action action, String settings) {
@@ -519,6 +553,7 @@ public class Steward {
             out.add(new Warning("Possibly calls cost more than declared: about " + Math.round(avg) + " " + a.unit()
                     + " each lately.", false));
         }
+        w.actionCosts.values().stream().sorted().forEach(text -> out.add(new Warning(text, false)));
         if (w.shortWindows >= DRIFT_SEEN) {
             out.add(new Warning("Possibly these headers are a rate limit's, not the allowance: their reset keeps "
                     + "coming round within the hour.", false));

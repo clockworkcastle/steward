@@ -5,8 +5,10 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -44,6 +46,25 @@ public class StewardAutoConfiguration {
     @ConditionalOnMissingBean
     public Steward steward(ObjectProvider<Allowance> allowances, AllowanceStore saved) {
         return new Steward(allowances.orderedStream().toList(), saved);
+    }
+
+    /** Makes &#64;Spends work on the app's beans. */
+    @Bean
+    @ConditionalOnMissingBean
+    public static SpendsPostProcessor stewardSpends(ObjectProvider<Steward> steward) {
+        return new SpendsPostProcessor(steward);
+    }
+
+    /** Steward's numbers as meters, in an app with Micrometer (Spring Boot binds them to its registry). */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "io.micrometer.core.instrument.binder.MeterBinder")
+    static class Metrics {
+
+        @Bean
+        @ConditionalOnMissingBean
+        StewardMetrics stewardMetrics(Steward steward) {
+            return new StewardMetrics(steward);
+        }
     }
 
     /** Once every bean's ready: catch up what memory doesn't know from the APIs' usage checks. */
