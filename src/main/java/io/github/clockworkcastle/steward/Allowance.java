@@ -44,6 +44,11 @@ public interface Allowance {
         return Headers.NONE;
     }
 
+    /** Which answers it charges for, when its headers don't say (default: every answer). */
+    default Charges charges() {
+        return Charges.ALWAYS;
+    }
+
     /**
      * The API's own count from its usage endpoint, for an API that has one (default: none). Steward asks when it
      * doesn't know (kept in memory, after a restart) and on steward.catchUp(api). Make the call without the guard: a

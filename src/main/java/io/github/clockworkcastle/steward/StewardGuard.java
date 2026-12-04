@@ -13,6 +13,8 @@ import org.springframework.http.client.ClientHttpResponse;
  * every answer, errors too, is read after for the API's numbers and the call's real cost. The request and the answer
  * go through untouched; a request that gets no answer spends nothing, and neither does one refused as too fast
  * (429 Too Many Requests: a rate limit's, which Steward leaves to a rate limiter), though its headers are still read.
+ * An answer the allowance's Charges say is free (an error, or empty: 204 or Content-Length 0) counts 0, unless the
+ * API's headers say otherwise.
  * <pre>
  * RestClient weather = builder.requestInterceptor(new StewardGuard(steward, "prices-api", 1)).build();
  * </pre>
@@ -37,7 +39,10 @@ public class StewardGuard implements ClientHttpRequestInterceptor {
         if (response.getStatusCode().value() == 429) {
             steward.refused(api, response.getHeaders()::getFirst);
         } else {
-            steward.answered(api, response.getHeaders()::getFirst, cost);
+            int status = response.getStatusCode().value();
+            boolean empty = status == 204 || response.getHeaders().getContentLength() == 0;
+            boolean free = steward.charges(api).free(status, empty);
+            steward.answered(api, response.getHeaders()::getFirst, free ? 0 : cost);   // the API's headers still win
         }
         return response;
     }

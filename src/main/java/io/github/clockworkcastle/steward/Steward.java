@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 
 /**
  * Spends a small API allowance on what matters. It refuses a call before it's sent when the allowance can't take it
@@ -120,6 +121,11 @@ public class Steward {
         return PRIORITY.isBound() ? PRIORITY.get() : Priority.NORMAL;
     }
 
+    /** Which answers an API charges for (its allowance's Charges). */
+    Charges charges(String api) {
+        return allowance(api).charges();
+    }
+
     /** What a call at this priority may still spend. */
     public synchronized long available(String api, Priority priority) {
         Now n = now(api);
@@ -179,6 +185,17 @@ public class Steward {
         check(api, cost, priority);
         T answer = call.get();
         spent(api, cost);
+        return answer;
+    }
+
+    /**
+     * Runs a call that might cost up to {@code most}, then records what its answer says it cost: e.g. nothing for an
+     * empty list, when only the app can tell. Checked at the most, at the current priority.
+     */
+    public <T> T spend(String api, long most, Supplier<T> call, ToLongFunction<T> cost) {
+        check(api, most, priority());
+        T answer = call.get();
+        spent(api, cost.applyAsLong(answer));
         return answer;
     }
 

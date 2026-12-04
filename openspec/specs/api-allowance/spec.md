@@ -127,6 +127,17 @@ Checked by: `RateLimitsTest`
 - **WHEN** answers at 23:30, 23:35, 23:40 and 23:45 all give a reset of midnight
 - **THEN** there's no warning
 
+### Requirement: What counts
+When an API's headers don't say what a call cost, an allowance SHALL say which answers it charges for (always, not
+errors, not empty answers, or only successful answers with something in them), and the guard SHALL count a free
+answer as 0; a call spent by hand MAY take its cost from its answer.
+
+Checked by: `ChargesTest`
+
+#### Scenario: Only answers with data
+- **WHEN** an API that charges only for answers with data answers a 500, a 204 and a 200 with a body
+- **THEN** 1 call is counted
+
 ### Requirement: In the database or in memory
 Steward SHALL keep allowances in the app's database, or in memory when there's no database or `steward.store` is
 `memory`. Kept in memory, after a start it SHALL let background work spend nothing until the API says its count (an
