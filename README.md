@@ -2,7 +2,8 @@
 
 *Keeps the provisions and decides how they're shared out.* Part of [Clockwork Castle](https://github.com/clockworkcastle).
 
-**Spend a small API allowance on what matters.**
+**This Java library manages your app's resources and priorities on strictly limited APIs, databases, AI tokens
+and more, so the work that matters goes first.**
 
 Free tiers are small: 1,000 calls a day, 500 credits a month. The API serves calls first come, first served, so a
 background job can use up the day and the call that mattered fails. Steward decides what the allowance is spent on.
@@ -12,7 +13,9 @@ background job can use up the day and the call that mattered fails. Steward deci
 - **Reads the API's own numbers** from its answers. They win over Steward's count.
 - **Adds up what your app plans to do**: "249 calls · fits · 653 to spare".
 - **Keeps a speed limit** if the API has one too: 10 calls a minute.
+- **Guards any method** with `@Spends`: database queries, email, AI clients.
 - **Warns** when its numbers and the API's disagree.
+- **Shows its numbers** as Micrometer metrics and at `/actuator/steward`.
 
 Small: one jar, no dependencies beyond Spring, two tables in your database (or none: memory).
 
@@ -26,7 +29,7 @@ Not a full rate limiter, and not for budgets shared between machines.
 
 **Fine-tuning:** [What counts](#what-counts) · [Speed limits](#speed-limits) · [Warnings](#warnings) · [Where it keeps its numbers](#where-it-keeps-its-numbers)
 
-**More:** [Not just APIs](#not-just-apis) · [Without Spring Boot, and testing](#without-spring-boot-and-testing) · [Metrics (planned)](#metrics-planned) · [Why "Steward"?](#why-steward) · [Example projects](#example-projects) · [Build](#build)
+**More:** [Not just APIs](#not-just-apis) · [Without Spring Boot, and testing](#without-spring-boot-and-testing) · [Metrics and /actuator/steward](#metrics-and-actuatorsteward) · [Why "Steward"?](#why-steward) · [Example projects](#example-projects) · [Build](#build)
 
 The examples are a train times app on a made-up **Example Trains API**: 1,000 calls a day, free.
 
@@ -363,7 +366,15 @@ Everything else works the same:
 - **The provider's own count:** if it has a usage endpoint, `usage()` reads it (providers often count rows scanned,
   not rows returned, so theirs is the truth).
 
-Only HTTP clients have an automatic guard today. For a database, wrap the calls (or a repository's methods) as above.
+**Or guard the method itself** with `@Spends`, and every call is checked and counted, as the HTTP guard does:
+
+```java
+@Spends(api = "trains-db", cost = 1)
+public List<Departure> departures(String station) { ... }
+```
+
+It works on any Spring bean's method: a repository, an email sender, an AI client. A call that throws spends
+nothing.
 
 ## Without Spring Boot, and testing
 
@@ -377,10 +388,28 @@ Steward inMemory = new Steward(List.of(new TrainsAllowance()), new MemoryAllowan
 
 In tests, pass a fixed clock: `new Steward(allowances, saved, Clock.fixed(tenAm, ZoneOffset.UTC))`.
 
-## Metrics (planned)
+## Metrics and /actuator/steward
 
-Left, spent and refusals per API, published to Micrometer, so a Grafana dashboard can chart them and alert before a
-free tier runs out.
+**Metrics:** in an app with Micrometer (Spring Boot's), each allowance becomes meters tagged with its `api`, ready
+for a Grafana dashboard and alerts:
+
+| Meter | What it is |
+|---|---|
+| `steward.left`, `steward.spent`, `steward.limit` | this period |
+| `steward.available` (tag `priority`) | what work at each priority may still spend |
+| `steward.refused` | calls refused: too little left, or too fast |
+| `steward.warnings` | how many warnings there are now |
+
+**An endpoint:** in an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, and
+`/actuator/steward/{api}` one. It's read-only, and like any Actuator endpoint it's only served once you expose it:
+
+```yaml
+management:
+  endpoints:
+    web:
+      exposure:
+        include: steward
+```
 
 ## Why "Steward"?
 

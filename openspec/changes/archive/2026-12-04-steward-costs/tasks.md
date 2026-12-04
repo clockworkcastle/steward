@@ -12,15 +12,16 @@
 
 - [x] 2.1 `Cost` (base, per unit), `Action` (name, cost, mode, priority, "up to"); `estimate(action, units, settings)`
 - [x] 2.2 `steward_run` (api, action, settings, cost, at); `run(...)`; averages of the last 10 per action and settings
-- [ ] 2.2b A warning when an action's learnt cost is far from its declared one
+- [x] 2.2b A warning when an action's learnt cost is far from its declared one
 - [x] 2.3 `Plan`: items added up, fits / to spare / short, after the reset
-- [ ] 2.4 Micrometer: left, spent, available per priority, refusals, warnings per API (for Grafana)
+- [x] 2.4 Micrometer: left, spent, available per priority, refusals, warnings per API (for Grafana); `/actuator/steward`
 
 ## 3. Finish (each group: tests first, green, commit)
 
-- [ ] 3.1 README, spec, archive
+- [x] 3.1 README, spec, archive
+- [x] 3.2 Also done here: memory or database, pacing, what counts, `@Spends`, `room`, `OPTIONAL` (was background)
 
-## 4. In their repos
+## 4. In their repos (tracked there)
 
 - [ ] 4.1 Quartermaster: `GET /api/allowances` shows actions, warnings, how sure; a plan endpoint
 - [ ] 4.2 Betting app: guards on The Odds API's and GOAL API's clients, priorities (bet-window odds essential,
