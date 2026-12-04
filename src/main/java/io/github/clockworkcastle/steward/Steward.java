@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -19,7 +20,9 @@ import java.util.function.Supplier;
  * records what calls really cost (from the API's answers when they say), takes the API's own count when it gives one,
  * starts again each period, and keeps it in the database across restarts: an answer that says nothing wipes nothing.
  * It warns when its numbers and the API's disagree, saying how sure it is.
- * <p>Made by StewardAutoConfiguration from the app's Allowance beans; needs only the JDK and Spring's JdbcClient.
+ * <p>Kept in the app's database, or in memory: after a restart in memory it doesn't know what was spent, so background
+ * work waits until the API says its count (its next answer, or its usage check: catchUp).
+ * <p>Made by StewardAutoConfiguration from the app's Allowance beans; needs only the JDK and Spring.
  */
 public class Steward {
 
@@ -53,9 +56,11 @@ public class Steward {
     private static final int HEADERS_MISSED = 20, DRIFT_RUNS = 5, DRIFT_SEEN = 3;
 
     private final Map<String, Allowance> allowances = new LinkedHashMap<>();
-    private final AllowanceRepository saved;
+    private final AllowanceStore saved;
     private final Clock clock;
     private final Map<String, Watch> watching = new ConcurrentHashMap<>();
+    /** APIs whose spending isn't known since the start (kept in memory): background work waits for the API's count. */
+    private final Set<String> unsure = ConcurrentHashMap.newKeySet();
 
     /** What's been noticed about an API's answers since the app started (not kept: patterns are re-learnt). */
     private static final class Watch {
@@ -68,15 +73,18 @@ public class Steward {
     }
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
-    public Steward(List<Allowance> allowances, AllowanceRepository saved) {
+    public Steward(List<Allowance> allowances, AllowanceStore saved) {
         this(allowances, saved, Clock.systemUTC());
     }
 
     /** At this clock's time (tests). */
-    public Steward(List<Allowance> allowances, AllowanceRepository saved, Clock clock) {
+    public Steward(List<Allowance> allowances, AllowanceStore saved, Clock clock) {
         allowances.forEach(a -> this.allowances.put(a.api(), a));
         this.saved = saved;
         this.clock = clock;
+        if (!saved.keepsAcrossRestarts()) {
+            unsure.addAll(this.allowances.keySet());
+        }
     }
 
     // ---------------------------------------------------------------- priorities
@@ -97,7 +105,8 @@ public class Steward {
         long floor = switch (priority) {
             case ESSENTIAL -> 0;
             case NORMAL -> n.reserve();
-            case BACKGROUND -> Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(api).backgroundFloor()));
+            case BACKGROUND -> unsure.contains(api) ? n.left()
+                    : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(api).backgroundFloor()));
         };
         return Math.max(0, n.left() - floor);
     }
@@ -112,7 +121,7 @@ public class Steward {
     /** One allowance now (a new period starts it again). IllegalArgumentException for one not declared. */
     public synchronized Now now(String api) {
         Allowance a = allowance(api);
-        AllowanceRepository.Row r = current(a);
+        AllowanceStore.Row r = current(a);
         long limit = r.limit() != null ? r.limit() : a.limit();
         long left = r.left() != null ? r.left() : Math.max(0, limit - r.spent());
         return new Now(api, a.label(), a.unit(), limit, r.spent(), left, a.reserve(), r.resetsAt(), r.checkedAt(),
@@ -133,7 +142,8 @@ public class Steward {
             String held = switch (priority) {
                 case ESSENTIAL -> "";
                 case NORMAL -> n.reserve() > 0 ? " (" + n.reserve() + " kept spare)" : "";
-                case BACKGROUND -> " for background work (it stops below " + Math.round(allowance(api).backgroundFloor() * 100) + "%)";
+                case BACKGROUND -> unsure.contains(api) ? " for background work (it waits for the API's count after a restart)"
+                        : " for background work (it stops below " + Math.round(allowance(api).backgroundFloor() * 100) + "%)";
             };
             throw new IllegalStateException(cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
         }
@@ -154,8 +164,8 @@ public class Steward {
     /** Records what a call spent (for calls whose cost is known only once they've answered). */
     public synchronized void spent(String api, long cost) {
         Allowance a = allowance(api);
-        AllowanceRepository.Row r = current(a);
-        saved.write(api, new AllowanceRepository.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
+        AllowanceStore.Row r = current(a);
+        saved.write(api, new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
                 r.resetsAt(), r.checkedAt(), r.spent() + cost));
     }
 
@@ -168,11 +178,14 @@ public class Steward {
             return;
         }
         Allowance a = allowance(api);
-        AllowanceRepository.Row r = current(a);
+        AllowanceStore.Row r = current(a);
         if (limit != null) {
             watch(api).saidLimit = limit;
         }
-        saved.write(api, new AllowanceRepository.Row(limit != null ? limit : r.limit(), left != null ? left : r.left(),
+        if (left != null) {
+            unsure.remove(api);
+        }
+        saved.write(api, new AllowanceStore.Row(limit != null ? limit : r.limit(), left != null ? left : r.left(),
                 resetsAt != null ? resetsAt : r.resetsAt(), clock.instant(), r.spent()));
     }
 
@@ -188,7 +201,7 @@ public class Steward {
         Long left = number(read(header, h.left())), limit = number(read(header, h.limit())), cost = number(read(header, h.cost()));
         Instant reset = resetOf(read(header, h.reset()), h.resetIs());
         noteReset(a, reset);
-        AllowanceRepository.Row before = current(a);
+        AllowanceStore.Row before = current(a);
         Watch w = watch(api);
         boolean heard = left != null || limit != null || cost != null || reset != null;
         w.answersWithoutHeaders = h.any() && !heard ? w.answersWithoutHeaders + 1 : 0;
@@ -201,7 +214,10 @@ public class Steward {
         if (limit != null) {
             w.saidLimit = limit;
         }
-        saved.write(api, new AllowanceRepository.Row(limit != null ? limit : before.limit(),
+        if (left != null) {
+            unsure.remove(api);
+        }
+        saved.write(api, new AllowanceStore.Row(limit != null ? limit : before.limit(),
                 left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
                 reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
     }
@@ -215,6 +231,29 @@ public class Steward {
         Instant reset = resetOf(read(header, h.reset()), h.resetIs());
         noteReset(allowance(api), reset);
         said(api, number(read(header, h.left())), number(read(header, h.limit())), reset);
+    }
+
+    /**
+     * Asks the API for its count through the allowance's usage check (Allowance.usage), when it has one: e.g. after a
+     * restart in memory. Not synchronised: the check may call the API.
+     */
+    public void catchUp(String api) {
+        Allowance.Count c = allowance(api).usage();
+        if (c != null) {
+            said(api, c.left(), c.limit(), c.resetsAt());
+        }
+    }
+
+    /** Catches up every API whose spending isn't known (StewardAutoConfiguration calls this at start-up). */
+    public void catchUp() {
+        for (String api : List.copyOf(unsure)) {
+            try {
+                catchUp(api);
+            } catch (RuntimeException e) {          // its next answer will say instead
+                System.getLogger(Steward.class.getName()).log(System.Logger.Level.WARNING,
+                        "Couldn't read " + api + "'s usage: " + e.getClass().getSimpleName());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- showing it
@@ -270,6 +309,9 @@ public class Steward {
     private List<Warning> warnings(Allowance a) {
         Watch w = watching.get(a.api());
         List<Warning> out = new ArrayList<>();
+        if (unsure.contains(a.api())) {
+            out.add(new Warning("Not checked since the restart: background work waits until the API says its count.", true));
+        }
         if (w == null) {
             return out;
         }
@@ -374,11 +416,14 @@ public class Steward {
     }
 
     /** The saved row, started again if its period is over (or a new one if there's none). */
-    private AllowanceRepository.Row current(Allowance a) {
+    private AllowanceStore.Row current(Allowance a) {
         Instant now = clock.instant();
-        AllowanceRepository.Row r = saved.read(a.api()).orElse(null);
+        AllowanceStore.Row r = saved.read(a.api()).orElse(null);
         if (r == null || r.resetsAt() == null || !now.isBefore(r.resetsAt())) {
-            r = new AllowanceRepository.Row(r == null ? null : r.limit(), null, a.period().next(now),
+            if (r != null && r.resetsAt() != null) {
+                unsure.remove(a.api());               // a new period: nothing's been spent in it
+            }
+            r = new AllowanceStore.Row(r == null ? null : r.limit(), null, a.period().next(now),
                     r == null ? null : r.checkedAt(), 0);
             saved.write(a.api(), r);
             Watch w = watching.get(a.api());

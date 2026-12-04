@@ -44,6 +44,19 @@ public interface Allowance {
         return Headers.NONE;
     }
 
+    /**
+     * The API's own count from its usage endpoint, for an API that has one (default: none). Steward asks when it
+     * doesn't know (kept in memory, after a restart) and on steward.catchUp(api). Make the call without the guard: a
+     * usage check is usually free, and the guard would count it.
+     */
+    default Count usage() {
+        return null;
+    }
+
+    /** What an API says about its allowance (null: it doesn't say that). */
+    record Count(Long left, Long limit, Instant resetsAt) {
+    }
+
     /** When an allowance starts again (UTC), unless the API says otherwise. */
     enum Period {
         DAY, MONTH;

@@ -8,12 +8,8 @@ import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Each API's allowance as last known, in steward_allowance (Steward's own table: steward/schema.sql). */
-public class AllowanceRepository {
-
-    /** One API's row: null where nothing's known yet. */
-    public record Row(Long limit, Long left, Instant resetsAt, Instant checkedAt, long spent) {
-    }
+/** Each API's allowance as last known, in the app's database: steward_allowance (Steward's own table: steward/schema.sql). */
+public class AllowanceRepository implements AllowanceStore {
 
     private final JdbcClient db;
 
@@ -33,6 +29,7 @@ public class AllowanceRepository {
         }
     }
 
+    @Override
     public Optional<Row> read(String api) {
         return db.sql("SELECT call_limit, remaining, resets_at, checked_at, spent FROM steward_allowance WHERE api = ?")
                 .param(api)
@@ -41,6 +38,7 @@ public class AllowanceRepository {
                 .optional();
     }
 
+    @Override
     public void write(String api, Row r) {
         db.sql("INSERT INTO steward_allowance (api, call_limit, remaining, resets_at, checked_at, spent) VALUES (?, ?, ?, ?, ?, ?) "
                         + "ON CONFLICT(api) DO UPDATE SET call_limit = excluded.call_limit, remaining = excluded.remaining, "

@@ -27,10 +27,34 @@ class StewardAutoConfigurationTest {
                 .withBean(DataSource.class, () -> ds)
                 .withBean(Allowance.class, () -> StewardTest.WEATHER)
                 .run(context -> {
+                    assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(AllowanceRepository.class);
                     Steward steward = context.getBean(Steward.class);
                     assertThat(steward.all()).extracting(Steward.Now::api).containsExactly("weather-api");
                     steward.spent("weather-api", 3);                                     // its table was made
                     assertThat(steward.now("weather-api").spent()).isEqualTo(3);
                 });
+    }
+
+    @Test
+    void withoutADatabaseItKeepsThemInMemory() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .run(context -> {
+                    assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class);
+                    assertThat(context.getBean(Steward.class).now("usage-api").left()).isEqualTo(400);   // caught up at the start
+                });
+    }
+
+    @Test
+    void storeMemoryKeepsThemInMemoryEvenWithADatabase() {
+        SQLiteDataSource ds = new SQLiteDataSource();
+        ds.setUrl("jdbc:sqlite:" + tmp.resolve("app.db"));
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withPropertyValues("steward.store=memory")
+                .withBean(DataSource.class, () -> ds)
+                .withBean(Allowance.class, () -> StewardTest.WEATHER)
+                .run(context -> assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class));
     }
 }

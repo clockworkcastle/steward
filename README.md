@@ -15,7 +15,8 @@ API decides by accident:
 - it **refuses a call before it's sent** when the allowance can't take it, saying why;
 - it keeps a **reserve** for what matters most;
 - it **takes the API's own count** when an answer gives one (it wins over ours), and **starts again each period**;
-- it keeps it **in your app's database**, so it survives restarts; an answer that says nothing wipes nothing.
+- it keeps it **in your app's database**, so it survives restarts, or **in memory** if you'd rather not (it catches
+  up from the API's own count after a restart); an answer that says nothing wipes nothing.
 
 - **priorities**: running low, background work stops first, normal work at the reserve; essential work may spend it;
 - a **guard on your HTTP client**, so every request is checked and every answer read, and nothing slips past;
@@ -25,7 +26,7 @@ API decides by accident:
 runs, and plans ("249 calls · fits · 653 to spare").
 
 **Lightweight:** a jar under 20 KB, about 350 lines, no dependencies beyond Spring (`spring-jdbc`, Spring Boot's
-auto-configuration), one table in your existing database. Nothing extra to run.
+auto-configuration), one table in your existing database (or none: memory). Nothing extra to run.
 
 **Not a rate limiter.** A rate limit is speed (10 calls a minute); an allowance is the total (1,000 calls a day).
 Steward keeps the total and spends it by priority; for the speed, put a rate limiter beside it ([Rate limits](#rate-limits)).
@@ -67,8 +68,19 @@ Not for budgets shared between machines either: there, an API gateway.
 
 (Not on Maven Central yet: `mvn install` in this folder puts it in your local Maven repository.)
 
-That's all the setup. In a Spring Boot app with a database, Steward's auto-configuration gives you a `Steward` bean,
-keeping every `Allowance` bean you declare, and makes its table if it isn't there.
+That's all the setup. In a Spring Boot app, Steward's auto-configuration gives you a `Steward` bean keeping every
+`Allowance` bean you declare: in your database if the app has one (it makes its table if it isn't there), else in
+memory. To choose:
+
+```yaml
+steward:
+  store: memory     # or database; default auto: the database if there is one
+```
+
+**In memory**, a restart forgets what was spent, so Steward catches up from the API's own count: the first answer's
+headers, or the API's usage check (below) once the app has started. Until it knows, background work waits; normal
+and essential work go on. An API that says nothing (`Headers.NONE`, no usage check) stays that way until its period
+starts again, so keep those in the database.
 
 ## Declare an allowance
 
@@ -116,6 +128,19 @@ class CreditsAllowance implements Allowance {
     public Headers headers() { return Headers.left("x-requests-remaining").withCost("x-requests-last"); }
 }
 ```
+
+**An API with a usage endpoint** (it says what's left when asked, not in every answer): say how to ask, and
+Steward asks when it doesn't know (after a restart in memory) or when you call `steward.catchUp("prices-api")`.
+
+```java
+@Override
+public Count usage() {
+    Usage u = usageClient.get().uri("/account/usage").retrieve().body(Usage.class);   // not through the guard
+    return new Count(u.remaining(), u.limit(), u.resetsAt());                          // null: it doesn't say that
+}
+```
+
+Make that call without the guard (a usage check is usually free, and the guard would count it).
 
 ## Guard your HTTP client
 
@@ -222,6 +247,7 @@ so, and how sure it is:
 | "Possibly calls cost more than declared: about 2 calls each lately." | possible: 3 of the last 5 calls | the declared cost is wrong |
 | "Possibly something else is using this key: the API's count fell 30 more than our calls lately." | possible: 3 answers in a row | another program shares the key |
 | "No usage headers read in the last 20 answers: possibly the wrong header names." | possible | `headers()` names the wrong ones |
+| "Not checked since the restart: background work waits until the API says its count." | certain | kept in memory, restarted, and the API hasn't said its count yet |
 | "Possibly these headers are a rate limit's, not the allowance: their reset keeps coming round within the hour." | possible: it came round 3 times | `headers()` names a per-minute limit's headers |
 
 Warnings never change what Steward does: it keeps trusting the API's count. They're in `steward.now(api).warnings()`;
@@ -322,13 +348,16 @@ in (`"reads"`, `"tokens"`).
 
 ## Without Spring Boot
 
-Steward is plain Java underneath. Give it the allowances and a `JdbcClient` on any database:
+Steward is plain Java underneath. Give it the allowances and a store: a `JdbcClient` on any database, or memory:
 
 ```java
 DataSource ds = ...;                                             // SQLite, H2, PostgreSQL...
 AllowanceRepository saved = new AllowanceRepository(JdbcClient.create(ds));
 saved.createTable();                                             // safe to run again
 Steward steward = new Steward(List.of(new PricesAllowance()), saved);
+
+Steward inMemory = new Steward(List.of(new PricesAllowance()), new MemoryAllowanceStore());
+inMemory.catchUp();                                              // ask the usage checks, after a restart
 ```
 
 ## Testing your app
@@ -348,7 +377,7 @@ Use a temporary SQLite file (or an in-memory database) for `saved`, as Steward's
 
 ## How it keeps its numbers
 
-One row per API in `steward_allowance` (`steward/schema.sql`):
+In the database, one row per API in `steward_allowance` (`steward/schema.sql`); in memory, the same numbers in a map:
 
 | Column | What it is |
 |---|---|

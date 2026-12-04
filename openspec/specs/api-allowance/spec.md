@@ -126,3 +126,19 @@ Checked by: `RateLimitsTest`
 #### Scenario: A day's reset near midnight
 - **WHEN** answers at 23:30, 23:35, 23:40 and 23:45 all give a reset of midnight
 - **THEN** there's no warning
+
+### Requirement: In the database or in memory
+Steward SHALL keep allowances in the app's database, or in memory when there's no database or `steward.store` is
+`memory`. Kept in memory, after a start it SHALL let background work spend nothing until the API says its count (an
+answer's headers, or the allowance's usage check, asked once the app has started), warn that it hasn't been checked,
+and treat a new period as unspent.
+
+Checked by: `MemoryStoreTest`, `StewardAutoConfigurationTest`
+
+#### Scenario: Restarted in memory
+- **WHEN** an app restarts with 1,000 calls a day kept in memory, 50 kept spare
+- **THEN** background work may spend 0 and normal work 950, until an answer says 700 are left; then background work may spend 400
+
+#### Scenario: A usage endpoint
+- **WHEN** the app starts with an allowance of 500 credits whose usage check says 400 are left
+- **THEN** 400 are left, and background work may spend 250

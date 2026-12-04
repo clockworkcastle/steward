@@ -3,7 +3,8 @@
 - A library: depends only on the JDK and Spring (`StewardBoundaryTest`). Nothing of any app or of Quartermaster, and
   no subject words: an allowance is an API's name, a limit and a period; an action is a name, a cost and a mode.
 - Official dependencies only (Spring, Spring Boot and what they manage). Ask before adding anything else.
-- All SQL through `JdbcClient`, in `AllowanceRepository`. The schema is `steward/schema.sql`: only add to it, safe to
+- Allowances are kept through `AllowanceStore`: the database (`AllowanceRepository`) or memory. All SQL through
+  `JdbcClient`, in `AllowanceRepository`. The schema is `steward/schema.sql`: only add to it, safe to
   run again (`CREATE ... IF NOT EXISTS`), because apps also make it with their own migrations.
 - A test with every change. Run `.\run test` from `C:\Users\firei\Projects` (builds Steward, Quartermaster and the apps).
 - Change the spec in `openspec/specs/` in the same commit; a new feature starts as an OpenSpec change.
