@@ -10,9 +10,20 @@ and more, so the work that matters goes first.**
 [How calls are counted](#how-calls-are-counted) · [Rate limits](#rate-limits) · [Warnings](#warnings) ·
 [Limitations](#limitations) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing) · [Example projects](#example-projects)
 
-### The example
+The examples use one made-up football API, introduced in [Why Steward](#why-steward).
 
-Every example here is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its answers
+---
+
+## Why Steward
+
+### The problem
+
+Your app uses an API with a free allowance, say 1,000 calls a day. The API answers calls in the order they come. So
+a background job can use up the day, and then the call you actually needed fails.
+
+#### Example: a football API
+
+Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its answers
 carry `X-RateLimit-*` headers saying what's left.
 
 | Endpoint | Gives | Costs | The app keeps it |
@@ -28,15 +39,8 @@ carry `X-RateLimit-*` headers saying what's left.
 Following a live match refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal, card
 or substitution.
 
----
-
-## Why Steward
-
-### The problem
-
-Your app uses an API with a free allowance: 1,000 calls a day. The API answers calls in the order they come. So a
-background job can use up the day, and then the call you actually needed, the live score of the match you're
-watching, fails.
+Here, the call that fails would be the live score of the match you're watching, because a background job fetching
+last season's results used up the day first.
 
 ### What Steward does
 
