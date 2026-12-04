@@ -48,6 +48,7 @@ one needed later. And you only find out what a job cost after it has run.
 | Before a job | estimates it before anything is sent: "about 132 calls, 6 more fit today" |
 | Before a day's work | adds the jobs up: "309 calls · fits · 593 to spare" |
 | After a job | learns what it really cost, so the next estimate is closer |
+| Before optional work | says whether it's worth the calls now, so your app can fetch on its own (on page load, in a job) instead of behind a button |
 | Any time | shows what's spent, what's left and when it starts again |
 
 One call, from your code to the API and back:
