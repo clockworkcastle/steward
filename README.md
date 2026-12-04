@@ -45,7 +45,10 @@ one needed later. And you only find out what a job cost after it has run.
 | Before a call | checks there's enough left at the call's priority; if not, refuses it and says why (nothing is sent) |
 | Running low | keeps calls back for essential work; optional work stops first |
 | After a call | takes the API's own count from its answer |
-| Before a job | estimates it: "about 132 calls, 6 more fit today" |
+| Before a job | estimates it before anything is sent: "about 132 calls, 6 more fit today" |
+| Before a day's work | adds the jobs up: "309 calls · fits · 593 to spare" |
+| After a job | learns what it really cost, so the next estimate is closer |
+| Any time | shows what's spent, what's left and when it starts again |
 
 One call, from your code to the API and back:
 
