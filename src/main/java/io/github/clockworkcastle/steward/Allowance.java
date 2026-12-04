@@ -7,15 +7,15 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 
 /**
- * An outside API's allowance (a bean of the app's, like ApiKey): how many calls or credits a period gives, and how many
- * to keep spare. Steward keeps the app within it.
+ * A limited resource's allowance, as a bean of the app's: an API's calls or credits, a database's reads, an AI model's
+ * tokens. How many a period gives, how many to keep spare, and how its provider counts. Steward keeps the app within it.
  */
 public interface Allowance {
 
-    /** Its id, the same as its ApiKey's, e.g. "weather-api". */
-    String api();
+    /** Its name, used everywhere else to point at it, e.g. "trains-api" or "trains-db". */
+    String resource();
 
-    /** Its name on the page, e.g. "Example Weather API". */
+    /** Its name on the page, e.g. "Example Trains API". */
     String label();
 
     /** What it counts: "calls" or "credits". */
@@ -56,7 +56,7 @@ public interface Allowance {
 
     /**
      * The API's own count from its usage endpoint, for an API that has one (default: none). Steward asks when it
-     * doesn't know (kept in memory, after a restart) and on steward.catchUp(api). Make the call without the guard: a
+     * doesn't know (kept in memory, after a restart) and on steward.catchUp(resource). Make the call without the guard: a
      * usage check is usually free, and the guard would count it.
      */
     default Count usage() {

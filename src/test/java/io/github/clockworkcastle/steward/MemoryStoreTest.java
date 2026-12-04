@@ -18,7 +18,7 @@ class MemoryStoreTest {
 
     /** 500 credits a month; says nothing in its answers, but has a usage endpoint (here: 400 left). */
     static final Allowance WITH_USAGE_CHECK = new Allowance() {
-        public String api() { return "usage-api"; }
+        public String resource() { return "usage-api"; }
         public String label() { return "Example Usage API"; }
         public String unit() { return "credits"; }
         public long limit() { return 500; }
@@ -27,23 +27,23 @@ class MemoryStoreTest {
     };
 
     Steward started(Clock clock) {
-        return new Steward(List.of(PrioritiesTest.WEATHER, WITH_USAGE_CHECK), new MemoryAllowanceStore(), clock);
+        return new Steward(List.of(PrioritiesTest.TRAINS, WITH_USAGE_CHECK), new MemoryAllowanceStore(), clock);
     }
 
     @Test
     void afterARestartOptionalWorkWaitsForTheApisCount() {
         Steward steward = started(Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
 
-        assertThat(steward.available("weather-api", Priority.OPTIONAL)).isZero();
-        assertThat(steward.available("weather-api", Priority.NORMAL)).isEqualTo(950);       // the rest goes on as before
-        assertThat(steward.now("weather-api").warnings()).extracting(Steward.Warning::text).containsExactly(UNSURE);
-        assertThatThrownBy(() -> steward.check("weather-api", 1, Priority.OPTIONAL))
+        assertThat(steward.available("trains-api", Priority.OPTIONAL)).isZero();
+        assertThat(steward.available("trains-api", Priority.NORMAL)).isEqualTo(950);       // the rest goes on as before
+        assertThat(steward.now("trains-api").warnings()).extracting(Steward.Warning::text).containsExactly(UNSURE);
+        assertThatThrownBy(() -> steward.check("trains-api", 1, Priority.OPTIONAL))
                 .hasMessage("1 calls needed, 0 left for optional work (it waits for the API's count after a restart) until it resets");
 
-        steward.answered("weather-api", Map.of("X-RateLimit-Remaining", "700")::get, 1);     // the first answer says it
-        assertThat(steward.now("weather-api").left()).isEqualTo(700);
-        assertThat(steward.available("weather-api", Priority.OPTIONAL)).isEqualTo(400);  // 700 less the 30% floor
-        assertThat(steward.now("weather-api").warnings()).isEmpty();
+        steward.answered("trains-api", Map.of("X-RateLimit-Remaining", "700")::get, 1);     // the first answer says it
+        assertThat(steward.now("trains-api").left()).isEqualTo(700);
+        assertThat(steward.available("trains-api", Priority.OPTIONAL)).isEqualTo(400);  // 700 less the 30% floor
+        assertThat(steward.now("trains-api").warnings()).isEmpty();
     }
 
     @Test
@@ -54,17 +54,17 @@ class MemoryStoreTest {
 
         assertThat(steward.now("usage-api").left()).isEqualTo(400);
         assertThat(steward.available("usage-api", Priority.OPTIONAL)).isEqualTo(250);    // 400 less 150 (30% of 500)
-        assertThat(steward.available("weather-api", Priority.OPTIONAL)).isZero();        // no usage check: still waits
+        assertThat(steward.available("trains-api", Priority.OPTIONAL)).isZero();        // no usage check: still waits
     }
 
     @Test
     void aNewPeriodIsKnownToBeUnspent() {
         RateLimitsTest.Moving clock = new RateLimitsTest.Moving(Instant.parse("2026-12-04T23:59:00Z"));
         Steward steward = started(clock);
-        assertThat(steward.available("weather-api", Priority.OPTIONAL)).isZero();
+        assertThat(steward.available("trains-api", Priority.OPTIONAL)).isZero();
 
         clock.now = Instant.parse("2026-12-05T00:01:00Z");                                  // past midnight: a new day
-        assertThat(steward.available("weather-api", Priority.OPTIONAL)).isEqualTo(700);
+        assertThat(steward.available("trains-api", Priority.OPTIONAL)).isEqualTo(700);
     }
 
     @Test
@@ -76,12 +76,12 @@ class MemoryStoreTest {
             AllowanceRepository saved = new AllowanceRepository(org.springframework.jdbc.core.simple.JdbcClient.create(ds));
             saved.createTable();
             Clock tenAm = Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC);
-            new Steward(List.of(PrioritiesTest.WEATHER), saved, tenAm).spent("weather-api", 100);
+            new Steward(List.of(PrioritiesTest.TRAINS), saved, tenAm).spent("trains-api", 100);
 
-            Steward restarted = new Steward(List.of(PrioritiesTest.WEATHER), saved, tenAm);
-            assertThat(restarted.now("weather-api").spent()).isEqualTo(100);
-            assertThat(restarted.available("weather-api", Priority.OPTIONAL)).isEqualTo(600);
-            assertThat(restarted.now("weather-api").warnings()).isEmpty();
+            Steward restarted = new Steward(List.of(PrioritiesTest.TRAINS), saved, tenAm);
+            assertThat(restarted.now("trains-api").spent()).isEqualTo(100);
+            assertThat(restarted.available("trains-api", Priority.OPTIONAL)).isEqualTo(600);
+            assertThat(restarted.now("trains-api").warnings()).isEmpty();
         } finally {
             java.nio.file.Files.deleteIfExists(db);
         }

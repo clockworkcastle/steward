@@ -34,29 +34,29 @@ class StewardGuardTest {
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
         AllowanceRepository saved = new AllowanceRepository(JdbcClient.create(ds));
         saved.createTable();
-        Steward steward = new Steward(List.of(PrioritiesTest.WEATHER), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
+        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
 
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "weather-api", 1));
-        MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
-        RestClient weather = builder.build();
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
+        RestClient trains = builder.build();
         HttpHeaders said = new HttpHeaders();
         said.add("X-RateLimit-Remaining", "320");
-        api.expect(ExpectedCount.once(), requestTo("http://weather/forecast")).andRespond(
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(
                 withSuccess("{}", MediaType.APPLICATION_JSON).headers(said));
         HttpHeaders error = new HttpHeaders();
         error.add("X-RateLimit-Remaining", "319");
-        api.expect(ExpectedCount.once(), requestTo("http://weather/forecast")).andRespond(withStatus(HttpStatus.BAD_GATEWAY).headers(error));
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withStatus(HttpStatus.BAD_GATEWAY).headers(error));
 
-        assertThat(weather.get().uri("http://weather/forecast").retrieve().body(String.class)).isEqualTo("{}");
-        assertThat(steward.now("weather-api").left()).isEqualTo(320);                 // read from its answer
-        assertThatThrownBy(() -> weather.get().uri("http://weather/forecast").retrieve().body(String.class));
-        assertThat(steward.now("weather-api").left()).isEqualTo(319);                 // an error answer counts too
-        api.verify();
+        assertThat(trains.get().uri("http://trains/departures").retrieve().body(String.class)).isEqualTo("{}");
+        assertThat(steward.now("trains-api").left()).isEqualTo(320);                 // read from its answer
+        assertThatThrownBy(() -> trains.get().uri("http://trains/departures").retrieve().body(String.class));
+        assertThat(steward.now("trains-api").left()).isEqualTo(319);                 // an error answer counts too
+        resource.verify();
 
         // running low (300 left: optional work stops below 30%): refused before anything's sent (no third request)
-        steward.said("weather-api", 300L, null, null);
+        steward.said("trains-api", 300L, null, null);
         assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL,
-                () -> weather.get().uri("http://weather/forecast").retrieve().body(String.class)))
+                () -> trains.get().uri("http://trains/departures").retrieve().body(String.class)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("optional work");
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -79,8 +80,12 @@ public class StewardAutoConfiguration {
         }
     }
 
-    /** Once every bean's ready: catch up what memory doesn't know from the APIs' usage checks. */
+    /**
+     * Once every bean's ready: catch up what memory doesn't know from the providers' usage checks. Off with
+     * {@code steward.catch-up-on-start: false} (e.g. in tests, so no real API is called).
+     */
     @Bean
+    @ConditionalOnProperty(name = "steward.catch-up-on-start", havingValue = "true", matchIfMissing = true)
     public SmartInitializingSingleton stewardCatchUp(Steward steward) {
         return steward::catchUp;
     }

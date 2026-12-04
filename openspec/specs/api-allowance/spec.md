@@ -12,7 +12,7 @@ optional reserve.
 Checked by: `StewardTest`
 
 #### Scenario: A daily allowance
-- **WHEN** an app declares the Example Weather API with 1,000 calls a day and 50 kept spare
+- **WHEN** an app declares the Example Trains API with 1,000 calls a day and 50 kept spare
 - **THEN** it has 950 to spend until midnight UTC
 
 ### Requirement: No overspending
@@ -46,7 +46,7 @@ Checked by: `StewardBoundaryTest`, `StewardAutoConfigurationTest`
 - **THEN** `StewardBoundaryTest` fails naming the line
 
 #### Scenario: Added to an app
-- **WHEN** an app with a database declares the Example Weather API's allowance and adds the jar
+- **WHEN** an app with a database declares the Example Trains API's allowance and adds the jar
 - **THEN** it has a Steward keeping it, and Steward's table is made
 
 ### Requirement: Usage in answers and costs before spending
@@ -185,11 +185,11 @@ and Steward SHALL give each action's cost for the units the app passes, number f
 Checked by: `ActionsTest`
 
 #### Scenario: Per unit
-- **WHEN** "watchlist refresh" is 1 per symbol and the app passes 6 symbols with 902 calls to spend
+- **WHEN** "route" is 1 per symbol and the app passes 6 symbols with 902 calls to spend
 - **THEN** its line reads "6 calls · 902 left"
 
 #### Scenario: Up to
-- **WHEN** "history backfill" is up to 1 per day and the app passes 75 as the most
+- **WHEN** "timetables" is up to 1 per day and the app passes 75 as the most
 - **THEN** its line reads "up to 75 calls · 902 left"
 
 ### Requirement: Nothing overspends
@@ -214,7 +214,7 @@ declared cost. A run that stopped early SHALL NOT be learnt from.
 Checked by: `ActionsTest`
 
 #### Scenario: Learning what a run costs
-- **WHEN** 3 runs of "live feed" under "every 2 min" cost 78, 84 and 81 calls
+- **WHEN** 3 runs of "live board" under "every 2 min" cost 78, 84 and 81 calls
 - **THEN** its line reads "about 81 calls" for that setting, and the declared cost (90) for "every 5 min"
 
 ### Requirement: Plans
@@ -238,7 +238,7 @@ Steward SHALL say how many more runs of an action fit now at its priority: what'
 Checked by: `ActionsTest`
 
 #### Scenario: Watching more
-- **WHEN** "live feed" runs have cost about 81 calls under "every 2 min" and 707 are left to spend
+- **WHEN** "live board" runs have cost about 81 calls under "every 2 min" and 707 are left to spend
 - **THEN** it reads "about 8 more (81 calls each, 707 left)"
 
 ### Requirement: A learnt cost far from the declared one
@@ -247,8 +247,8 @@ When an action's learnt cost is more than a third away from its declared cost, S
 Checked by: `ActionsTest`
 
 #### Scenario: Declared too high
-- **WHEN** "live feed" is declared at 135 calls under "every 2 min" and its runs cost 84, 78 and 81
-- **THEN** it warns "Possibly "live feed" costs about 81 calls under "every 2 min", not 135 as declared."
+- **WHEN** "live board" is declared at 135 calls under "every 2 min" and its runs cost 84, 78 and 81
+- **THEN** it warns "Possibly "live board" costs about 81 calls under "every 2 min", not 135 as declared."
 
 ### Requirement: Any method guarded
 A Spring bean's method marked `@Spends(api, cost)` SHALL be checked before each call (refused when the allowance

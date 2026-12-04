@@ -15,7 +15,7 @@ class PaceTest {
 
     static Allowance paced(Pace pace) {
         return new Allowance() {
-            public String api() { return "trains-api"; }
+            public String resource() { return "trains-api"; }
             public String label() { return "Example Trains API"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }

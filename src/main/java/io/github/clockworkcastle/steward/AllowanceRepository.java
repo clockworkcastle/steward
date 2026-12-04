@@ -52,11 +52,14 @@ public class AllowanceRepository implements AllowanceStore {
     }
 
     @Override
-    public void write(String api, Row r) {
-        db.sql("INSERT INTO steward_allowance (api, call_limit, remaining, resets_at, checked_at, spent) VALUES (?, ?, ?, ?, ?, ?) "
-                        + "ON CONFLICT(api) DO UPDATE SET call_limit = excluded.call_limit, remaining = excluded.remaining, "
-                        + "resets_at = excluded.resets_at, checked_at = excluded.checked_at, spent = excluded.spent")
-                .params(api, r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent()).update();
+    public void write(String api, Row r) {                       // plain SQL (no upsert): any database
+        int changed = db.sql("UPDATE steward_allowance SET call_limit = ?, remaining = ?, resets_at = ?, checked_at = ?, spent = ? "
+                        + "WHERE api = ?")
+                .params(r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent(), api).update();
+        if (changed == 0) {
+            db.sql("INSERT INTO steward_allowance (api, call_limit, remaining, resets_at, checked_at, spent) VALUES (?, ?, ?, ?, ?, ?)")
+                    .params(api, r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent()).update();
+        }
     }
 
     @Override

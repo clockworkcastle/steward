@@ -25,13 +25,13 @@ class StewardAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.WEATHER)
+                .withBean(Allowance.class, () -> StewardTest.TRAINS)
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(AllowanceRepository.class);
                     Steward steward = context.getBean(Steward.class);
-                    assertThat(steward.all()).extracting(Steward.Now::api).containsExactly("weather-api");
-                    steward.spent("weather-api", 3);                                     // its table was made
-                    assertThat(steward.now("weather-api").spent()).isEqualTo(3);
+                    assertThat(steward.all()).extracting(Steward.Now::resource).containsExactly("trains-api");
+                    steward.spent("trains-api", 3);                                     // its table was made
+                    assertThat(steward.now("trains-api").spent()).isEqualTo(3);
                 });
     }
 
@@ -54,7 +54,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.WEATHER)
+                .withBean(Allowance.class, () -> StewardTest.TRAINS)
                 .run(context -> assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class));
     }
 
@@ -66,7 +66,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.create-tables=false")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.WEATHER)
+                .withBean(Allowance.class, () -> StewardTest.TRAINS)
                 .run(context -> assertThat(org.springframework.jdbc.core.simple.JdbcClient.create(ds)
                         .sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'steward%'")
                         .query(String.class).list()).isEmpty());
@@ -79,9 +79,18 @@ class StewardAutoConfigurationTest {
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> {
                     StewardEndpoint endpoint = context.getBean(StewardEndpoint.class);
-                    assertThat(endpoint.allowances()).extracting(Steward.Now::api).containsExactly("usage-api");
+                    assertThat(endpoint.allowances()).extracting(Steward.Now::resource).containsExactly("usage-api");
                     assertThat(endpoint.allowance("usage-api").left()).isEqualTo(400);
                     assertThat(context).hasSingleBean(StewardMetrics.class);
                 });
+    }
+
+    @Test
+    void catchingUpAtTheStartCanBeTurnedOff() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withPropertyValues("steward.catch-up-on-start=false")
+                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .run(context -> assertThat(context.getBean(Steward.class).now("usage-api").left()).isEqualTo(500));   // not asked
     }
 }

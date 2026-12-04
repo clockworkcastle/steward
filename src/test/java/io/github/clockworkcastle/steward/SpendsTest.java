@@ -14,7 +14,7 @@ class SpendsTest {
 
     /** 3 reads a day. */
     static final Allowance READS = new Allowance() {
-        public String api() { return "trains-db"; }
+        public String resource() { return "trains-db"; }
         public String label() { return "Hosted database"; }
         public String unit() { return "reads"; }
         public long limit() { return 3; }
@@ -25,13 +25,13 @@ class SpendsTest {
     static class Departures {
         int queries;
 
-        @Spends(api = "trains-db")
+        @Spends(resource = "trains-db")
         List<String> board(String station) {
             queries++;
             return List.of("10:04 to " + station);
         }
 
-        @Spends(api = "trains-db", cost = 2)
+        @Spends(resource = "trains-db", cost = 2)
         List<String> fullDay(String station) {
             queries++;
             return List.of();
@@ -45,7 +45,12 @@ class SpendsTest {
             return List.of();
         }
 
-        @Spends(api = "trains-db")
+        @Spends(resource = "trains-db", priority = Priority.OPTIONAL)
+        List<String> prefetch() {
+            return List.of();
+        }
+
+        @Spends(resource = "trains-db")
         List<String> broken() {
             throw new IllegalArgumentException("no such station");
         }
@@ -66,13 +71,14 @@ class SpendsTest {
             departures.free();                                                         // not guarded: free
             assertThatThrownBy(departures::broken).isInstanceOf(IllegalArgumentException.class);   // threw: spends nothing
             assertThat(steward.now("trains-db").spent()).isEqualTo(1);
+            assertThatThrownBy(departures::prefetch).hasMessageContaining("for optional work");   // its own priority: optional
 
             departures.fullDay("York");                                                // costs 2: none left
             assertThatThrownBy(() -> departures.board("Leeds"))
                     .isInstanceOf(Steward.Refused.class)
                     .hasMessage("1 reads needed, 0 left until it resets");
             assertThat(departures.queries()).isEqualTo(2);                               // refused before it ran
-            assertThat(steward.refusals("trains-db")).isEqualTo(1);
+            assertThat(steward.refusals("trains-db")).isEqualTo(2);                     // the optional one too
         });
     }
 }

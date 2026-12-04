@@ -8,7 +8,7 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
 
 /**
  * {@code /actuator/steward}: every allowance now (left, spent, the reset, warnings), and
- * {@code /actuator/steward/{api}} for one. Read-only. A Spring Boot app with Actuator gets it from
+ * {@code /actuator/steward/{resource}} for one. Read-only. A Spring Boot app with Actuator gets it from
  * StewardAutoConfiguration; like any endpoint, it's served over the web only once the app exposes it
  * ({@code management.endpoints.web.exposure.include: steward}).
  */
@@ -27,7 +27,7 @@ public class StewardEndpoint {
     }
 
     @ReadOperation
-    public Steward.Now allowance(@Selector String api) {
-        return steward.now(api);
+    public Steward.Now allowance(@Selector String resource) {
+        return steward.now(resource);
     }
 }

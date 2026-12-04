@@ -24,22 +24,22 @@ public class StewardMetrics implements MeterBinder {
     @Override
     public void bindTo(MeterRegistry registry) {
         for (Steward.Now n : steward.all()) {
-            String api = n.api();
-            Tags tags = Tags.of("api", api);
-            Gauge.builder("steward.left", steward, s -> s.now(api).left()).tags(tags).baseUnit(n.unit())
+            String resource = n.resource();
+            Tags tags = Tags.of("resource", resource);
+            Gauge.builder("steward.left", steward, s -> s.now(resource).left()).tags(tags).baseUnit(n.unit())
                     .description("What's left this period").register(registry);
-            Gauge.builder("steward.spent", steward, s -> s.now(api).spent()).tags(tags).baseUnit(n.unit())
+            Gauge.builder("steward.spent", steward, s -> s.now(resource).spent()).tags(tags).baseUnit(n.unit())
                     .description("What's been spent this period").register(registry);
-            Gauge.builder("steward.limit", steward, s -> s.now(api).limit()).tags(tags).baseUnit(n.unit())
+            Gauge.builder("steward.limit", steward, s -> s.now(resource).limit()).tags(tags).baseUnit(n.unit())
                     .description("What a period gives").register(registry);
             for (Priority p : Priority.values()) {
-                Gauge.builder("steward.available", steward, s -> s.available(api, p))
+                Gauge.builder("steward.available", steward, s -> s.available(resource, p))
                         .tags(tags.and("priority", p.name().toLowerCase(Locale.ROOT))).baseUnit(n.unit())
                         .description("What work at this priority may still spend").register(registry);
             }
-            Gauge.builder("steward.warnings", steward, s -> s.now(api).warnings().size()).tags(tags)
+            Gauge.builder("steward.warnings", steward, s -> s.now(resource).warnings().size()).tags(tags)
                     .description("Warnings: Steward's numbers and the API's disagree").register(registry);
-            FunctionCounter.builder("steward.refused", steward, s -> s.refusals(api)).tags(tags)
+            FunctionCounter.builder("steward.refused", steward, s -> s.refusals(resource)).tags(tags)
                     .description("Calls refused: the allowance couldn't take them, or too fast").register(registry);
         }
     }

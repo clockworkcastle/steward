@@ -25,11 +25,11 @@ final class Pacer {
     }
 
     /** Returns once a call may go, waiting for a free slot; refuses one that would wait longer than the pace allows. */
-    void keep(String api, Pace pace) {
+    void keep(String resource, Pace pace) {
         if (!pace.any()) {
             return;
         }
-        Deque<Instant> calls = recent.computeIfAbsent(api, k -> new ArrayDeque<>());
+        Deque<Instant> calls = recent.computeIfAbsent(resource, k -> new ArrayDeque<>());
         synchronized (calls) {                                    // waiters queue here, one slot each
             while (true) {
                 Instant now = clock.instant();

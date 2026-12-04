@@ -20,18 +20,18 @@ public class MemoryAllowanceStore implements AllowanceStore {
     private final Map<String, Deque<Long>> runs = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<Row> read(String api) {
-        return Optional.ofNullable(rows.get(api));
+    public Optional<Row> read(String resource) {
+        return Optional.ofNullable(rows.get(resource));
     }
 
     @Override
-    public void write(String api, Row row) {
-        rows.put(api, row);
+    public void write(String resource, Row row) {
+        rows.put(resource, row);
     }
 
     @Override
-    public void recordRun(String api, String action, String settings, long cost, Instant at) {
-        Deque<Long> latest = runs.computeIfAbsent(api + "\n" + action + "\n" + settings, k -> new ArrayDeque<>());
+    public void recordRun(String resource, String action, String settings, long cost, Instant at) {
+        Deque<Long> latest = runs.computeIfAbsent(resource + "\n" + action + "\n" + settings, k -> new ArrayDeque<>());
         synchronized (latest) {
             latest.addFirst(cost);
             while (latest.size() > RUNS_KEPT) {
@@ -41,8 +41,8 @@ public class MemoryAllowanceStore implements AllowanceStore {
     }
 
     @Override
-    public List<Long> recentRuns(String api, String action, String settings, int count) {
-        Deque<Long> latest = runs.get(api + "\n" + action + "\n" + settings);
+    public List<Long> recentRuns(String resource, String action, String settings, int count) {
+        Deque<Long> latest = runs.get(resource + "\n" + action + "\n" + settings);
         if (latest == null) {
             return List.of();
         }

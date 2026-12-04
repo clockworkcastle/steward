@@ -21,7 +21,7 @@ class ChargesTest {
 
     static Allowance charging(Charges charges) {
         return new Allowance() {
-            public String api() { return "trains-api"; }
+            public String resource() { return "trains-api"; }
             public String label() { return "Example Trains API"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
@@ -34,11 +34,11 @@ class ChargesTest {
         Steward steward = new Steward(List.of(charging(charges)), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
         RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
-        MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
+        MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
         RestClient trains = builder.build();
-        api.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withServerError());
-        api.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withNoContent());
-        api.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withSuccess("[{}]", MediaType.APPLICATION_JSON));
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withServerError());
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withNoContent());
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withSuccess("[{}]", MediaType.APPLICATION_JSON));
         for (int i = 0; i < 3; i++) {
             try {
                 trains.get().uri("http://trains/departures").retrieve().toBodilessEntity();
@@ -46,7 +46,7 @@ class ChargesTest {
                 // the 500
             }
         }
-        api.verify();
+        resource.verify();
         return steward.now("trains-api").spent();
     }
 

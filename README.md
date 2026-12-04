@@ -41,11 +41,11 @@ The examples are a train times app on a made-up **Example Trains API**: 1,000 ca
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
-Not on Maven Central yet: run `mvn install` in this folder first.
+Not on Maven Central yet: clone this repo, check out the `v0.1.0` tag and run `mvn install` first.
 
 In a Spring Boot app that's all the setup: you get a `Steward` bean.
 
@@ -56,7 +56,7 @@ One bean per API:
 ```java
 @Component
 class TrainsAllowance implements Allowance {
-    public String api()      { return "trains-api"; }
+    public String resource() { return "trains-api"; }
     public String label()    { return "Example Trains API"; }
     public long limit()      { return 1000; }                  // a day
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
@@ -289,7 +289,13 @@ public Count usage() {
 }
 ```
 
-An API that says nothing at all is safest in the database.
+An API that says nothing at all is safest in the database. In your app's tests, turn the start-up check off, so
+no real API is called:
+
+```yaml
+steward:
+  catch-up-on-start: false
+```
 
 ### Its tables
 
@@ -297,6 +303,10 @@ Two tables: `steward_allowance` (one row per API) and `steward_run` (what each r
 `steward/schema.sql`, in the jar.
 
 **Steward makes them itself** at start-up, if they aren't there. Nothing to do.
+
+Steward is tested on SQLite, and its SQL is plain (no database-specific upserts). The schema uses `TEXT` and
+`INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL, Oracle), make the tables
+with your own migrations, as below.
 
 ### Using Flyway or Liquibase
 
@@ -344,7 +354,7 @@ money ("£5 a month", in pence). Declare it with its unit, and spend through Ste
 ```java
 @Component
 class DatabaseAllowance implements Allowance {
-    public String api()    { return "trains-db"; }
+    public String resource() { return "trains-db"; }
     public String label()  { return "Hosted database"; }
     public String unit()   { return "reads"; }
     public long limit()    { return 50_000; }
@@ -369,12 +379,12 @@ Everything else works the same:
 **Or guard the method itself** with `@Spends`, and every call is checked and counted, as the HTTP guard does:
 
 ```java
-@Spends(api = "trains-db", cost = 1)
+@Spends(resource = "trains-db", cost = 1)
 public List<Departure> departures(String station) { ... }
 ```
 
 It works on any Spring bean's method: a repository, an email sender, an AI client. A call that throws spends
-nothing.
+nothing. Give it its own priority with `@Spends(resource = "trains-db", priority = Priority.OPTIONAL)`.
 
 ## Without Spring Boot, and testing
 
@@ -390,7 +400,7 @@ In tests, pass a fixed clock: `new Steward(allowances, saved, Clock.fixed(tenAm,
 
 ## Metrics and /actuator/steward
 
-**Metrics:** in an app with Micrometer (Spring Boot's), each allowance becomes meters tagged with its `api`, ready
+**Metrics:** in an app with Micrometer (Spring Boot's), each allowance becomes meters tagged with its `resource`, ready
 for a Grafana dashboard and alerts:
 
 | Meter | What it is |
@@ -401,7 +411,7 @@ for a Grafana dashboard and alerts:
 | `steward.warnings` | how many warnings there are now |
 
 **An endpoint:** in an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, and
-`/actuator/steward/{api}` one. It's read-only, and like any Actuator endpoint it's only served once you expose it:
+`/actuator/steward/{resource}` one. It's read-only, and like any Actuator endpoint it's only served once you expose it:
 
 ```yaml
 management:

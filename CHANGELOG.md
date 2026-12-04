@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.0 (4 December 2026)
+
+The first release. Steward manages an app's limited resources and priorities: API calls, database reads, AI tokens
+and more.
+
+- **Allowances:** a limit, a period (a day or a month), a reserve; kept in the app's database or in memory.
+- **Guards:** `StewardGuard` on Spring's `RestClient` or `RestTemplate` (reads the API's own numbers from its
+  headers), `@Spends` on any bean's method, or `spend` by hand.
+- **Priorities:** `ESSENTIAL`, `NORMAL`, `OPTIONAL`. Running low, optional work stops first.
+- **Actions and plans:** named costs ("up to 40 calls"), runs that learn what they really cost per setting, plans
+  added up before they run, and how many more fit (`room`).
+- **What counts:** free errors or empty answers (`Charges`), or a cost worked out from the answer.
+- **Speed limits:** `Pace.perMinute(10)`: waits for a free slot, or refuses.
+- **Caches:** `affordable(...)`, with "use it or lose it" near the reset.
+- **Warnings:** when Steward's numbers and the API's disagree, saying how sure it is.
+- **Metrics and an endpoint:** Micrometer meters per API, and `/actuator/steward`.
+
+Settings: `steward.store` (database, memory or auto), `steward.create-tables`, `steward.catch-up-on-start`.
+
+0.x: the API may still change before 1.0.0.

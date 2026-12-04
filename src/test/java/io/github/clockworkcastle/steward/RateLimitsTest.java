@@ -28,7 +28,7 @@ class RateLimitsTest {
 
     /** 100 calls a day, said in the IETF's current structured headers. */
     static final Allowance STRUCTURED = new Allowance() {
-        public String api() { return "structured-api"; }
+        public String resource() { return "structured-api"; }
         public String label() { return "Example Structured API"; }
         public long limit() { return 100; }
         public Period period() { return Period.DAY; }
@@ -58,25 +58,25 @@ class RateLimitsTest {
 
     @Test
     void aTooManyRequestsAnswerSpendsNothing() {
-        Steward steward = new Steward(List.of(PrioritiesTest.WEATHER), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "weather-api", 1));
-        MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
-        RestClient weather = builder.build();
-        api.expect(ExpectedCount.once(), requestTo("http://weather/forecast")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
+        RestClient trains = builder.build();
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
         HttpHeaders usedUp = new HttpHeaders();
         usedUp.add("X-RateLimit-Remaining", "0");
-        api.expect(ExpectedCount.once(), requestTo("http://weather/forecast"))
+        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures"))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(usedUp));
 
-        try { weather.get().uri("http://weather/forecast").retrieve().body(String.class); } catch (RuntimeException expected) { }
-        assertThat(steward.now("weather-api").spent()).isZero();                       // refused as too fast: nothing spent
-        assertThat(steward.now("weather-api").left()).isEqualTo(1000);
-        assertThat(steward.now("weather-api").warnings()).isEmpty();                    // and no "costs more" either
+        try { trains.get().uri("http://trains/departures").retrieve().body(String.class); } catch (RuntimeException expected) { }
+        assertThat(steward.now("trains-api").spent()).isZero();                       // refused as too fast: nothing spent
+        assertThat(steward.now("trains-api").left()).isEqualTo(1000);
+        assertThat(steward.now("trains-api").warnings()).isEmpty();                    // and no "costs more" either
 
-        try { weather.get().uri("http://weather/forecast").retrieve().body(String.class); } catch (RuntimeException expected) { }
-        assertThat(steward.now("weather-api").spent()).isZero();
-        assertThat(steward.now("weather-api").left()).isZero();                         // but what it said is taken: used up
-        api.verify();
+        try { trains.get().uri("http://trains/departures").retrieve().body(String.class); } catch (RuntimeException expected) { }
+        assertThat(steward.now("trains-api").spent()).isZero();
+        assertThat(steward.now("trains-api").left()).isZero();                         // but what it said is taken: used up
+        resource.verify();
     }
 
     @Test
@@ -97,25 +97,25 @@ class RateLimitsTest {
     @Test
     void headersWhoseResetKeepsComingRoundWithinTheHourLookLikeARateLimit() {
         Moving clock = new Moving(Instant.parse("2026-12-04T10:00:10Z"));
-        Steward steward = new Steward(List.of(PrioritiesTest.WEATHER), saved, clock);
+        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, clock);
         for (int minute = 1; minute <= 4; minute++) {                                  // resets 10:01, 10:02, 10:03, 10:04
             long reset = Instant.parse("2026-12-04T10:00:00Z").plusSeconds(60L * minute).getEpochSecond();
-            steward.answered("weather-api", Map.of("X-RateLimit-Remaining", "9", "X-RateLimit-Reset", "" + reset)::get, 1);
+            steward.answered("trains-api", Map.of("X-RateLimit-Remaining", "9", "X-RateLimit-Reset", "" + reset)::get, 1);
             clock.now = clock.now.plusSeconds(60);
         }
-        assertThat(steward.now("weather-api").warnings()).extracting(Steward.Warning::text).contains(
+        assertThat(steward.now("trains-api").warnings()).extracting(Steward.Warning::text).contains(
                 "Possibly these headers are a rate limit's, not the allowance: their reset keeps coming round within the hour.");
     }
 
     @Test
     void aDaysResetNearMidnightIsNotARateLimit() {
         Moving clock = new Moving(Instant.parse("2026-12-04T23:30:00Z"));
-        Steward steward = new Steward(List.of(PrioritiesTest.WEATHER), saved, clock);
+        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, clock);
         long midnight = Instant.parse("2026-12-05T00:00:00Z").getEpochSecond();
         for (int i = 0; i < 4; i++) {                                                   // the same reset, seen again and again
-            steward.answered("weather-api", Map.of("X-RateLimit-Remaining", "" + (500 - i), "X-RateLimit-Reset", "" + midnight)::get, 1);
+            steward.answered("trains-api", Map.of("X-RateLimit-Remaining", "" + (500 - i), "X-RateLimit-Reset", "" + midnight)::get, 1);
             clock.now = clock.now.plusSeconds(300);
         }
-        assertThat(steward.now("weather-api").warnings()).isEmpty();
+        assertThat(steward.now("trains-api").warnings()).isEmpty();
     }
 }

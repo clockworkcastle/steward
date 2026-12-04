@@ -1,13 +1,13 @@
 package io.github.clockworkcastle.steward;
 
 /**
- * Something an app does with an API, named, with its cost: e.g. "watchlist refresh", 1 call per symbol. Declared once
+ * Something an app does with a resource, named, with its cost: e.g. "timetables", 1 call per station. Declared once
  * (a constant beside the code that does it), then estimated, run and planned through Steward, which learns what its
  * runs really cost.
  *
  * @param upTo the units passed are the most it might need (e.g. "up to 75 calls"), not what it will
  */
-public record Action(String api, String name, Cost cost, Mode mode, Priority priority, boolean upTo) {
+public record Action(String resource, String name, Cost cost, Mode mode, Priority priority, boolean upTo) {
 
     /** How an action spends. */
     public enum Mode {
@@ -18,22 +18,22 @@ public record Action(String api, String name, Cost cost, Mode mode, Priority pri
     }
 
     /** An all-or-nothing action at normal priority. */
-    public static Action of(String api, String name, Cost cost) {
-        return new Action(api, name, cost, Mode.ALL_OR_NOTHING, Priority.NORMAL, false);
+    public static Action of(String resource, String name, Cost cost) {
+        return new Action(resource, name, cost, Mode.ALL_OR_NOTHING, Priority.NORMAL, false);
     }
 
     /** Spends call by call, each checked, stopping when the allowance can't take the next. */
     public Action stepByStep() {
-        return new Action(api, name, cost, Mode.STEP_BY_STEP, priority, upTo);
+        return new Action(resource, name, cost, Mode.STEP_BY_STEP, priority, upTo);
     }
 
     /** Runs at this priority. */
     public Action at(Priority p) {
-        return new Action(api, name, cost, mode, p, upTo);
+        return new Action(resource, name, cost, mode, p, upTo);
     }
 
     /** The units passed are the most it might need: "up to 75 calls". */
     public Action ranged() {
-        return new Action(api, name, cost, mode, priority, true);
+        return new Action(resource, name, cost, mode, priority, true);
     }
 }

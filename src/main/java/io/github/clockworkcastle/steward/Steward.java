@@ -17,11 +17,11 @@ import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 
 /**
- * Spends a small API allowance on what matters. It refuses a call before it's sent when the allowance can't take it
- * at the call's priority (optional work stops first, normal work at the reserve, essential work may spend it),
- * records what calls really cost (from the API's answers when they say), takes the API's own count when it gives one,
- * starts again each period, and keeps it in the database across restarts: an answer that says nothing wipes nothing.
- * It warns when its numbers and the API's disagree, saying how sure it is.
+ * Manages an app's limited resources and priorities: API calls, database reads, AI tokens. It refuses a call before it
+ * runs when the allowance can't take it at the call's priority (optional work stops first, normal work at the
+ * reserve, essential work may spend it), records what calls really cost (from the provider's answers when they say),
+ * takes the provider's own count when it gives one, and starts again each period: an answer that says nothing wipes
+ * nothing. It warns when its numbers and the provider's disagree, saying how sure it is.
  * <p>Kept in the app's database, or in memory: after a restart in memory it doesn't know what was spent, so optional
  * work waits until the API says its count (its next answer, or its usage check: catchUp).
  * <p>Made by StewardAutoConfiguration from the app's Allowance beans; needs only the JDK and Spring.
@@ -29,7 +29,7 @@ import java.util.function.ToLongFunction;
 public class Steward {
 
     /** An allowance now, with any warnings about it. */
-    public record Now(String api, String label, String unit, long limit, long spent, long left, long reserve,
+    public record Now(String resource, String label, String unit, long limit, long spent, long left, long reserve,
                       Instant resetsAt, Instant checkedAt, boolean fromApi, List<Warning> warnings) {
 
         /** What normal calls may still spend: left less the reserve (never below 0). */
@@ -78,7 +78,7 @@ public class Steward {
     private static final int HEADERS_MISSED = 20, DRIFT_RUNS = 5, DRIFT_SEEN = 3, RUNS_AVERAGED = 10, RUNS_NEEDED = 3;
 
     /** An action running now, on an API: what it's spent so far (guarded calls and spends inside it add to it). */
-    private record Run(String api, AtomicLong spent) {
+    private record Run(String resource, AtomicLong spent) {
     }
 
     private final Map<String, Allowance> allowances = new LinkedHashMap<>();
@@ -110,7 +110,15 @@ public class Steward {
 
     /** At this clock's time (tests). */
     public Steward(List<Allowance> allowances, AllowanceStore saved, Clock clock) {
-        allowances.forEach(a -> this.allowances.put(a.api(), a));
+        for (Allowance a : allowances) {
+            if (this.allowances.putIfAbsent(a.resource(), a) != null) {
+                throw new IllegalArgumentException("Two allowances are named " + a.resource());
+            }
+            if (!(a.optionalFloor() >= 0 && a.optionalFloor() <= 1)) {
+                throw new IllegalArgumentException(a.resource() + "'s optionalFloor is a share, from 0 to 1 (0.3 is 30%), not "
+                        + a.optionalFloor());
+            }
+        }
         this.saved = saved;
         this.clock = clock;
         this.pacer = new Pacer(clock);
@@ -132,18 +140,18 @@ public class Steward {
     }
 
     /** Which answers an API charges for (its allowance's Charges). */
-    Charges charges(String api) {
-        return allowance(api).charges();
+    Charges charges(String resource) {
+        return allowance(resource).charges();
     }
 
     /** What a call at this priority may still spend. */
-    public synchronized long available(String api, Priority priority) {
-        Now n = now(api);
+    public synchronized long available(String resource, Priority priority) {
+        Now n = now(resource);
         long floor = switch (priority) {
             case ESSENTIAL -> 0;
             case NORMAL -> n.reserve();
-            case OPTIONAL -> unsure.contains(api) ? n.left()
-                    : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(api).optionalFloor()));
+            case OPTIONAL -> unsure.contains(resource) ? n.left()
+                    : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(resource).optionalFloor()));
         };
         return Math.max(0, n.left() - floor);
     }
@@ -156,46 +164,46 @@ public class Steward {
     }
 
     /** One allowance now (a new period starts it again). IllegalArgumentException for one not declared. */
-    public synchronized Now now(String api) {
-        Allowance a = allowance(api);
+    public synchronized Now now(String resource) {
+        Allowance a = allowance(resource);
         AllowanceStore.Row r = current(a);
         long limit = r.limit() != null ? r.limit() : a.limit();
         long left = r.left() != null ? r.left() : Math.max(0, limit - r.spent());
-        return new Now(api, a.label(), a.unit(), limit, r.spent(), left, a.reserve(), r.resetsAt(), r.checkedAt(),
+        return new Now(resource, a.label(), a.unit(), limit, r.spent(), left, a.reserve(), r.resetsAt(), r.checkedAt(),
                 r.left() != null && r.checkedAt() != null, warnings(a));
     }
 
     // ---------------------------------------------------------------- spending
 
     /** Refuses (Steward.Refused: a 503 saying why) a call the allowance can't take now, at the current priority. */
-    public void check(String api, long cost) {
-        check(api, cost, priority());
+    public void check(String resource, long cost) {
+        check(resource, cost, priority());
     }
 
-    public synchronized void check(String api, long cost, Priority priority) {
-        long can = available(api, priority);
+    public synchronized void check(String resource, long cost, Priority priority) {
+        long can = available(resource, priority);
         if (cost > can) {
-            Now n = now(api);
+            Now n = now(resource);
             String held = switch (priority) {
                 case ESSENTIAL -> "";
                 case NORMAL -> n.reserve() > 0 ? " (" + n.reserve() + " kept spare)" : "";
-                case OPTIONAL -> unsure.contains(api) ? " for optional work (it waits for the API's count after a restart)"
-                        : " for optional work (it stops below " + Math.round(allowance(api).optionalFloor() * 100) + "%)";
+                case OPTIONAL -> unsure.contains(resource) ? " for optional work (it waits for the API's count after a restart)"
+                        : " for optional work (it stops below " + Math.round(allowance(resource).optionalFloor() * 100) + "%)";
             };
-            throw refuse(api, cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
+            throw refuse(resource, cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
         }
     }
 
     /** Runs a call only if the allowance can take it at the current priority, then records it. A call that throws spends nothing. */
-    public <T> T spend(String api, long cost, Supplier<T> call) {
-        return spend(api, cost, priority(), call);
+    public <T> T spend(String resource, long cost, Supplier<T> call) {
+        return spend(resource, cost, priority(), call);
     }
 
-    public <T> T spend(String api, long cost, Priority priority, Supplier<T> call) {
-        check(api, cost, priority);
-        pace(api);
+    public <T> T spend(String resource, long cost, Priority priority, Supplier<T> call) {
+        check(resource, cost, priority);
+        pace(resource);
         T answer = call.get();
-        spent(api, cost);
+        spent(resource, cost);
         return answer;
     }
 
@@ -203,40 +211,40 @@ public class Steward {
      * Runs a call that might cost up to {@code most}, then records what its answer says it cost: e.g. nothing for an
      * empty list, when only the app can tell. Checked at the most, at the current priority.
      */
-    public <T> T spend(String api, long most, Supplier<T> call, ToLongFunction<T> cost) {
-        check(api, most, priority());
-        pace(api);
+    public <T> T spend(String resource, long most, Supplier<T> call, ToLongFunction<T> cost) {
+        check(resource, most, priority());
+        pace(resource);
         T answer = call.get();
-        spent(api, cost.applyAsLong(answer));
+        spent(resource, cost.applyAsLong(answer));
         return answer;
     }
 
     /** Records what a call spent (for calls whose cost is known only once they've answered). */
-    public synchronized void spent(String api, long cost) {
-        Allowance a = allowance(api);
+    public synchronized void spent(String resource, long cost) {
+        Allowance a = allowance(resource);
         AllowanceStore.Row r = current(a);
-        saved.write(api, new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
+        saved.write(resource, new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
                 r.resetsAt(), r.checkedAt(), r.spent() + cost));
-        counted(api, cost);
+        counted(resource, cost);
     }
 
     /**
      * What the API itself said (null: it didn't say that): its count wins over ours. An answer that says nothing
      * changes nothing.
      */
-    public synchronized void said(String api, Long left, Long limit, Instant resetsAt) {
+    public synchronized void said(String resource, Long left, Long limit, Instant resetsAt) {
         if (left == null && limit == null && resetsAt == null) {
             return;
         }
-        Allowance a = allowance(api);
+        Allowance a = allowance(resource);
         AllowanceStore.Row r = current(a);
         if (limit != null) {
-            watch(api).saidLimit = limit;
+            watch(resource).saidLimit = limit;
         }
         if (left != null) {
-            unsure.remove(api);
+            unsure.remove(resource);
         }
-        saved.write(api, new AllowanceStore.Row(limit != null ? limit : r.limit(), left != null ? left : r.left(),
+        saved.write(resource, new AllowanceStore.Row(limit != null ? limit : r.limit(), left != null ? left : r.left(),
                 resetsAt != null ? resetsAt : r.resetsAt(), clock.instant(), r.spent()));
     }
 
@@ -246,14 +254,14 @@ public class Steward {
      * less after, else the declared cost) and what's left, and notes anything that doesn't add up. The guard calls this
      * for every answer, errors included.
      */
-    public synchronized void answered(String api, Function<String, String> header, long declared) {
-        Allowance a = allowance(api);
+    public synchronized void answered(String resource, Function<String, String> header, long declared) {
+        Allowance a = allowance(resource);
         Headers h = a.headers();
         Long left = Headers.number(Headers.value(header, h.left())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
         Instant reset = resetOf(Headers.value(header, h.reset()), h.resetIs());
         noteReset(a, reset);
         AllowanceStore.Row before = current(a);
-        Watch w = watch(api);
+        Watch w = watch(resource);
         boolean heard = left != null || limit != null || cost != null || reset != null;
         w.answersWithoutHeaders = h.any() && !heard ? w.answersWithoutHeaders + 1 : 0;
         long expectedBefore = before.left() != null ? before.left() : Math.max(0, (before.limit() != null ? before.limit() : a.limit()) - before.spent());
@@ -266,35 +274,35 @@ public class Steward {
             w.saidLimit = limit;
         }
         if (left != null) {
-            unsure.remove(api);
+            unsure.remove(resource);
         }
-        saved.write(api, new AllowanceStore.Row(limit != null ? limit : before.limit(),
+        saved.write(resource, new AllowanceStore.Row(limit != null ? limit : before.limit(),
                 left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
                 reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
-        counted(api, real);
+        counted(resource, real);
     }
 
     /**
      * Keeps an API's pace (Allowance.pace), if it has one: returns once a call may go, waiting for a free slot, or
      * refuses (Refused) one that would wait longer than the pace allows. The guard and spend call it.
      */
-    public void pace(String api) {
+    public void pace(String resource) {
         try {
-            pacer.keep(api, allowance(api).pace());
+            pacer.keep(resource, allowance(resource).pace());
         } catch (Refused tooFast) {
-            refusalCounts.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
+            refusalCounts.computeIfAbsent(resource, k -> new AtomicLong()).incrementAndGet();
             throw tooFast;
         }
     }
 
     /** Calls refused on an API since the app started (the allowance couldn't take them, or too fast). */
-    public long refusals(String api) {
-        AtomicLong n = refusalCounts.get(api);
+    public long refusals(String resource) {
+        AtomicLong n = refusalCounts.get(resource);
         return n == null ? 0 : n.get();
     }
 
-    private Refused refuse(String api, String why) {
-        refusalCounts.computeIfAbsent(api, k -> new AtomicLong()).incrementAndGet();
+    private Refused refuse(String resource, String why) {
+        refusalCounts.computeIfAbsent(resource, k -> new AtomicLong()).incrementAndGet();
         return new Refused(why);
     }
 
@@ -313,14 +321,14 @@ public class Steward {
      * finish are learnt from.
      */
     public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
-        Run run = new Run(action.api(), new AtomicLong());
+        Run run = new Run(action.resource(), new AtomicLong());
         if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
-            check(action.api(), action.cost().total(units), action.priority());
+            check(action.resource(), action.cost().total(units), action.priority());
         }
         try {
             T result = ScopedValue.where(PRIORITY, action.priority()).where(RUN, run).call(work::get);
             synchronized (this) {
-                saved.recordRun(action.api(), action.name(), key(settings), run.spent().get(), clock.instant());
+                saved.recordRun(action.resource(), action.name(), key(settings), run.spent().get(), clock.instant());
                 compareWithDeclared(action, units, settings);
             }
             return new Ran<>(result, run.spent().get(), null);
@@ -347,12 +355,12 @@ public class Steward {
      * All-or-nothing actions count at their most, step-by-step ones at their likely cost.
      */
     public synchronized Estimate estimate(Action action, long units, String settings) {
-        Now n = now(action.api());
-        long can = available(action.api(), action.priority());
+        Now n = now(action.resource());
+        long can = available(action.resource(), action.priority());
         long cost = planned(action, units, settings);
         String amount = (learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + cost + " " + n.unit();
         boolean fits = cost <= can;
-        return new Estimate(fits, cost, can, fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets");
+        return new Estimate(fits, cost, can, line(amount, fits, can));
     }
 
     /**
@@ -361,8 +369,8 @@ public class Steward {
      * an "up to" action, counted at its most.
      */
     public synchronized Room room(Action action, long units, String settings) {
-        Now n = now(action.api());
-        long can = available(action.api(), action.priority());
+        Now n = now(action.resource());
+        long can = available(action.resource(), action.priority());
         long each = planned(action, units, settings);
         if (each <= 0) {
             return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + can + " " + n.unit() + " left)");
@@ -373,9 +381,9 @@ public class Steward {
     }
 
     /** A plan of actions on this API, to add up before they run. */
-    public Plan plan(String api) {
-        allowance(api);
-        return new Plan(this, api);
+    public Plan plan(String resource) {
+        allowance(resource);
+        return new Plan(this, resource);
     }
 
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
@@ -392,10 +400,10 @@ public class Steward {
             return;
         }
         long learnt = average(runs);
-        Map<String, String> notes = watch(action.api()).actionCosts;
+        Map<String, String> notes = watch(action.resource()).actionCosts;
         if (Math.abs(learnt - declared) * 3 > declared) {
             String under = key(settings).isEmpty() ? "" : " under \"" + settings + "\"";
-            notes.put(key, "Possibly \"" + action.name() + "\" costs about " + learnt + " " + allowance(action.api()).unit()
+            notes.put(key, "Possibly \"" + action.name() + "\" costs about " + learnt + " " + allowance(action.resource()).unit()
                     + under + ", not " + declared + " as declared.");
         } else {
             notes.remove(key);
@@ -412,8 +420,8 @@ public class Steward {
     }
 
     private List<Long> runs(Action action, String settings) {
-        allowance(action.api());
-        return saved.recentRuns(action.api(), action.name(), key(settings), RUNS_AVERAGED);
+        allowance(action.resource());
+        return saved.recentRuns(action.resource(), action.name(), key(settings), RUNS_AVERAGED);
     }
 
     private static String key(String settings) {
@@ -421,8 +429,8 @@ public class Steward {
     }
 
     /** Adds a spend to the action running now, if it's on this API. */
-    private static void counted(String api, long cost) {
-        if (RUN.isBound() && RUN.get().api().equals(api)) {
+    private static void counted(String resource, long cost) {
+        if (RUN.isBound() && RUN.get().resource().equals(resource)) {
             RUN.get().spent().addAndGet(cost);
         }
     }
@@ -431,32 +439,32 @@ public class Steward {
      * The API refused a call as too fast (429 Too Many Requests): nothing was spent, but what its headers say is still
      * taken (some APIs answer 429 when the allowance itself has run out).
      */
-    public synchronized void rateLimited(String api, Function<String, String> header) {
-        Headers h = allowance(api).headers();
+    public synchronized void rateLimited(String resource, Function<String, String> header) {
+        Headers h = allowance(resource).headers();
         Instant reset = resetOf(Headers.value(header, h.reset()), h.resetIs());
-        noteReset(allowance(api), reset);
-        said(api, Headers.number(Headers.value(header, h.left())), Headers.number(Headers.value(header, h.limit())), reset);
+        noteReset(allowance(resource), reset);
+        said(resource, Headers.number(Headers.value(header, h.left())), Headers.number(Headers.value(header, h.limit())), reset);
     }
 
     /**
      * Asks the API for its count through the allowance's usage check (Allowance.usage), when it has one: e.g. after a
      * restart in memory. Not synchronised: the check may call the API.
      */
-    public void catchUp(String api) {
-        Allowance.Count c = allowance(api).usage();
+    public void catchUp(String resource) {
+        Allowance.Count c = allowance(resource).usage();
         if (c != null) {
-            said(api, c.left(), c.limit(), c.resetsAt());
+            said(resource, c.left(), c.limit(), c.resetsAt());
         }
     }
 
     /** Catches up every API whose spending isn't known (StewardAutoConfiguration calls this at start-up). */
     public void catchUp() {
-        for (String api : List.copyOf(unsure)) {
+        for (String resource : List.copyOf(unsure)) {
             try {
-                catchUp(api);
+                catchUp(resource);
             } catch (RuntimeException e) {          // its next answer will say instead
                 System.getLogger(Steward.class.getName()).log(System.Logger.Level.WARNING,
-                        "Couldn't read " + api + "'s usage: " + e.getClass().getSimpleName());
+                        "Couldn't read " + resource + "'s usage: " + e.getClass().getSimpleName());
             }
         }
     }
@@ -464,29 +472,32 @@ public class Steward {
     // ---------------------------------------------------------------- showing it
 
     /** An answer's usage: what it spent and the allowance now. */
-    public Usage usage(String api, long spent) {
-        Now n = now(api);
+    public Usage usage(String resource, long spent) {
+        Now n = now(resource);
         return new Usage(spent, n.left(), n.resetsAt());
     }
 
     /** Whether an action costing this fits now at the current priority, and its cost line (number first). */
-    public Estimate estimate(String api, long cost) {
-        Now n = now(api);
-        long can = available(api, priority());
+    public Estimate estimate(String resource, long cost) {
+        Now n = now(resource);
+        long can = available(resource, priority());
         boolean fits = cost <= can;
-        String text = fits ? cost + " " + n.unit() + " · " + can + " left"
-                : cost + " " + n.unit() + " needed, " + can + " left until it resets";
-        return new Estimate(fits, cost, can, text);
+        return new Estimate(fits, cost, can, line(cost + " " + n.unit(), fits, can));
+    }
+
+    /** A cost line, number first: "12 calls · 538 left", or "600 calls needed, 538 left until it resets". */
+    private static String line(String amount, boolean fits, long can) {
+        return fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets";
     }
 
     /**
      * Whether optional work (e.g. refreshing a cache) is worth doing now: yes while the allowance can take it at this
      * priority; and a hint to do it now when lots is unused and the reset is near (it would be lost anyway).
      */
-    public synchronized Affordable affordable(String api, long cost, Priority priority) {
-        Now n = now(api);
-        long can = available(api, priority);
-        Allowance a = allowance(api);
+    public synchronized Affordable affordable(String resource, long cost, Priority priority) {
+        Now n = now(resource);
+        long can = available(resource, priority);
+        Allowance a = allowance(resource);
         boolean near = n.resetsAt() != null
                 && Duration.between(clock.instant(), n.resetsAt()).compareTo(a.period().length().dividedBy(10)) <= 0;
         boolean plenty = n.left() >= n.limit() / 2;
@@ -498,23 +509,23 @@ public class Steward {
 
     // ---------------------------------------------------------------- inside
 
-    private Allowance allowance(String api) {
-        Allowance a = allowances.get(api);
+    private Allowance allowance(String resource) {
+        Allowance a = allowances.get(resource);
         if (a == null) {
-            throw new IllegalArgumentException("No allowance declared for " + api);
+            throw new IllegalArgumentException("No allowance declared for " + resource);
         }
         return a;
     }
 
-    private Watch watch(String api) {
-        return watching.computeIfAbsent(api, k -> new Watch());
+    private Watch watch(String resource) {
+        return watching.computeIfAbsent(resource, k -> new Watch());
     }
 
     /** What doesn't add up for an API: certain when the API said it, possible when inferred from a repeated pattern. */
     private List<Warning> warnings(Allowance a) {
-        Watch w = watching.get(a.api());
+        Watch w = watching.get(a.resource());
         List<Warning> out = new ArrayList<>();
-        if (unsure.contains(a.api())) {
+        if (unsure.contains(a.resource())) {
             out.add(new Warning("Not checked since the restart: optional work waits until the API says its count.", true));
         }
         if (w == null) {
@@ -563,7 +574,7 @@ public class Steward {
         if (reset == null) {
             return;
         }
-        Watch w = watch(a.api());
+        Watch w = watch(a.resource());
         if (Duration.between(clock.instant(), reset).compareTo(Duration.ofHours(1)) > 0) {
             w.shortReset = null;
             w.shortWindows = 0;
@@ -593,15 +604,15 @@ public class Steward {
     /** The saved row, started again if its period is over (or a new one if there's none). */
     private AllowanceStore.Row current(Allowance a) {
         Instant now = clock.instant();
-        AllowanceStore.Row r = saved.read(a.api()).orElse(null);
+        AllowanceStore.Row r = saved.read(a.resource()).orElse(null);
         if (r == null || r.resetsAt() == null || !now.isBefore(r.resetsAt())) {
             if (r != null && r.resetsAt() != null) {
-                unsure.remove(a.api());               // a new period: nothing's been spent in it
+                unsure.remove(a.resource());               // a new period: nothing's been spent in it
             }
             r = new AllowanceStore.Row(r == null ? null : r.limit(), null, a.period().next(now),
                     r == null ? null : r.checkedAt(), 0);
-            saved.write(a.api(), r);
-            Watch w = watching.get(a.api());
+            saved.write(a.resource(), r);
+            Watch w = watching.get(a.resource());
             if (w != null) {
                 w.drops.clear();
             }
