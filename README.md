@@ -132,9 +132,16 @@ Not using `RestClient`? See [Other clients and resources](#other-clients-and-res
 
 ### Where "left" comes from
 
-Steward doesn't have to ask the API what's left: every answer already says so, in its headers, and Steward reads
-them for free. So after each call its count is the API's own. It only asks `GET /usage` (with `usage()`,
-[Storage](#storage)) when it hasn't seen an answer to read: at start-up, before the app has made a call.
+**If the API sends usage headers** (the example does), every answer says what's left, and Steward reads it for
+free. Whatever the API decided to charge for that call (an empty answer, a free endpoint), its own number is what
+Steward keeps. So after each call, Steward's count is the API's.
+
+**If it doesn't**, Steward counts each call itself, from the declared cost and `charges()`
+([How calls are counted](#how-calls-are-counted)). That's a guess at how the API counts, and it can drift.
+
+Either way, Steward asks the API's usage endpoint (`usage()`, the example's `GET /usage`) only when you call
+`steward.catchUp("scores-api")`, or at start-up when it's kept in memory and doesn't know. It doesn't check again
+on its own.
 
 ### When a call is refused
 
