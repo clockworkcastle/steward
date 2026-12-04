@@ -12,10 +12,10 @@ import java.time.ZoneOffset;
  */
 public interface Allowance {
 
-    /** Its name, used everywhere else to point at it, e.g. "trains-api" or "trains-db". */
+    /** Its name, used everywhere else to point at it, e.g. "scores-api" or "football-db". */
     String resource();
 
-    /** Its name on the page, e.g. "Example Trains API". */
+    /** Its name on the page, e.g. "Football Scores API". */
     String label();
 
     /** What it counts: "calls" or "credits". */
@@ -23,7 +23,7 @@ public interface Allowance {
         return "calls";
     }
 
-    /** How many a period gives, e.g. 1000. */
+    /** How many a period gives, e.g. 1000: the fallback until the API says its own limit (its headers or usage check). */
     long limit();
 
     /** How often it starts again. */
@@ -61,6 +61,30 @@ public interface Allowance {
      */
     default Count usage() {
         return null;
+    }
+
+    /**
+     * How long the API's own number is trusted before the usage check is asked again (default 15 minutes;
+     * Duration.ZERO: never). Asked only just before a decision (a call, an estimate, how many more fit), at most once
+     * per this time, and never while answers keep bringing the API's number: so only after a quiet spell, or for an
+     * API whose answers don't say.
+     */
+    default Duration recheckAfter() {
+        return Duration.ofMinutes(15);
+    }
+
+    /** What one usage check costs, counted each time it's asked (default 0: most usage endpoints are free). */
+    default long usageCost() {
+        return 0;
+    }
+
+    /**
+     * Whether an answer means the API refused the call because the allowance is used up (then it isn't counted, and
+     * Steward puts its count right). Default: a 429 whose Retry-After is more than a minute away; a shorter or missing
+     * one is a speed limit's. An API that answers differently names it, e.g. {@code status == 401}.
+     */
+    default boolean usedUp(int status, Long retryAfterSeconds) {
+        return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
     }
 
     /** What an API says about its allowance (null: it doesn't say that). */

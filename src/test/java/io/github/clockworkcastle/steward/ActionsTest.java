@@ -128,7 +128,7 @@ class ActionsTest {
 
     @Test
     void guardedCallsInsideARunCountTowardsIt() {
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "trains-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
         RestClient trains = builder.build();
         resource.expect(ExpectedCount.times(2), requestTo("http://trains/departures")).andRespond(withSuccess());
@@ -179,5 +179,19 @@ class ActionsTest {
             });
         }
         assertThat(inMemory.likely(FEED, 5, null)).isEqualTo(12);
+    }
+
+    @Test
+    void theMostARunHasCostIsKeptBesideTheLikelyCost() {
+        Action match = Action.of("trains-api", "live match", Cost.each(2)).stepByStep();   // 2 per refresh
+        for (long cost : new long[] {129, 141, 126}) {
+            steward.run(match, 60, "refresh 120 s", () -> {
+                steward.spent("trains-api", cost);
+                return null;
+            });
+        }
+        assertThat(steward.likely(match, 60, "refresh 120 s")).isEqualTo(132);
+        assertThat(steward.most(match, 60, "refresh 120 s")).isEqualTo(141);
+        assertThat(steward.most(match, 60, "refresh 60 s")).isEqualTo(120);           // not learnt: as declared
     }
 }

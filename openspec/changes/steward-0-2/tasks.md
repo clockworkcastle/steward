@@ -2,13 +2,13 @@
 
 ## 1. Re-checked when old
 
-- [ ] 1.1 `RecheckTest` (fixed clock, an allowance whose usage check is a counter): another app used some (decided on 450), headers keep it fresh (never asked), the check fails (own count, a warning), at most once per re-check time; red first
-- [ ] 1.2 `Allowance.recheckAfter()` (15 minutes, `Duration.ZERO` off) and `usageCost()` (0, spent per check) and the lazy re-check before `check`, `estimate` and `room`, outside the lock, one at a time; `RecheckTest` and `MemoryStoreTest` green
+- [x] 1.1 `RecheckTest` (fixed clock, an allowance whose usage check is a counter): another app used some (decided on 450), headers keep it fresh (never asked), the check fails (own count, a warning), at most once per re-check time; red first
+- [x] 1.2 `Allowance.recheckAfter()` (15 minutes, `Duration.ZERO` off) and `usageCost()` (0, spent per check) and the lazy re-check before `check`, `estimate` and `room`, outside the lock, one at a time; `RecheckTest` and `MemoryStoreTest` green
 
 ## 2. AllowanceInterceptor
 
-- [ ] 2.1 Rename `StewardGuardTest` to `AllowanceInterceptorTest`, plus one test that `StewardGuard` still checks and counts; red first
-- [ ] 2.2 `AllowanceInterceptor`; `StewardGuard extends AllowanceInterceptor`, deprecated for removal; tests green
+- [x] 2.1 Rename `StewardGuardTest` to `AllowanceInterceptorTest`, plus one test that `StewardGuard` still checks and counts; red first
+- [x] 2.2 `AllowanceInterceptor`; `StewardGuard extends AllowanceInterceptor`, deprecated for removal; tests green
 
 ## 3. A refused call answers 503
 
@@ -17,18 +17,18 @@
 
 ## 4. Allowances in configuration
 
-- [ ] 4.1 `ConfiguredAllowancesTest` (`ApplicationContextRunner`): the yaml allowance, every option, declared twice stops the start; red first
-- [ ] 4.2 `steward.allowances.*` bound and added to the beans in `StewardAutoConfiguration`; test green
+- [x] 4.1 `ConfiguredAllowancesTest` (`ApplicationContextRunner`): the yaml allowance, every option, declared twice stops the start; red first
+- [x] 4.2 `steward.allowances.*` bound and added to the beans in `StewardAutoConfiguration`; test green
 
 ## 5. The most a run has cost
 
-- [ ] 5.1 `ActionsTest`: 129, 141, 126 under "refresh 120 s" give likely 132 and most 141; declared 120 for "refresh 60 s"; red first
-- [ ] 5.2 `Steward.most(action, units, settings)`; test green
+- [x] 5.1 `ActionsTest`: 129, 141, 126 under "refresh 120 s" give likely 132 and most 141; declared 120 for "refresh 60 s"; red first
+- [x] 5.2 `Steward.most(action, units, settings)`; test green
 
 ## 6. The limit from what's used, the API's refusals, jumps
 
-- [ ] 6.1 Tests first: `withUsed` (19,500 left + 500 used = 20,000), `RefusedByApiTest` (429 without headers: empty until the reset; with a usage check: re-checked; never counted), the jump warning (fell 100 more than 1 call); red first
-- [ ] 6.2 `Headers.withUsed`, `Allowance.exhaustedWhen()` and the refusal handling in the interceptor, the jump check in `answered`; tests green
+- [x] 6.1 Tests first: `withUsed` (19,500 left + 500 used = 20,000), `RefusedByApiTest` (429 without headers: empty until the reset; with a usage check: re-checked; never counted), the jump warning (fell 100 more than 1 call); red first
+- [x] 6.2 `Headers.withUsed`, `Allowance.exhaustedWhen()` and the refusal handling in the interceptor, the jump check in `answered`; tests green
 
 ## 7. Release
 

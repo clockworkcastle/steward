@@ -22,8 +22,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.sqlite.SQLiteDataSource;
 
-/** The guard on an HTTP client: checked before sending, the API's numbers read after, nothing slips past. */
-class StewardGuardTest {
+/** The interceptor on an HTTP client: checked before sending, the API's numbers read after, nothing slips past. */
+class AllowanceInterceptorTest {
 
     @TempDir
     Path tmp;
@@ -36,7 +36,7 @@ class StewardGuardTest {
         saved.createTable();
         Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
 
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "trains-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
         RestClient trains = builder.build();
         HttpHeaders said = new HttpHeaders();
@@ -58,5 +58,47 @@ class StewardGuardTest {
         assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL,
                 () -> trains.get().uri("http://trains/departures").retrieve().body(String.class)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("optional work");
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void theOldNameStillWorks() {
+        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), new MemoryAllowanceStore(),
+                Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
+        HttpHeaders said = new HttpHeaders();
+        said.add("X-RateLimit-Remaining", "320");
+        api.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(
+                withSuccess("{}", MediaType.APPLICATION_JSON).headers(said));
+
+        builder.build().get().uri("http://trains/departures").retrieve().body(String.class);
+
+        assertThat(steward.now("trains-api").left()).isEqualTo(320);                 // checked and counted the same
+        api.verify();
+    }
+
+    /** 500 credits a month; says what's left and what's used, not its limit (as The Odds API does). */
+    static final Allowance LEFT_AND_USED = new Allowance() {
+        public String resource() { return "odds-api"; }
+        public String label() { return "Example Odds API"; }
+        public String unit() { return "credits"; }
+        public long limit() { return 500; }
+        public Period period() { return Period.MONTH; }
+        public Headers headers() {
+            return Headers.left("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");
+        }
+    };
+
+    @Test
+    void theLimitIsWhatsLeftPlusWhatsUsed() {
+        Steward steward = new Steward(List.of(LEFT_AND_USED), new MemoryAllowanceStore(),
+                Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
+
+        steward.answered("odds-api", PrioritiesTest.headers("x-requests-remaining", "19500", "x-requests-used", "500",
+                "x-requests-last", "1")::get, 1);
+
+        assertThat(steward.now("odds-api").limit()).isEqualTo(20_000);               // a bigger plan, known at once
+        assertThat(steward.now("odds-api").left()).isEqualTo(19_500);
     }
 }

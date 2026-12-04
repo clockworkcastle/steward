@@ -1,5 +1,8 @@
 package io.github.clockworkcastle.steward;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,7 +17,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * A Spring Boot app gets a Steward by adding the jar: it keeps the app's Allowance beans in the app's database (its
+ * A Spring Boot app gets a Steward by adding the jar: it keeps the app's Allowance beans, and any allowances under
+ * {@code steward.allowances} in its configuration, in the app's database (its
  * JdbcClient, else one on its DataSource, making its table there), or in memory when there's no database or
  * {@code steward.store: memory}. {@code steward.create-tables: false} leaves making the tables to the app's own
  * migrations (Flyway, Liquibase). Kept in memory, it catches up from the APIs' usage checks once the app has started.
@@ -45,8 +49,10 @@ public class StewardAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public Steward steward(ObjectProvider<Allowance> allowances, AllowanceStore saved) {
-        return new Steward(allowances.orderedStream().toList(), saved);
+    public Steward steward(ObjectProvider<Allowance> allowances, AllowanceStore saved, Environment env) {
+        List<Allowance> all = new ArrayList<>(allowances.orderedStream().toList());
+        all.addAll(ConfiguredAllowance.from(env));      // steward.allowances.*: a name declared twice stops the start
+        return new Steward(all, saved);
     }
 
     /** Makes &#64;Spends work on the app's beans. */

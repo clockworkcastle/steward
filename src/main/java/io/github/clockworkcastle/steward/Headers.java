@@ -8,7 +8,12 @@ package io.github.clockworkcastle.steward;
  * <p>Name the headers that give the <b>allowance</b> (a day's or a month's), not a per-minute rate limit's: Steward
  * warns when they look like a rate limit's (their reset keeps coming round within the hour).
  */
-public record Headers(String left, String limit, String reset, Reset resetIs, String cost) {
+public record Headers(String left, String limit, String reset, Reset resetIs, String cost, String used) {
+
+    /** Without a "used" header (0.1's form). */
+    public Headers(String left, String limit, String reset, Reset resetIs, String cost) {
+        this(left, limit, reset, resetIs, cost, null);
+    }
 
     /** How an API gives the time it starts again. */
     public enum Reset {
@@ -44,16 +49,24 @@ public record Headers(String left, String limit, String reset, Reset resetIs, St
     }
 
     public Headers withLimit(String header) {
-        return new Headers(left, header, reset, resetIs, cost);
+        return new Headers(left, header, reset, resetIs, cost, used);
     }
 
     public Headers withReset(String header, Reset as) {
-        return new Headers(left, limit, header, as, cost);
+        return new Headers(left, limit, header, as, cost, used);
     }
 
     /** The header giving what this one call cost (e.g. x-requests-last). */
     public Headers withCost(String header) {
-        return new Headers(left, limit, reset, resetIs, header);
+        return new Headers(left, limit, reset, resetIs, header, used);
+    }
+
+    /**
+     * The header giving what's been used this period (e.g. x-requests-used), for an API that says what's left and
+     * used but not its limit: the limit is then left + used.
+     */
+    public Headers withUsed(String header) {
+        return new Headers(left, limit, reset, resetIs, cost, header);
     }
 
     /** A header's value; "Name;key" is the key parameter of a structured header's first item. */
@@ -91,6 +104,6 @@ public record Headers(String left, String limit, String reset, Reset resetIs, St
 
     /** Says anything at all. */
     public boolean any() {
-        return left != null || limit != null || reset != null || cost != null;
+        return left != null || limit != null || reset != null || cost != null || used != null;
     }
 }

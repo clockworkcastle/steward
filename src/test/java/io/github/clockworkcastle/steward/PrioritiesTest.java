@@ -152,4 +152,16 @@ class PrioritiesTest {
                 .containsExactly("No usage headers read in the last 20 answers: possibly the wrong header names.");
         assertThat(s.now("trains-api").spent()).isEqualTo(20);                       // the declared cost, counted
     }
+
+    @Test
+    void aSingleJumpAsksWhetherAnotherAppUsesTheKey() {
+        Steward s = at(TEN_AM);
+        s.said("trains-api", 600L, null, null);                                       // the API's last answer: 600
+        s.answered("trains-api", headers("X-RateLimit-Remaining", "499")::get, 1);     // 1 call since, and it says 499
+
+        assertThat(s.now("trains-api").warnings()).extracting(Steward.Warning::text).contains(
+                "The API's count fell 100 more than our 1 call since its last answer: is another app using this key?");
+        assertThat(s.now("trains-api").spent()).isEqualTo(1);                          // the call cost 1: the rest wasn't ours
+        assertThat(s.now("trains-api").left()).isEqualTo(499);
+    }
 }

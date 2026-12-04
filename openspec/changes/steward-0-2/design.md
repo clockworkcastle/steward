@@ -49,8 +49,8 @@ beans. A usage check needs code, so it stays bean-only.
 **`Headers.withUsed(name)`:** a new optional field; when an answer has both left and used, the limit said is their
 sum. The app's allowance names the header, as with `withCost`: nothing vendor-specific in Steward.
 
-**The API's own refusals:** the interceptor already reads 429s (`rateLimited`). A new `Allowance.exhaustedWhen()`
-(default: 429 with no `Retry-After` under a minute, so a per-minute rate limit isn't taken for the allowance) names
+**The API's own refusals:** the interceptor already reads 429s (`rateLimited`). A new `Allowance.usedUp(status, retryAfter)`
+(default: a 429 whose `Retry-After` is more than a minute away; a bare or short one stays a speed limit's, as 0.1 had it) names
 the answers that mean "used up" (e.g. The Odds API's 401 with its quota message). On one: headers if any; else
 `catchUp` now when there's a usage check; else `left = 0` until the reset or `Retry-After`. Never counted as spent.
 *Instead of:* sending until the API's headers come back (each refused call wasted, and some APIs bill instead of

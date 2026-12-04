@@ -59,7 +59,7 @@ class RateLimitsTest {
     @Test
     void aTooManyRequestsAnswerSpendsNothing() {
         Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "trains-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
         RestClient trains = builder.build();
         resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));

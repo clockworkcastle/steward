@@ -105,14 +105,14 @@ Checked by: `AllowanceInterceptorTest`
 - **THEN** the limit is 20,000 and 19,500 are left
 
 ### Requirement: The API refuses
-An answer the allowance names as "used up" (by default a 429 without a short `Retry-After`) SHALL NOT be counted as
+An answer the allowance names as "used up" (by default a 429 whose `Retry-After` is more than a minute away) SHALL NOT be counted as
 spent, and SHALL put the count right: from its headers if it has them, else from the usage check if there is one,
 else by treating the allowance as empty until its reset or the `Retry-After`.
 
 Checked by: `RefusedByApiTest`
 
 #### Scenario: No headers, no usage check
-- **WHEN** Steward counts 100 left and the API answers 429 with no usage headers and no `Retry-After`
+- **WHEN** Steward counts 100 left and the API answers 429 (which this allowance names as used up) with no usage headers
 - **THEN** the next call is refused by Steward without being sent, until the reset
 
 ### Requirement: A jump reported

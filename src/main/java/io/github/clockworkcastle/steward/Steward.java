@@ -99,9 +99,13 @@ public class Steward {
         final Map<String, String> actionCosts = new ConcurrentHashMap<>();    // per action and settings: learnt far from declared
         Instant shortReset;                                   // the last reset seen within the hour
         int shortWindows;                                     // times it came round again since
+        long countedSince;                                    // what Steward counted since the API last said what's left
+        String jump;                                          // the last unexplained fall in the API's count
+        Instant usedUpUntil;                                  // the API refused a call as used up: none sent till then
     }
 
     private final Pacer pacer;
+    private final Rechecks rechecks;
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
     public Steward(List<Allowance> allowances, AllowanceStore saved) {
@@ -122,6 +126,7 @@ public class Steward {
         this.saved = saved;
         this.clock = clock;
         this.pacer = new Pacer(clock);
+        this.rechecks = new Rechecks(this, clock);
         if (!saved.keepsAcrossRestarts()) {
             unsure.addAll(this.allowances.keySet());
         }
@@ -147,6 +152,13 @@ public class Steward {
     /** What a call at this priority may still spend. */
     public synchronized long available(String resource, Priority priority) {
         Now n = now(resource);
+        Watch w = watching.get(resource);
+        if (w != null && w.usedUpUntil != null) {
+            if (clock.instant().isBefore(w.usedUpUntil)) {
+                return 0;                                  // the API said it's used up: nothing goes till then
+            }
+            w.usedUpUntil = null;
+        }
         long floor = switch (priority) {
             case ESSENTIAL -> 0;
             case NORMAL -> n.reserve();
@@ -180,7 +192,12 @@ public class Steward {
         check(resource, cost, priority());
     }
 
-    public synchronized void check(String resource, long cost, Priority priority) {
+    public void check(String resource, long cost, Priority priority) {
+        recheckIfOld(resource);
+        checkNow(resource, cost, priority);
+    }
+
+    private synchronized void checkNow(String resource, long cost, Priority priority) {
         long can = available(resource, priority);
         if (cost > can) {
             Now n = now(resource);
@@ -225,6 +242,7 @@ public class Steward {
         AllowanceStore.Row r = current(a);
         saved.write(resource, new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
                 r.resetsAt(), r.checkedAt(), r.spent() + cost));
+        watch(resource).countedSince += cost;
         counted(resource, cost);
     }
 
@@ -243,6 +261,7 @@ public class Steward {
         }
         if (left != null) {
             unsure.remove(resource);
+            watch(resource).countedSince = 0;
         }
         saved.write(resource, new AllowanceStore.Row(limit != null ? limit : r.limit(), left != null ? left : r.left(),
                 resetsAt != null ? resetsAt : r.resetsAt(), clock.instant(), r.spent()));
@@ -258,6 +277,10 @@ public class Steward {
         Allowance a = allowance(resource);
         Headers h = a.headers();
         Long left = Headers.number(Headers.value(header, h.left())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
+        Long used = Headers.number(Headers.value(header, h.used()));
+        if (limit == null && left != null && used != null) {
+            limit = left + used;                           // an API that says what's left and used, not its limit
+        }
         Instant reset = resetOf(Headers.value(header, h.reset()), h.resetIs());
         noteReset(a, reset);
         AllowanceStore.Row before = current(a);
@@ -266,6 +289,12 @@ public class Steward {
         w.answersWithoutHeaders = h.any() && !heard ? w.answersWithoutHeaders + 1 : 0;
         long expectedBefore = before.left() != null ? before.left() : Math.max(0, (before.limit() != null ? before.limit() : a.limit()) - before.spent());
         long real = cost != null ? cost : left != null && before.left() != null ? Math.max(0, before.left() - left) : declared;
+        if (left != null && before.left() != null && jumped(a, w, before, left, limit, cost != null ? cost : declared)) {
+            real = cost != null ? cost : declared;         // the rest wasn't this call
+        }
+        if (left != null) {
+            w.countedSince = 0;
+        }
         remember(w.costs, new long[] {declared, real});
         if (left != null && before.left() != null) {
             remember(w.drops, new long[] {expectedBefore - real, left});
@@ -350,11 +379,25 @@ public class Steward {
     }
 
     /**
+     * The most a run of an action has cost lately: the highest of its last 10 runs under these settings once there are
+     * 3, else its declared cost for these units. For a cautious check ("does a busy one fit?").
+     */
+    public synchronized long most(Action action, long units, String settings) {
+        List<Long> runs = runs(action, settings);
+        return runs.size() >= RUNS_NEEDED ? runs.stream().mapToLong(Long::longValue).max().orElse(0) : action.cost().total(units);
+    }
+
+    /**
      * Whether an action fits now at its priority, and its line, number first: "6 calls · 902 left", "up to 75 calls
      * · 902 left", "about 81 calls · 902 left" (learnt from its runs), or "75 calls needed, 60 left until it resets".
      * All-or-nothing actions count at their most, step-by-step ones at their likely cost.
      */
-    public synchronized Estimate estimate(Action action, long units, String settings) {
+    public Estimate estimate(Action action, long units, String settings) {
+        recheckIfOld(action.resource());
+        return estimateNow(action, units, settings);
+    }
+
+    private synchronized Estimate estimateNow(Action action, long units, String settings) {
         Now n = now(action.resource());
         long can = available(action.resource(), action.priority());
         long cost = planned(action, units, settings);
@@ -368,7 +411,12 @@ public class Steward {
      * its runs under these settings, once there are 3), e.g. "about 3 more (81 calls each, 262 left)". "At least" for
      * an "up to" action, counted at its most.
      */
-    public synchronized Room room(Action action, long units, String settings) {
+    public Room room(Action action, long units, String settings) {
+        recheckIfOld(action.resource());
+        return roomNow(action, units, settings);
+    }
+
+    private synchronized Room roomNow(Action action, long units, String settings) {
         Now n = now(action.resource());
         long can = available(action.resource(), action.priority());
         long each = planned(action, units, settings);
@@ -436,6 +484,76 @@ public class Steward {
     }
 
     /**
+     * Whether the API's count fell well beyond what Steward counted since it last said (more than 10, or 5% of the
+     * limit): then warns, and logs it, that another app may be using the key.
+     */
+    private boolean jumped(Allowance a, Watch w, AllowanceStore.Row before, long left, Long limit, long thisCall) {
+        long unexplained = before.left() - left - thisCall;
+        long lim = limit != null ? limit : before.limit() != null ? before.limit() : a.limit();
+        if (unexplained <= Math.max(10, lim / 20)) {
+            return false;
+        }
+        long calls = w.countedSince + thisCall;
+        w.jump = "The API's count fell " + unexplained + " more than our " + calls + " " + unit(a, calls)
+                + " since its last answer: is another app using this key?";
+        System.getLogger(Steward.class.getName()).log(System.Logger.Level.WARNING,
+                a.resource() + ": the API's count fell " + unexplained + " more than our " + calls + " " + unit(a, calls)
+                        + " since its last answer: is another app using this key?");
+        return true;
+    }
+
+    /** "1 call", "2 calls". */
+    private static String unit(Allowance a, long n) {
+        String u = a.unit();
+        return n == 1 && u.endsWith("s") ? u.substring(0, u.length() - 1) : u;
+    }
+
+    /** Whether this answer means the API refused the call as the allowance used up (Allowance.usedUp). */
+    boolean usedUp(String resource, int status, Long retryAfterSeconds) {
+        return allowance(resource).usedUp(status, retryAfterSeconds);
+    }
+
+    /**
+     * The API refused a call because the allowance is used up: nothing was spent, and the count is put right from its
+     * headers if it has them, else from the usage check if there is one, else by sending nothing until the Retry-After
+     * or the reset. Not synchronised: the usage check may call the API.
+     */
+    public void refusedByApi(String resource, Function<String, String> header, Long retryAfterSeconds) {
+        Allowance a = allowance(resource);
+        if (Headers.number(Headers.value(header, a.headers().left())) != null) {
+            rateLimited(resource, header);                 // its own count: taken as it is
+            return;
+        }
+        if (rechecks.askNow(a)) {
+            return;                                        // the usage check said
+        }
+        synchronized (this) {
+            watch(resource).usedUpUntil = retryAfterSeconds != null ? clock.instant().plusSeconds(retryAfterSeconds)
+                    : current(a).resetsAt();
+        }
+    }
+
+    /** Asks the usage check first, outside the lock, when the API's own number is older than the re-check time. */
+    private void recheckIfOld(String resource) {
+        Allowance a = allowance(resource);
+        Instant heard;
+        synchronized (this) {
+            heard = current(a).checkedAt();
+        }
+        rechecks.ifOld(a, heard);
+    }
+
+    /** What the usage check said: the API's count, and the check's own cost (Allowance.usageCost). */
+    synchronized void checked(Allowance a, Allowance.Count c) {
+        said(a.resource(), c.left(), c.limit(), c.resetsAt());
+        if (a.usageCost() > 0) {
+            AllowanceStore.Row r = current(a);
+            saved.write(a.resource(), new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - a.usageCost()),
+                    r.resetsAt(), r.checkedAt(), r.spent() + a.usageCost()));
+        }
+    }
+
+    /**
      * The API refused a call as too fast (429 Too Many Requests): nothing was spent, but what its headers say is still
      * taken (some APIs answer 429 when the allowance itself has run out).
      */
@@ -451,9 +569,10 @@ public class Steward {
      * restart in memory. Not synchronised: the check may call the API.
      */
     public void catchUp(String resource) {
-        Allowance.Count c = allowance(resource).usage();
+        Allowance a = allowance(resource);
+        Allowance.Count c = a.usage();
         if (c != null) {
-            said(resource, c.left(), c.limit(), c.resetsAt());
+            checked(a, c);
         }
     }
 
@@ -479,6 +598,7 @@ public class Steward {
 
     /** Whether an action costing this fits now at the current priority, and its cost line (number first). */
     public Estimate estimate(String resource, long cost) {
+        recheckIfOld(resource);
         Now n = now(resource);
         long can = available(resource, priority());
         boolean fits = cost <= can;
@@ -528,8 +648,17 @@ public class Steward {
         if (unsure.contains(a.resource())) {
             out.add(new Warning("Not checked since the restart: optional work waits until the API says its count.", true));
         }
+        if (rechecks.failed(a.resource())) {
+            out.add(new Warning("Couldn't read the API's count: its usage check failed, so this is Steward's own count.", true));
+        }
         if (w == null) {
             return out;
+        }
+        if (w.usedUpUntil != null && clock.instant().isBefore(w.usedUpUntil)) {
+            out.add(new Warning("The API refused a call as its allowance is used up: nothing is sent until " + w.usedUpUntil + ".", true));
+        }
+        if (w.jump != null) {
+            out.add(new Warning(w.jump, false));
         }
         if (w.saidLimit != null && w.saidLimit != a.limit()) {
             out.add(new Warning("The API says its limit is " + w.saidLimit + "; declared " + a.limit() + ".", true));
@@ -615,6 +744,8 @@ public class Steward {
             Watch w = watching.get(a.resource());
             if (w != null) {
                 w.drops.clear();
+                w.jump = null;
+                w.countedSince = 0;
             }
         }
         return r;
