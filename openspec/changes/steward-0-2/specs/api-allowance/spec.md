@@ -138,3 +138,27 @@ Checked by: `RecheckTest`
 #### Scenario: A check that costs
 - **WHEN** an allowance declares its usage check costs 1 call and it's asked 3 times in a day
 - **THEN** 3 calls are counted for the checks
+
+### Requirement: Any Java app
+Steward SHALL work in a Java app without Spring: with no Spring jar on the classpath, an app SHALL be able to
+declare allowances, keep the count in memory or in a database from a `DataSource`, and have its
+`java.net.http.HttpClient` calls checked and counted. A Spring Boot app SHALL need nothing more than the jar, as
+before.
+
+Checked by: `NoSpringTest`, `AllowanceHttpClientTest`, `StewardBoundaryTest`
+
+#### Scenario: Plain Java, in a database
+- **WHEN** an app with no Spring jar builds a Steward over a SQLite `DataSource` and spends 3 of 1,000 calls
+- **THEN** 997 are left, and still 997 after the app starts again
+
+#### Scenario: The JDK's HttpClient
+- **WHEN** `AllowanceHttpClient` sends `GET /fixtures/PL` and the answer says `X-RateLimit-Remaining: 587`
+- **THEN** Steward has 587 left
+
+#### Scenario: Nothing left
+- **WHEN** nothing is left, the reserve included, and `AllowanceHttpClient` is asked to send a request
+- **THEN** nothing is sent and `Steward.Refused` is thrown
+
+#### Scenario: Spring stays optional
+- **WHEN** Steward is built
+- **THEN** none of its core classes uses a Spring or Micrometer class, and every Spring dependency in its `pom.xml` is optional

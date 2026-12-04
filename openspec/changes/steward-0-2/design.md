@@ -63,9 +63,31 @@ numbers only). The existing pattern warning stays for slow leaks.
 **`steward.most(action, units, settings)`**: the highest of the last 10 runs once there are 3, else the declared
 cost. `room` and `estimate` keep using the likely cost; an app that wants the cautious figure asks for it.
 
+**Spring optional, one jar.** `spring-jdbc` and `spring-boot-autoconfigure` become `<optional>` (spring-web,
+Actuator and Micrometer already are). Every Spring Boot app already has the auto-configure jar, so nothing changes
+for one. The core classes (`Steward`, `Allowance`, `Headers`, `Action`, `Plan`, `Pacer`, `Rechecks`, `Watching`,
+`Learnt`, the stores, `AllowanceHttpClient`) use no Spring or Micrometer class; logging is already the JDK's
+`System.Logger`. `StewardBoundaryTest` names the Spring-only classes and fails if any other uses Spring.
+*Instead of:* two jars, `steward-core` and a Spring Boot starter (Resilience4j's way): Spring Boot users would change
+their dependency; it can still come at 1.0 if the optional jars confuse.
+
+**`JdbcAllowanceStore` on plain JDBC.** The same SQL and `steward/schema.sql`, over a `DataSource`
+(`PreparedStatement`, a connection per call, so SQLite's single writer is held only for a statement). The
+auto-configuration uses it; `AllowanceRepository` is deprecated for removal. Steward's `CLAUDE.md` rule becomes "all
+SQL in `JdbcAllowanceStore`, plain JDBC" (decided with the user, 4 Dec 2026).
+*Instead of:* keeping `JdbcClient` with spring-jdbc optional: a non-Spring app that wants the database count would
+add Spring's jars after all.
+
+**`AllowanceHttpClient extends java.net.http.HttpClient`**, wrapping one, so it drops in wherever an `HttpClient` is:
+`send` and `sendAsync` check before sending and read the answer after; everything else delegates. Reading an
+answer (usage headers, the API's refusals, `Retry-After`) moves from `AllowanceInterceptor` into a package-private
+`Answers`, given the status and a header lookup, which both use.
+*Instead of:* `steward.send(client, request)`: not a drop-in, and easy to bypass by calling the client directly.
+
 ## Risks / Trade-offs
 
 - [A slow usage endpoint delays the first call after a quiet spell] → only once per re-check time, outside the lock.
+- [Optional jars confuse Maven users who expect a starter] → the README's Install says what each kind of app adds.
 - [A usage check that costs] → `recheckAfter()` can be made longer or `Duration.ZERO`; the README says so.
 
 ## Migration Plan
