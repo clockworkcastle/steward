@@ -31,15 +31,14 @@ before refusing (misses drift that lets a call through that shouldn't go).
 **`AllowanceInterceptor`, with `StewardGuard extends AllowanceInterceptor`**, `@Deprecated(since = "0.2.0",
 forRemoval = true)`. Spring names interceptors for what they do (`BasicAuthenticationInterceptor`).
 
-**`Refused extends ErrorResponseException`** (spring-web, already on the classpath for the interceptor), status
-503, `ProblemDetail` detail = the reason, `Retry-After` header = seconds until the reset (or the pace's next slot).
-`getMessage()` is overridden to the plain reason, so `Ran.stopped()` and logs read as before.
-This is Spring's own model: `ErrorResponseException` is the base class Spring offers for exceptions that carry an
-HTTP status, headers and an RFC 9457 body (`ResponseStatusException` is one). Spring MVC sets its status and headers
-with no app code; the Problem Detail body comes from Spring Boot's `spring.mvc.problemdetails.enabled: true` or the
-app's own `ResponseEntityExceptionHandler` (Quartermaster has one). `RefusedTest` checks both.
-*Instead of:* an auto-configured `@ExceptionHandler` (can clash with the app's own advice); `@ResponseStatus` on the
-class (the older way: no body, no headers).
+**A refusal's 503: `RefusedAdvice`**, a `@RestControllerAdvice` with an `@ExceptionHandler(Steward.Refused.class)`
+returning `ResponseEntity<ProblemDetail>` (503, the reason as the detail) with `Retry-After` from `Refused.retryAfter()`
+(the reset, the API's Retry-After, or the pace's next slot). Auto-configured only in web apps
+(`@ConditionalOnWebApplication`), `@Order(LOWEST_PRECEDENCE)` and registered after the app's beans, so an app's own
+handler (Quartermaster's for `IllegalStateException`) wins. This is Spring's documented way to render RFC 9457 errors
+from an exception handler.
+*Instead of:* `Refused extends ErrorResponseException` (makes spring-web required for every app, database-only ones
+too, and breaks code catching `IllegalStateException`; chosen against with the user, 4 Dec 2026).
 
 **Allowances from configuration:** `steward.allowances.<name>` bound to a record (`label`, `unit`, `limit`,
 `period`, `reserve`, `optional-floor`, `headers`: `x-ratelimit` / `ietf` / `ietf-structured` / `none` or
@@ -66,12 +65,10 @@ cost. `room` and `estimate` keep using the likely cost; an app that wants the ca
 
 ## Risks / Trade-offs
 
-- [Breaking: `Refused` no longer an `IllegalStateException`] → called out in the proposal and README; Quartermaster
-  already handles `ErrorResponseException`; a test in each app moving to 0.2.0.
 - [A slow usage endpoint delays the first call after a quiet spell] → only once per re-check time, outside the lock.
 - [A usage check that costs] → `recheckAfter()` can be made longer or `Duration.ZERO`; the README says so.
 
 ## Migration Plan
 
-Release 0.2.0. Quartermaster then moves to it (its `IllegalStateException` handler already covers
-`ErrorResponseException` separately), and the betting app swaps `StewardGuard` for `AllowanceInterceptor`.
+Release 0.2.0. Quartermaster and the betting app then move to it: `AllowanceInterceptor` for `StewardGuard`, and the
+betting app's Odds allowance can name `withUsed("x-requests-used")` and `usedUp` (401).

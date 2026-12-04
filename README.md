@@ -81,7 +81,7 @@ allowance between several machines.
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -90,7 +90,7 @@ Steward is already included.
 
 ### Build from source
 
-Not on Maven Central yet: clone this repo, check out the `v0.1.0` tag and build it into your local Maven repository:
+Not on Maven Central yet: clone this repo, check out the `v0.2.0` tag and build it into your local Maven repository:
 
 ```
 mvn install
@@ -170,29 +170,26 @@ its usage check). Buy a bigger plan, and Steward follows the API.
 ### When a call is refused
 
 A refused call throws `Steward.Refused` (an `IllegalStateException`) where your code made the call, before anything
-is sent. Its message says why:
+is sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
 
 ```
 1 calls needed, 0 left (50 kept spare) until it resets
 ```
 
-What happens next is up to your app, as with any exception:
+- **In a web request**, nothing to write: Steward answers `503 Service Unavailable`, with the reason as a Problem
+  Detail (RFC 9457) and a `Retry-After`, so the page can show it:
 
-- **In a web request**, Spring answers `500` unless you say otherwise. Turn it into a `503` with the message, so
-  the page can show it:
+  ```
+  HTTP/1.1 503 Service Unavailable
+  Retry-After: 3600
+  Content-Type: application/problem+json
 
-  ```java
-  @RestControllerAdvice
-  class Errors {
-      @ExceptionHandler(Steward.Refused.class)
-      ProblemDetail refused(Steward.Refused e) {
-          return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
-      }
-  }
+  {"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 calls needed, 0 left (50 kept spare) until it resets"}
   ```
 
-  Quartermaster does this for you: every `IllegalStateException` becomes a `503` with its message.
-- **In a background job**, catch it, and log it or try again after the reset.
+  It's a standard `@RestControllerAdvice` that Steward adds in web apps only, after your own: a handler of yours
+  for `Steward.Refused` (or `IllegalStateException`) wins.
+- **In a background job**, catch it, and log it or try again after `retryAfter()`.
 
 ## Other clients and resources
 

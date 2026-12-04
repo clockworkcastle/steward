@@ -62,10 +62,25 @@ public class Steward {
     public record Room(long times, long each, long available, String text) {
     }
 
-    /** A call refused because the allowance can't take it (a 503: Steward says why). */
+    /**
+     * A call refused because the allowance can't take it, or too fast: its message says why. In a Spring web app it
+     * answers 503 with that reason and a Retry-After (RefusedAdvice), unless the app handles it itself.
+     */
     public static class Refused extends IllegalStateException {
+        private final Duration retryAfter;
+
         Refused(String why) {
+            this(why, null);
+        }
+
+        Refused(String why, Duration retryAfter) {
             super(why);
+            this.retryAfter = retryAfter;
+        }
+
+        /** How long until it could go: the reset, the API's Retry-After or the next free slot (null: not known). */
+        public Duration retryAfter() {
+            return retryAfter;
         }
     }
 
@@ -332,7 +347,10 @@ public class Steward {
 
     private Refused refuse(String resource, String why) {
         refusalCounts.computeIfAbsent(resource, k -> new AtomicLong()).incrementAndGet();
-        return new Refused(why);
+        Watch w = watching.get(resource);
+        Instant until = w != null && w.usedUpUntil != null ? w.usedUpUntil : now(resource).resetsAt();
+        Duration wait = until == null ? null : Duration.between(clock.instant(), until);
+        return new Refused(why, wait == null || wait.isNegative() ? null : wait);
     }
 
     /** Waits with this instead of sleeping (tests). */

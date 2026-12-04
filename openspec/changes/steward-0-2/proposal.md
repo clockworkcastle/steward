@@ -19,11 +19,12 @@ average, which half of real matches go over.
   switched off.
 - **`AllowanceInterceptor`** is the new name for `StewardGuard` (Spring's word for what runs around each outgoing
   request). `StewardGuard` keeps working, deprecated, until 1.0.
-- **A refused call answers 503 by itself** in any Spring web app, with the reason and a `Retry-After`, the way
-  Spring recommends: an exception that is an `ErrorResponse`, rendered as a Problem Detail (RFC 9457) by Spring's
-  own handling. **BREAKING:**
-  `Steward.Refused` is no longer an `IllegalStateException` (it becomes Spring's `ErrorResponseException`); code
-  that catches `IllegalStateException` for refusals must catch `Steward.Refused`. Its message stays the plain reason.
+- **A refused call answers 503 by itself** in any Spring web app, with the reason as a Problem Detail (RFC 9457)
+  and a `Retry-After`: Steward adds a standard `@RestControllerAdvice` in web apps only, after the app's own
+  handlers. `Steward.Refused` stays an `IllegalStateException` (nothing breaks) and spring-web stays optional, so
+  an app using Steward for a database or AI tokens needs no web jars. (Decided over extending
+  `ErrorResponseException`, which would have made spring-web required and broken code catching
+  `IllegalStateException`.)
 - **Allowances in `application.yaml`**, no class needed: `steward.allowances.scores-api.limit: 1000` and so on.
   Beans still work; a name declared both ways stops the app at start-up.
 - **The limit from "used" headers:** `Headers...withUsed("x-requests-used")` for APIs that report what's used and
@@ -59,5 +60,5 @@ None.
 Steward only: `Steward`, `Allowance` (re-check time), a new `AllowanceInterceptor` (`StewardGuard` extends it,
 deprecated), `StewardAutoConfiguration` (allowances from configuration), `Steward.Refused`. Tests:
 `StewardGuardTest` becomes `AllowanceInterceptorTest`, plus re-check, configuration and cautious-estimate tests.
-No new dependencies (Spring's `ErrorResponseException` is in spring-web, already used). Apps catching
-`IllegalStateException` for refusals need a one-line change when they move to 0.2.0.
+No new dependencies (spring-web stays optional; Spring Boot's web starter for tests only). Nothing breaks for apps
+moving to 0.2.0.

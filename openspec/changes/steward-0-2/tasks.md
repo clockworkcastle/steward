@@ -12,8 +12,8 @@
 
 ## 3. A refused call answers 503
 
-- [ ] 3.1 `RefusedTest` (MockMvc, a controller whose call is refused at 23:00 UTC): 503 and `Retry-After: 3600` with no app code; the reason as the Problem Detail's detail with `spring.mvc.problemdetails.enabled`; `getMessage()` is the plain reason; red first
-- [ ] 3.2 `Refused extends ErrorResponseException`, with the pace's wait for `Retry-After` when too fast; `RefusedTest`, `PaceTest`, `ActionsTest` green
+- [x] 3.1 `RefusedTest` (MockMvc, a controller whose call is refused at 23:00 UTC): 503, `Retry-After: 3600`, the reason as the Problem Detail's detail; an app's own handler wins; `getMessage()` is the plain reason; only web apps get it
+- [x] 3.2 `RefusedAdvice` (auto-configured in web apps), `Refused.retryAfter()` (the reset, the API's Retry-After or the pace's wait); `RefusedTest`, `PaceTest`, `ActionsTest` green
 
 ## 4. Allowances in configuration
 
@@ -32,8 +32,8 @@
 
 ## 7. Release
 
-- [ ] 7.1 README: `AllowanceInterceptor` throughout (with the old name noted), re-checks in "When the count can drift", allowances in `application.yaml` in Configuration, the 503 in "When a call is refused", `most` in Learnt costs, `withUsed` and the API's refusals in How calls are counted, the configured limit as the fallback until the API says its own, Google Maps as an API that bills past its free amount (why Steward stops at 0); the docs site rebuilt
-- [ ] 7.2 Version 0.2.0 in `pom.xml`; `.\run test` green; `openspec validate --all --strict` clean
+- [x] 7.1 README: `AllowanceInterceptor` throughout (with the old name noted), re-checks in "When the count can drift", allowances in `application.yaml` in Configuration, the 503 in "When a call is refused", `most` in Learnt costs, `withUsed` and the API's refusals in How calls are counted, the configured limit as the fallback until the API says its own, Google Maps as an API that bills past its free amount (why Steward stops at 0); the docs site rebuilt
+- [x] 7.2 Version 0.2.0 in `pom.xml`; `.\run test` green; `openspec validate --all --strict` clean
 
 ## Workflow follow-up
 

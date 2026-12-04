@@ -42,7 +42,7 @@ final class Pacer {
                 }
                 Duration wait = Duration.between(now, calls.peekFirst().plus(pace.per()));
                 if (wait.compareTo(pace.longestWait()) > 0) {
-                    throw new Steward.Refused("Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s");
+                    throw new Steward.Refused("Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s", wait);
                 }
                 try {
                     waiting.sleep(wait);

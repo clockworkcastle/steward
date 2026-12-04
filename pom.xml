@@ -8,7 +8,7 @@
   -->
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <name>Steward</name>
   <description>Keeps your app within its API allowances</description>
   <packaging>jar</packaging>
@@ -38,7 +38,8 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
     </dependency>
-    <!-- the guard on an HTTP client (StewardGuard): only for apps that use Spring's RestClient or RestTemplate -->
+    <!-- the HTTP client's interceptor (AllowanceInterceptor) and a refusal's 503 (RefusedAdvice): only for web apps and apps
+         that use Spring's RestClient or RestTemplate -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-web</artifactId>
@@ -64,6 +65,12 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- tests of the 503 a refused call answers in a web app (RefusedAdvice): MockMvc, JSON -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
