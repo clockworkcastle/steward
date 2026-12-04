@@ -19,9 +19,10 @@ The examples use one made-up football API, introduced in [Set up](#set-up).
 
 ### What it is
 
-Steward is a lightweight Java library for a quota **someone else controls**: an API's free tier, a hosted
-database's reads, an AI model's tokens. It decides how your allowance is spent, so the work that matters most always
-has some left.
+Steward is a lightweight Java library for an allowance that runs out: a day's or a month's worth of calls, reads,
+tokens or money. Often someone else sets it (an API's free tier, a free database plan's monthly reads); you can also
+set one yourself, where there's no limit but you want one (at most £10 a month on an AI model). It decides how the
+allowance is spent, so the work that matters most always has some left.
 
 ### The problem
 
@@ -61,8 +62,9 @@ sequenceDiagram
 
 - **Not a limit on calls coming in to your server.** Protecting your own API from too many requests is a gateway's
   job (Spring Cloud Gateway's request rate limiter, for one).
-- **Not for limits you set yourself.** To cap how fast your own code may call something, use a rate limiter such as
-  [Bucket4j](https://github.com/bucket4j/bucket4j).
+- **Not a speed limit.** To cap how fast your code calls something (so many a second or a minute), use a rate
+  limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
+  month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
 - **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
 
 *Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
@@ -237,15 +239,16 @@ public Fixtures fixtures(String league) { ... }
 
 ### Databases, AI tokens and more
 
-Anything with a limit and a period fits: a hosted database's row reads, an AI model's tokens a month, emails a day,
-CI minutes, even money ("£5 a month", in pence). Declare it with its unit. Here, a free hosted database that allows
-50,000 row reads a day:
+Anything with a limit and a period fits: a free database plan's reads, an AI model's tokens a month, emails a day,
+CI minutes, even money ("£10 a month", in pence). The limit can be the provider's, or one you set yourself on
+something that has none: then Steward counts it itself. Here, a free database plan that allows 50,000 row reads a
+day:
 
 ```java
 @Component
 class DatabaseAllowance implements Allowance {
     public String resource() { return "football-db"; }
-    public String label()  { return "Hosted database"; }
+    public String label()  { return "Free database plan"; }
     public String unit()   { return "reads"; }
     public long limit()    { return 50_000; }
     public Period period() { return Period.DAY; }
