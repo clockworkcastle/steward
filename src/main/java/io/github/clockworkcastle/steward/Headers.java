@@ -93,6 +93,36 @@ public record Headers(String left, String limit, String reset, Reset resetIs, St
         return null;
     }
 
+    /** When it starts again, from a reset header as the API gives it (null for none or nonsense). */
+    static java.time.Instant resetOf(String v, Reset as, java.time.Instant now) {
+        if (v == null || v.isBlank() || as == null) {
+            return null;
+        }
+        try {
+            return switch (as) {
+                case EPOCH_SECONDS -> java.time.Instant.ofEpochSecond(Long.parseLong(v.trim()));
+                case SECONDS_FROM_NOW -> now.plusSeconds(Long.parseLong(v.trim()));
+                case ISO_8601 -> java.time.Instant.parse(v.trim());
+            };
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A Retry-After in seconds from now: a number of seconds, or an HTTP date (null for none or nonsense). */
+    static Long retryAfterSeconds(String v, java.time.Instant now) {
+        Long seconds = number(v);
+        if (seconds != null || v == null || v.isBlank()) {
+            return seconds;
+        }
+        try {
+            java.time.Instant at = java.time.ZonedDateTime.parse(v.trim(), java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            return Math.max(0, java.time.Duration.between(now, at).toSeconds());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** A whole number, or null for none or nonsense. */
     static Long number(String v) {
         try {

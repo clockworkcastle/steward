@@ -17,20 +17,20 @@ class MetricsTest {
 
     @Test
     void itsNumbersAreMeters() {
-        Steward steward = new Steward(List.of(ActionsTest.TRAINS), new MemoryAllowanceStore(),
+        Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
         MeterRegistry registry = new SimpleMeterRegistry();
         new StewardMetrics(steward).bindTo(registry);
 
-        steward.spent("trains-api", 900);                                              // 100 left, 50 of them spare
-        assertThatThrownBy(() -> steward.check("trains-api", 60, Priority.NORMAL)).isInstanceOf(Steward.Refused.class);
+        steward.spent("scores-api", 900);                                              // 100 left, 50 of them spare
+        assertThatThrownBy(() -> steward.check("scores-api", 60, Priority.NORMAL)).isInstanceOf(Steward.Refused.class);
 
-        assertThat(registry.get("steward.left").tag("resource", "trains-api").gauge().value()).isEqualTo(100);
-        assertThat(registry.get("steward.spent").tag("resource", "trains-api").gauge().value()).isEqualTo(900);
-        assertThat(registry.get("steward.limit").tag("resource", "trains-api").gauge().value()).isEqualTo(1000);
-        assertThat(registry.get("steward.available").tags("resource", "trains-api", "priority", "normal").gauge().value()).isEqualTo(50);
-        assertThat(registry.get("steward.available").tags("resource", "trains-api", "priority", "essential").gauge().value()).isEqualTo(100);
-        assertThat(registry.get("steward.refused").tag("resource", "trains-api").functionCounter().count()).isEqualTo(1);
-        assertThat(registry.get("steward.warnings").tag("resource", "trains-api").gauge().value()).isEqualTo(1);   // in memory, not checked yet
+        assertThat(registry.get("steward.left").tag("resource", "scores-api").gauge().value()).isEqualTo(100);
+        assertThat(registry.get("steward.spent").tag("resource", "scores-api").gauge().value()).isEqualTo(900);
+        assertThat(registry.get("steward.limit").tag("resource", "scores-api").gauge().value()).isEqualTo(1000);
+        assertThat(registry.get("steward.available").tags("resource", "scores-api", "priority", "normal").gauge().value()).isEqualTo(50);
+        assertThat(registry.get("steward.available").tags("resource", "scores-api", "priority", "essential").gauge().value()).isEqualTo(100);
+        assertThat(registry.get("steward.refused").tag("resource", "scores-api").functionCounter().count()).isEqualTo(1);
+        assertThat(registry.get("steward.warnings").tag("resource", "scores-api").gauge().value()).isEqualTo(1);   // in memory, not checked yet
     }
 }

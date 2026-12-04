@@ -67,9 +67,9 @@ Checked by: `ActionsTest`
 
 ### Requirement: Re-checked when old
 An allowance with a usage check SHALL be asked again when the API's own number is older than its re-check time (15
-minutes unless it says otherwise), just before Steward decides whether a call goes, an estimate or how many more
-fit; at most once per re-check time, and never while the app makes no calls. An answer's usage headers SHALL count
-as a fresh number. A check that fails SHALL leave Steward's own count and add a warning.
+minutes unless it says otherwise), just before Steward decides something (a call, an estimate, how many more fit,
+whether optional work is affordable, a plan); at most once per re-check time, never for a plain read. Usage headers
+SHALL count as a fresh number. A check that fails SHALL leave Steward's own count and add a warning.
 
 Checked by: `RecheckTest`
 
@@ -80,6 +80,10 @@ Checked by: `RecheckTest`
 #### Scenario: Headers keep it fresh
 - **WHEN** every answer carries `X-RateLimit-Remaining` and calls go every 2 minutes
 - **THEN** the usage check is never asked
+
+#### Scenario: Reads don't call the API
+- **WHEN** the API's number is 20 minutes old and a page reads what's left, then asks whether a 10-call refresh is affordable
+- **THEN** the read asks nothing, and the affordability check asks the usage check once
 
 #### Scenario: The check fails
 - **WHEN** the usage check throws

@@ -15,8 +15,8 @@ class PaceTest {
 
     static Allowance paced(Pace pace) {
         return new Allowance() {
-            public String resource() { return "trains-api"; }
-            public String label() { return "Example Trains API"; }
+            public String resource() { return "scores-api"; }
+            public String label() { return "Football Scores API"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
             public Pace pace() { return pace; }
@@ -30,14 +30,14 @@ class PaceTest {
         List<Duration> waited = new ArrayList<>();
         steward.waitWith(d -> { waited.add(d); clock.now = clock.now.plus(d); });     // waiting moves the clock
 
-        steward.spend("trains-api", 1, () -> "10:00");
+        steward.spend("scores-api", 1, () -> "10:00");
         clock.now = clock.now.plusSeconds(20);
-        steward.spend("trains-api", 1, () -> "10:20");
-        steward.spend("trains-api", 1, () -> "the third");                              // 2 a minute: waits for 10:01
+        steward.spend("scores-api", 1, () -> "10:20");
+        steward.spend("scores-api", 1, () -> "the third");                              // 2 a minute: waits for 10:01
 
         assertThat(waited).containsExactly(Duration.ofSeconds(40));
         assertThat(clock.now).isEqualTo(Instant.parse("2026-12-04T10:01:00Z"));
-        assertThat(steward.now("trains-api").spent()).isEqualTo(3);
+        assertThat(steward.now("scores-api").spent()).isEqualTo(3);
     }
 
     @Test
@@ -47,12 +47,12 @@ class PaceTest {
                 new MemoryAllowanceStore(), clock);
         steward.waitWith(d -> { throw new AssertionError("shouldn't wait"); });
 
-        steward.spend("trains-api", 1, () -> "first");
+        steward.spend("scores-api", 1, () -> "first");
         clock.now = clock.now.plusSeconds(15);
-        assertThatThrownBy(() -> steward.spend("trains-api", 1, () -> "second"))
+        assertThatThrownBy(() -> steward.spend("scores-api", 1, () -> "second"))
                 .isInstanceOf(Steward.Refused.class)
                 .hasMessage("Too fast: 1 calls a minute, the next can go in 45 s");
-        assertThat(steward.now("trains-api").spent()).isEqualTo(1);                    // the refused one spent nothing
+        assertThat(steward.now("scores-api").spent()).isEqualTo(1);                    // the refused one spent nothing
     }
 
     @Test
@@ -60,8 +60,8 @@ class PaceTest {
         Steward steward = new Steward(List.of(paced(Pace.NONE)), new MemoryAllowanceStore());
         steward.waitWith(d -> { throw new AssertionError("shouldn't wait"); });
         for (int i = 0; i < 50; i++) {
-            steward.spend("trains-api", 1, () -> "ok");
+            steward.spend("scores-api", 1, () -> "ok");
         }
-        assertThat(steward.now("trains-api").spent()).isEqualTo(50);
+        assertThat(steward.now("scores-api").spent()).isEqualTo(50);
     }
 }

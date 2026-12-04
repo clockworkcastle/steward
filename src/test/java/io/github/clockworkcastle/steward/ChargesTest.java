@@ -21,8 +21,8 @@ class ChargesTest {
 
     static Allowance charging(Charges charges) {
         return new Allowance() {
-            public String resource() { return "trains-api"; }
-            public String label() { return "Example Trains API"; }
+            public String resource() { return "scores-api"; }
+            public String label() { return "Football Scores API"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
             public Charges charges() { return charges; }
@@ -33,21 +33,21 @@ class ChargesTest {
     static long spentOn(Charges charges) {
         Steward steward = new Steward(List.of(charging(charges)), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "scores-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
-        RestClient trains = builder.build();
-        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withServerError());
-        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withNoContent());
-        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withSuccess("[{}]", MediaType.APPLICATION_JSON));
+        RestClient scores = builder.build();
+        resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withServerError());
+        resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withNoContent());
+        resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withSuccess("[{}]", MediaType.APPLICATION_JSON));
         for (int i = 0; i < 3; i++) {
             try {
-                trains.get().uri("http://trains/departures").retrieve().toBodilessEntity();
+                scores.get().uri("http://scores/fixtures").retrieve().toBodilessEntity();
             } catch (RuntimeException error) {
                 // the 500
             }
         }
         resource.verify();
-        return steward.now("trains-api").spent();
+        return steward.now("scores-api").spent();
     }
 
     @Test
@@ -62,10 +62,10 @@ class ChargesTest {
     void byHandTheCostCanComeFromTheAnswer() {
         Steward steward = new Steward(List.of(charging(Charges.ALWAYS)), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
-        List<String> none = steward.spend("trains-api", 1, List::<String>of, trains -> trains.isEmpty() ? 0 : 1);
-        List<String> some = steward.spend("trains-api", 1, () -> List.of("10:04 to Leeds"), trains -> trains.isEmpty() ? 0 : 1);
+        List<String> none = steward.spend("scores-api", 1, List::<String>of, scores -> scores.isEmpty() ? 0 : 1);
+        List<String> some = steward.spend("scores-api", 1, () -> List.of("10:04 to Leeds"), scores -> scores.isEmpty() ? 0 : 1);
         assertThat(none).isEmpty();
         assertThat(some).hasSize(1);
-        assertThat(steward.now("trains-api").spent()).isEqualTo(1);
+        assertThat(steward.now("scores-api").spent()).isEqualTo(1);
     }
 }

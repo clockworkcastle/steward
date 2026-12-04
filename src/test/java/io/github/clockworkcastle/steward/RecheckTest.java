@@ -110,4 +110,34 @@ class RecheckTest {
         assertThat(scores.asked).hasValue(3);
         assertThat(steward.now("scores-api").spent()).isEqualTo(3);
     }
+
+    @Test
+    void everyDecisionReChecksButPlainReadsNeverCallTheApi() {
+        Scores scores = new Scores(0);
+        Steward steward = steward(scores);
+        minutesOn(20);
+
+        steward.now("scores-api");                                                      // reads: no call
+        steward.all();
+        steward.available("scores-api", Priority.NORMAL);
+        assertThat(scores.asked).hasValue(0);
+
+        steward.affordable("scores-api", 10, Priority.OPTIONAL);                         // a decision: asked
+        assertThat(scores.asked).hasValue(1);
+        minutesOn(20);
+        steward.plan("scores-api");
+        assertThat(scores.asked).hasValue(2);
+    }
+
+    @Test
+    void aStartUpCheckThatFailsWarnsLikeAnyOther() {
+        Scores scores = new Scores(0);
+        scores.fails = true;
+        Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore(), clock);
+
+        steward.catchUp();                                                               // at start-up: not thrown
+
+        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+                "Couldn't read the API's count: its usage check failed, so this is Steward's own count.");
+    }
 }

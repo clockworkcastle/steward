@@ -34,47 +34,47 @@ class AllowanceInterceptorTest {
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
         AllowanceRepository saved = new AllowanceRepository(JdbcClient.create(ds));
         saved.createTable();
-        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
+        Steward steward = new Steward(List.of(Fixtures.SCORES), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
 
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
-        RestClient trains = builder.build();
+        RestClient scores = builder.build();
         HttpHeaders said = new HttpHeaders();
         said.add("X-RateLimit-Remaining", "320");
-        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(
+        resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(
                 withSuccess("{}", MediaType.APPLICATION_JSON).headers(said));
         HttpHeaders error = new HttpHeaders();
         error.add("X-RateLimit-Remaining", "319");
-        resource.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(withStatus(HttpStatus.BAD_GATEWAY).headers(error));
+        resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withStatus(HttpStatus.BAD_GATEWAY).headers(error));
 
-        assertThat(trains.get().uri("http://trains/departures").retrieve().body(String.class)).isEqualTo("{}");
-        assertThat(steward.now("trains-api").left()).isEqualTo(320);                 // read from its answer
-        assertThatThrownBy(() -> trains.get().uri("http://trains/departures").retrieve().body(String.class));
-        assertThat(steward.now("trains-api").left()).isEqualTo(319);                 // an error answer counts too
+        assertThat(scores.get().uri("http://scores/fixtures").retrieve().body(String.class)).isEqualTo("{}");
+        assertThat(steward.now("scores-api").left()).isEqualTo(320);                 // read from its answer
+        assertThatThrownBy(() -> scores.get().uri("http://scores/fixtures").retrieve().body(String.class));
+        assertThat(steward.now("scores-api").left()).isEqualTo(319);                 // an error answer counts too
         resource.verify();
 
         // running low (300 left: optional work stops below 30%): refused before anything's sent (no third request)
-        steward.said("trains-api", 300L, null, null);
+        steward.said("scores-api", 300L, null, null);
         assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL,
-                () -> trains.get().uri("http://trains/departures").retrieve().body(String.class)))
+                () -> scores.get().uri("http://scores/fixtures").retrieve().body(String.class)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("optional work");
     }
 
     @Test
     @SuppressWarnings("removal")
     void theOldNameStillWorks() {
-        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), new MemoryAllowanceStore(),
+        Steward steward = new Steward(List.of(Fixtures.SCORES), new MemoryAllowanceStore(),
                 Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "trains-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "scores-api", 1));
         MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
         HttpHeaders said = new HttpHeaders();
         said.add("X-RateLimit-Remaining", "320");
-        api.expect(ExpectedCount.once(), requestTo("http://trains/departures")).andRespond(
+        api.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(
                 withSuccess("{}", MediaType.APPLICATION_JSON).headers(said));
 
-        builder.build().get().uri("http://trains/departures").retrieve().body(String.class);
+        builder.build().get().uri("http://scores/fixtures").retrieve().body(String.class);
 
-        assertThat(steward.now("trains-api").left()).isEqualTo(320);                 // checked and counted the same
+        assertThat(steward.now("scores-api").left()).isEqualTo(320);                 // checked and counted the same
         api.verify();
     }
 

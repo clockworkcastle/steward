@@ -55,8 +55,9 @@ public interface Allowance {
     }
 
     /**
-     * The API's own count from its usage endpoint, for an API that has one (default: none). Steward asks when it
-     * doesn't know (kept in memory, after a restart) and on steward.catchUp(resource). Make the call without the guard: a
+     * The API's own count from its usage endpoint, for an API that has one (default: none). Steward asks at start-up
+     * when it doesn't know (kept in memory), when the API refuses a call, when its number is older than recheckAfter(),
+     * and on steward.catchUp(resource). Make the call without the guard: a
      * usage check is usually free, and the guard would count it.
      */
     default Count usage() {

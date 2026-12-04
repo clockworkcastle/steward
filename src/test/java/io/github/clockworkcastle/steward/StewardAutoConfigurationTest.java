@@ -25,13 +25,13 @@ class StewardAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.TRAINS)
+                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(AllowanceRepository.class);
                     Steward steward = context.getBean(Steward.class);
-                    assertThat(steward.all()).extracting(Steward.Now::resource).containsExactly("trains-api");
-                    steward.spent("trains-api", 3);                                     // its table was made
-                    assertThat(steward.now("trains-api").spent()).isEqualTo(3);
+                    assertThat(steward.all()).extracting(Steward.Now::resource).containsExactly("scores-api");
+                    steward.spent("scores-api", 3);                                     // its table was made
+                    assertThat(steward.now("scores-api").spent()).isEqualTo(3);
                 });
     }
 
@@ -54,7 +54,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.TRAINS)
+                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class));
     }
 
@@ -66,7 +66,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.create-tables=false")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> StewardTest.TRAINS)
+                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> assertThat(org.springframework.jdbc.core.simple.JdbcClient.create(ds)
                         .sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'steward%'")
                         .query(String.class).list()).isEmpty());

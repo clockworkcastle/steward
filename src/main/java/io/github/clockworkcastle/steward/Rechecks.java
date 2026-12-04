@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Asks an allowance's usage check again when the API's own number is old (Allowance.recheckAfter), just before Steward
  * decides something: at most once per re-check time, one at a time, and never under Steward's lock (the check may call
- * the API). A check that fails leaves Steward's own count, and Steward warns.
+ * the API). Also asked at once at start-up (catchUp) and when the API refuses a call. A check that fails leaves
+ * Steward's own count, is logged, and Steward warns.
  */
 final class Rechecks {
 

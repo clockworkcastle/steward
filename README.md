@@ -73,6 +73,12 @@ It's small: one jar, Spring only, and two tables in your database (or none: it c
 It doesn't protect **your** server from too many requests (that's a gateway's job), and it doesn't share one
 allowance between several machines.
 
+It isn't a rate limiter either. [Bucket4j](https://github.com/bucket4j/bucket4j) limits how fast *you* let calls
+through, by rules you set, and can share them across machines (Redis, a database): use it for that. Steward is a
+lightweight library for a quota **someone else controls**: an API's free tier, a hosted database's reads, an AI
+model's tokens. It takes the provider's own count, keeps some back for what matters, and tells you what's left and
+what your next job will cost.
+
 *Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
 
 ## Install
@@ -161,8 +167,11 @@ Steward keeps. So after each call, Steward's count is the API's.
 the API counts, and it can drift ([When the count can drift](#when-the-count-can-drift)).
 
 **The usage check** (`usage()`, the example's `GET /usage`) puts it right. Steward asks it at start-up when it
-doesn't know, and again when the API's own number is older than `recheckAfter()` (15 minutes), just before it
-decides something. Never while the app is quiet, and never while answers keep bringing the API's number.
+doesn't know, when the API refuses a call, and again when the API's own number is older than `recheckAfter()` (15
+minutes), just before it decides something: a call, an estimate, how many more fit, whether optional work is
+affordable, a plan. Never while the app is quiet, never for a plain read (`now`, `all`, `available`), and never while
+answers keep bringing the API's number. If the API bills past its free amount rather than refusing, make
+`recheckAfter()` a minute or two, as long as its usage check is free.
 
 The limit works the same way: the one you declare is the fallback until the API says its own (in its headers, or
 its usage check). Buy a bigger plan, and Steward follows the API.

@@ -35,6 +35,15 @@
 - [x] 7.1 README: `AllowanceInterceptor` throughout (with the old name noted), re-checks in "When the count can drift", allowances in `application.yaml` in Configuration, the 503 in "When a call is refused", `most` in Learnt costs, `withUsed` and the API's refusals in How calls are counted, the configured limit as the fallback until the API says its own, Google Maps as an API that bills past its free amount (why Steward stops at 0); the docs site rebuilt
 - [x] 7.2 Version 0.2.0 in `pom.xml`; `.\run test` green; `openspec validate --all --strict` clean
 
+## 8. Code review
+
+- [x] 8.1 One path to the usage check (start-up, refusals and re-checks through `Rechecks`: a start-up failure warns too); `RecheckTest`
+- [x] 8.2 Every decision re-checks (call, estimate, room, affordable, plan), plain reads never; `RecheckTest`
+- [x] 8.3 Bookkeeping helpers (`charge`, `leftOf`, `limitOf`); `available` no longer changes anything
+- [x] 8.4 `Steward` under 600 lines: `Watching` (what's noticed, warnings) and `Learnt` (learnt costs) split out; `ClassSizeTest` keeps every class under 600
+- [x] 8.5 A `Retry-After` may be an HTTP date; `RefusedByApiTest`
+- [x] 8.6 Tests share one football fixture (`Fixtures`); comments brought up to date
+
 ## Workflow follow-up
 
 - Archive this change, tag `v0.2.0` (the user pushes).

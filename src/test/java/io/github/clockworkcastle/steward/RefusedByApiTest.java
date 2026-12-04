@@ -102,10 +102,10 @@ class RefusedByApiTest {
     @Test
     void byDefaultA429WithALongRetryAfterIsUsedUpAndAShortOneASpeedLimit() {
         RateLimitsTest.Moving clock = new RateLimitsTest.Moving(TEN_AM);
-        Steward steward = new Steward(List.of(PrioritiesTest.TRAINS), new MemoryAllowanceStore(), clock);
-        steward.said("trains-api", 500L, null, null);
+        Steward steward = new Steward(List.of(Fixtures.SCORES), new MemoryAllowanceStore(), clock);
+        steward.said("scores-api", 500L, null, null);
         MockRestServiceServer[] api = new MockRestServiceServer[1];
-        RestClient trains = client(steward, "trains-api", api);
+        RestClient scores = client(steward, "scores-api", api);
         HttpHeaders soon = new HttpHeaders();
         soon.add(HttpHeaders.RETRY_AFTER, "30");
         HttpHeaders anHour = new HttpHeaders();
@@ -113,13 +113,21 @@ class RefusedByApiTest {
         api[0].expect(ExpectedCount.once(), requestTo("http://api/fixtures")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(soon));
         api[0].expect(ExpectedCount.once(), requestTo("http://api/fixtures")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(anHour));
 
-        call(trains);                                                                  // too fast: still 450 to spend
-        assertThat(steward.available("trains-api", Priority.NORMAL)).isEqualTo(450);
-        call(trains);                                                                  // used up: none until 11:00
+        call(scores);                                                                  // too fast: still 450 to spend
+        assertThat(steward.available("scores-api", Priority.NORMAL)).isEqualTo(450);
+        call(scores);                                                                  // used up: none until 11:00
         clock.now = Instant.parse("2026-12-04T10:30:00Z");
-        assertThat(steward.available("trains-api", Priority.NORMAL)).isZero();
+        assertThat(steward.available("scores-api", Priority.NORMAL)).isZero();
         clock.now = Instant.parse("2026-12-04T11:01:00Z");
-        assertThat(steward.available("trains-api", Priority.NORMAL)).isEqualTo(450);
+        assertThat(steward.available("scores-api", Priority.NORMAL)).isEqualTo(450);
         api[0].verify();
+    }
+
+    @Test
+    void aRetryAfterMayBeAnHttpDate() {
+        Steward steward = new Steward(List.of(SCORES), new MemoryAllowanceStore(), Clock.fixed(TEN_AM, ZoneOffset.UTC));
+        assertThat(steward.retryAfterSeconds("Fri, 04 Dec 2026 11:00:00 GMT")).isEqualTo(3600);
+        assertThat(steward.retryAfterSeconds("120")).isEqualTo(120);
+        assertThat(steward.retryAfterSeconds("soon")).isNull();
     }
 }

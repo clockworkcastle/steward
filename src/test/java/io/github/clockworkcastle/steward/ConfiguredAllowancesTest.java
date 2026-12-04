@@ -66,11 +66,11 @@ class ConfiguredAllowancesTest {
 
     @Test
     void declaredTwiceStopsTheStart() {
-        app.withPropertyValues("steward.allowances.trains-api.limit=1000", "steward.allowances.trains-api.period=day")
-                .withBean(Allowance.class, () -> PrioritiesTest.TRAINS)
+        app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day")
+                .withBean(Allowance.class, () -> Fixtures.SCORES)
                 .run(context -> {
                     assertThat(context).hasFailed();
-                    assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("trains-api");
+                    assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("scores-api");
                 });
     }
 

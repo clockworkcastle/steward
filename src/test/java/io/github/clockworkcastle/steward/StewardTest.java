@@ -22,14 +22,6 @@ class StewardTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
-    /** The Example Trains API: 1,000 calls a day, 50 kept spare. */
-    static final Allowance TRAINS = new Allowance() {
-        public String resource() { return "trains-api"; }
-        public String label() { return "Example Trains API"; }
-        public long limit() { return 1000; }
-        public Period period() { return Period.DAY; }
-        public long reserve() { return 50; }
-    };
 
     /** 500 credits a month, none spare. */
     static final Allowance CREDITS = new Allowance() {
@@ -56,12 +48,12 @@ class StewardTest {
     }
 
     Steward at(Instant when) {
-        return new Steward(List.of(TRAINS, CREDITS), saved, Clock.fixed(when, ZoneOffset.UTC));
+        return new Steward(List.of(Fixtures.QUIET_SCORES, CREDITS), saved, Clock.fixed(when, ZoneOffset.UTC));
     }
 
     @Test
     void aDailyAllowanceShowsWhatsLeftToSpend() {
-        Steward.Now n = at(TEN_AM).now("trains-api");
+        Steward.Now n = at(TEN_AM).now("scores-api");
         assertThat(n.limit()).isEqualTo(1000);
         assertThat(n.available()).isEqualTo(950);                                    // 50 kept spare
         assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));   // midnight UTC
@@ -83,9 +75,9 @@ class StewardTest {
     @Test
     void theReserveIsKeptSpare() {
         Steward s = at(TEN_AM);
-        s.said("trains-api", 60L, null, null);
-        assertThatThrownBy(() -> s.check("trains-api", 11)).hasMessageContaining("10 left (50 kept spare)");
-        s.check("trains-api", 10);
+        s.said("scores-api", 60L, null, null);
+        assertThatThrownBy(() -> s.check("scores-api", 11)).hasMessageContaining("10 left (50 kept spare)");
+        s.check("scores-api", 10);
     }
 
     @Test
@@ -103,28 +95,28 @@ class StewardTest {
     @Test
     void anAnswerThatSaysNothingWipesNothing() {
         Steward s = at(TEN_AM);
-        s.said("trains-api", 700L, 1000L, null);
-        s.said("trains-api", null, null, null);
-        assertThat(s.now("trains-api").left()).isEqualTo(700);
+        s.said("scores-api", 700L, 1000L, null);
+        s.said("scores-api", null, null, null);
+        assertThat(s.now("scores-api").left()).isEqualTo(700);
     }
 
     @Test
     void itSurvivesARestartAndStartsAgainEachPeriod() {
-        at(TEN_AM).spent("trains-api", 900);
-        assertThat(at(TEN_AM.plusSeconds(60)).now("trains-api").spent()).isEqualTo(900);   // a new Steward: kept
+        at(TEN_AM).spent("scores-api", 900);
+        assertThat(at(TEN_AM.plusSeconds(60)).now("scores-api").spent()).isEqualTo(900);   // a new Steward: kept
         Steward tomorrow = at(Instant.parse("2026-12-05T00:00:01Z"));
-        assertThat(tomorrow.now("trains-api").spent()).isZero();
-        assertThat(tomorrow.now("trains-api").left()).isEqualTo(1000);
+        assertThat(tomorrow.now("scores-api").spent()).isZero();
+        assertThat(tomorrow.now("scores-api").left()).isEqualTo(1000);
     }
 
     @Test
     void costLinesAndUsageForAnswers() {
         Steward s = at(TEN_AM);
-        s.said("trains-api", 538L, null, null);
-        assertThat(s.estimate("trains-api", 12).text()).isEqualTo("12 calls · 488 left");
-        assertThat(s.estimate("trains-api", 600).fits()).isFalse();
-        s.spent("trains-api", 2);
-        assertThat(s.usage("trains-api", 2)).isEqualTo(new Steward.Usage(2, 536, Instant.parse("2026-12-05T00:00:00Z")));
+        s.said("scores-api", 538L, null, null);
+        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 left");
+        assertThat(s.estimate("scores-api", 600).fits()).isFalse();
+        s.spent("scores-api", 2);
+        assertThat(s.usage("scores-api", 2)).isEqualTo(new Steward.Usage(2, 536, Instant.parse("2026-12-05T00:00:00Z")));
     }
 
     @Test
@@ -134,8 +126,8 @@ class StewardTest {
 
     @Test
     void mistakesInTheAllowancesAreCaughtAtTheStart() {
-        assertThatThrownBy(() -> new Steward(List.of(TRAINS, TRAINS), saved))
-                .hasMessage("Two allowances are named trains-api");
+        assertThatThrownBy(() -> new Steward(List.of(Fixtures.QUIET_SCORES, Fixtures.QUIET_SCORES), saved))
+                .hasMessage("Two allowances are named scores-api");
         Allowance tooHigh = new Allowance() {
             public String resource() { return "floor-api"; }
             public String label() { return "Floor"; }

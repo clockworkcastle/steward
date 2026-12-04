@@ -43,7 +43,7 @@ public class AllowanceInterceptor implements ClientHttpRequestInterceptor {
         steward.pace(resource);          // waits for a free slot, if the API has a speed limit too
         ClientHttpResponse response = execution.execute(request, body);
         int status = response.getStatusCode().value();
-        Long retryAfter = Headers.number(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+        Long retryAfter = steward.retryAfterSeconds(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
         if (steward.usedUp(resource, status, retryAfter)) {
             steward.refusedByApi(resource, response.getHeaders()::getFirst, retryAfter);
         } else if (status == 429) {
