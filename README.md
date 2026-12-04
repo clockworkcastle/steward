@@ -198,15 +198,33 @@ steward.plan("trains-api")
 
 ## Caches
 
-Timetables barely change: keep them, and refresh only when the allowance can spare it.
+**Your app keeps the data; Steward decides whether to spend on fresh data.** The cheapest call is the one you don't
+make: keep what you fetch, and refresh it when the allowance can spare it.
+
+**Where to keep it** (Steward works with any of these):
+
+| | Survives a restart | Notes |
+|---|---|---|
+| Spring's `@Cacheable`, in memory (default, or Caffeine) | No | One annotation on a method |
+| `@Cacheable` with Redis | Yes | A separate server to run |
+| Your own database tables | Yes | Works offline; you write the save and load |
+
+**`@Cacheable`** goes on a method: the next call with the same arguments gets the remembered answer, so no API call.
+
+```java
+@Cacheable("timetables")
+public Timetable timetable(String station) {
+    return trains.get().uri("/timetables/{s}", station).retrieve().body(Timetable.class);   // guarded: counted
+}
+```
+
+**When to refresh it** is Steward's part. Ask before spending on optional work:
 
 ```java
 Steward.Affordable a = steward.affordable("trains-api", 40, Priority.OPTIONAL);
-if (a.yes()) refreshTimetables();                       // plenty left
+if (a.yes()) refreshTimetables();                      // plenty left: refresh
 if (a.useItOrLoseIt()) refreshTomorrowsTimetables();   // lots unused, and the reset is near
 ```
-
-Steward doesn't cache: your app or Spring's `@Cacheable` does.
 
 ---
 
