@@ -47,6 +47,7 @@ beside it if the API has both. Not for budgets shared between machines either: t
 12. [Testing your app](#testing-your-app)
 13. [How it keeps its numbers](#how-it-keeps-its-numbers)
 14. [Why it exists](#why-it-exists)
+15. [Example projects](#example-projects)
 
 ---
 
@@ -337,6 +338,17 @@ calls in the app, without the vendor's count or any idea which calls matter; met
 fact; gateways and metering services are for budgets shared between machines. Steward is the step before those: one
 app, one allowance per API, spent by priority. (In a castle household the steward kept the provisions and decided
 how they were shared out.)
+
+## Example projects
+
+Projects using Steward, to see it in real code:
+
+| Project | What it uses Steward for |
+|---|---|
+| [Quartermaster](https://github.com/clockworkcastle/quartermaster) | A base for local Spring Boot apps: brings Steward to every app built on it, makes its table, and serves `GET /api/allowances` for a settings page |
+| [Sports Betting Assistant](https://github.com/Freid001/sports-betting-assistant) | Two free tiers: The Odds API (500 credits a month) and GOAL API (1,000 calls a day). Moving onto Steward now: guarded clients, live odds essential, background refreshes background |
+
+Using Steward in your project? Open a pull request to add it here.
 
 ## Build and contribute
 
