@@ -94,6 +94,38 @@ Checked by: `AllowanceInterceptorTest`
 - **WHEN** an app still builds its client with the 0.1 interceptor's name
 - **THEN** its calls are checked and counted exactly as with the new one
 
+### Requirement: The limit from what's used
+When an answer says both what's left and what's used, the limit SHALL be their sum; the configured limit SHALL only
+be used until the API has said its own.
+
+Checked by: `AllowanceInterceptorTest`
+
+#### Scenario: The Odds API
+- **WHEN** a 500-credit allowance gets an answer with `x-requests-remaining: 19500` and `x-requests-used: 500`
+- **THEN** the limit is 20,000 and 19,500 are left
+
+### Requirement: The API refuses
+An answer the allowance names as "used up" (by default a 429 without a short `Retry-After`) SHALL NOT be counted as
+spent, and SHALL put the count right: from its headers if it has them, else from the usage check if there is one,
+else by treating the allowance as empty until its reset or the `Retry-After`.
+
+Checked by: `RefusedByApiTest`
+
+#### Scenario: No headers, no usage check
+- **WHEN** Steward counts 100 left and the API answers 429 with no usage headers and no `Retry-After`
+- **THEN** the next call is refused by Steward without being sent, until the reset
+
+### Requirement: A jump reported
+When the API's count falls more than the larger of 10 and 5% of the limit beyond what Steward counted since the API's
+last answer, Steward SHALL warn that another app may be using the key, with the numbers, and log it without values
+other than the resource and counts.
+
+Checked by: `PrioritiesTest`
+
+#### Scenario: Another app on the key
+- **WHEN** the last answer said 600 left, Steward counted 1 call since, and the next answer says 499
+- **THEN** it warns "The API's count fell 100 more than our 1 call since its last answer: is another app using this key?"
+
 ### Requirement: A usage check's own cost
 A usage check SHALL spend what the allowance declares it costs (nothing unless it says), each time it's asked.
 

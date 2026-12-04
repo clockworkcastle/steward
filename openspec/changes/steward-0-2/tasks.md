@@ -25,10 +25,15 @@
 - [ ] 5.1 `ActionsTest`: 129, 141, 126 under "refresh 120 s" give likely 132 and most 141; declared 120 for "refresh 60 s"; red first
 - [ ] 5.2 `Steward.most(action, units, settings)`; test green
 
-## 6. Release
+## 6. The limit from what's used, the API's refusals, jumps
 
-- [ ] 6.1 README: `AllowanceInterceptor` throughout (with the old name noted), re-checks in "When the count can drift", allowances in `application.yaml` in Configuration, the 503 in "When a call is refused", `most` in Learnt costs; the docs site rebuilt
-- [ ] 6.2 Version 0.2.0 in `pom.xml`; `.\run test` green; `openspec validate --all --strict` clean
+- [ ] 6.1 Tests first: `withUsed` (19,500 left + 500 used = 20,000), `RefusedByApiTest` (429 without headers: empty until the reset; with a usage check: re-checked; never counted), the jump warning (fell 100 more than 1 call); red first
+- [ ] 6.2 `Headers.withUsed`, `Allowance.exhaustedWhen()` and the refusal handling in the interceptor, the jump check in `answered`; tests green
+
+## 7. Release
+
+- [ ] 7.1 README: `AllowanceInterceptor` throughout (with the old name noted), re-checks in "When the count can drift", allowances in `application.yaml` in Configuration, the 503 in "When a call is refused", `most` in Learnt costs, `withUsed` and the API's refusals in How calls are counted, the configured limit as the fallback until the API says its own, Google Maps as an API that bills past its free amount (why Steward stops at 0); the docs site rebuilt
+- [ ] 7.2 Version 0.2.0 in `pom.xml`; `.\run test` green; `openspec validate --all --strict` clean
 
 ## Workflow follow-up
 

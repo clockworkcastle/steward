@@ -26,6 +26,15 @@ average, which half of real matches go over.
   that catches `IllegalStateException` for refusals must catch `Steward.Refused`. Its message stays the plain reason.
 - **Allowances in `application.yaml`**, no class needed: `steward.allowances.scores-api.limit: 1000` and so on.
   Beans still work; a name declared both ways stops the app at start-up.
+- **The limit from "used" headers:** `Headers...withUsed("x-requests-used")` for APIs that report what's used and
+  left but not the limit (The Odds API): the limit is left + used, after every answer. The configured limit is the
+  fallback until the API says its own, and the docs say so.
+- **A refusal from the API puts the count right.** When the API refuses a call (a 429, or a status the allowance names
+  as "allowance used up") its headers are read as now; without them, Steward re-checks the usage endpoint at once if
+  there is one, else treats the allowance as empty until the reset (or the `Retry-After`), so it stops sending calls
+  that will only be refused.
+- **A single jump is reported:** when the API's count falls well beyond the calls Steward counted since its last
+  answer, a warning (and a log line, names and numbers only) asks whether another app is using the key.
 - **A cautious estimate:** besides the likely (average) cost, the most a run has cost lately (the highest of the
   last 10 under the same settings), so an app can check "does a whole match fit?" against a busy match.
 - Version 0.2.0; README and docs updated (the interceptor, re-checks, yaml allowances, 503, cautious estimates).

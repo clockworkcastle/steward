@@ -46,6 +46,21 @@ class (the older way: no body, no headers).
 `left` + `cost` names, `charges`, `pace: 10/minute`, `recheck-after`), each turned into an `Allowance` alongside the
 beans. A usage check needs code, so it stays bean-only.
 
+**`Headers.withUsed(name)`:** a new optional field; when an answer has both left and used, the limit said is their
+sum. The app's allowance names the header, as with `withCost`: nothing vendor-specific in Steward.
+
+**The API's own refusals:** the interceptor already reads 429s (`rateLimited`). A new `Allowance.exhaustedWhen()`
+(default: 429 with no `Retry-After` under a minute, so a per-minute rate limit isn't taken for the allowance) names
+the answers that mean "used up" (e.g. The Odds API's 401 with its quota message). On one: headers if any; else
+`catchUp` now when there's a usage check; else `left = 0` until the reset or `Retry-After`. Never counted as spent.
+*Instead of:* sending until the API's headers come back (each refused call wasted, and some APIs bill instead of
+refusing).
+
+**One jump reported:** after each answer with a left header, the fall since the last one is compared with what
+Steward counted between them; more than `max(10, 5% of the limit)` unexplained adds a warning "The API's count fell
+N more than our M calls since its last answer: is another app using this key?" and logs it at WARN (resource and
+numbers only). The existing pattern warning stays for slow leaks.
+
 **`steward.most(action, units, settings)`**: the highest of the last 10 runs once there are 3, else the declared
 cost. `room` and `estimate` keep using the likely cost; an app that wants the cautious figure asks for it.
 
