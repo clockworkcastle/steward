@@ -285,23 +285,7 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
-The same allowance without a class, in `application.yaml` ([below](#in-applicationyaml)), except the usage check
-and `usedUp`, which need code:
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      label: Football Scores API
-      limit: 1000
-      period: day
-      reserve: 50
-      optional-floor: 0.3
-      headers: x-ratelimit
-      charges: not-for-errors
-      pace: 10/minute
-      recheck-after: 15m
-```
+The same allowance can go in `application.yaml` instead, with no class ([below](#in-applicationyaml)).
 
 What each one does:
 
@@ -322,23 +306,27 @@ What each one does:
 
 ### In application.yaml
 
-A simple allowance needs no class. Under `steward.allowances`, by its name:
+A simple allowance needs no class. Under `steward.allowances`, by its name; here's the one above, every option shown:
 
 ```yaml
 steward:
   allowances:
     scores-api:
       label: Football Scores API
-      limit: 1000              # the fallback until the API says its own
-      period: day              # or month
+      unit: calls
+      limit: 1000              # required: the fallback until the API says its own
+      period: day              # required: day or month
       reserve: 50
+      optional-floor: 0.3
       headers: x-ratelimit     # or ietf, ietf-structured, none
-      pace: 10/minute          # or 2/second; optional
+      charges: not-for-errors  # or always, not-for-empty, only-with-data
+      pace: 10/minute          # or 2/second
+      recheck-after: 15m
 ```
 
-Also: `unit`, `optional-floor`, `charges` (`not-for-errors` and so on), `recheck-after` (`5m`), and its own header
-names instead of `headers`: `left-header`, `limit-header`, `used-header`, `cost-header`. A usage check needs code,
-so an allowance with one is a bean. A name declared both ways stops the app at start-up.
+Instead of `headers`, an API's own header names: `left-header`, `limit-header`, `used-header`, `cost-header`. The
+usage check and `usedUp` need code, so an allowance with them is a bean. A name declared both ways stops the app at
+start-up.
 
 ### The app
 
