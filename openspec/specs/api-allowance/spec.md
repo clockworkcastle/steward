@@ -251,8 +251,8 @@ Checked by: `ActionsTest`
 - **THEN** it warns "Possibly "live board" costs about 81 calls under "every 2 min", not 135 as declared."
 
 ### Requirement: Any method guarded
-A Spring bean's method marked `@Spends(api, cost)` SHALL be checked before each call (refused when the allowance
-can't take it, and paced) and counted after; a call that throws SHALL spend nothing.
+A Spring bean's method marked `@Spends(resource, cost)` SHALL be checked before each call, at its own priority if it
+gives one (refused when the allowance can't take it, and paced) and counted after; a call that throws SHALL spend nothing.
 
 Checked by: `SpendsTest`
 
