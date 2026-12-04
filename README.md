@@ -19,15 +19,14 @@ The examples use one made-up football API, introduced in [Set up](#set-up).
 
 ### What it is
 
-Steward is a lightweight Java library for managing your resource quotas: how many calls, reads or tokens (or how much
-money) your app may spend in a day or a month. It decides how each quota is spent, so the work that matters most
-always has some left.
+Steward is a lightweight Java library for managing your resource quotas: what your app may spend in a day or a
+month. It decides how each quota is spent, so the work that matters most always has some left.
 
 For example:
 
 - **API calls:** free tiers can be very restrictive, such as 1,000 calls a day.
-- **A free database plan:** a limit on reads or writes a month.
-- **AI tokens:** a monthly token allowance, or a spending cap you set yourself.
+- **Database reads:** a free plan's limit on reads or writes a month.
+- **AI tokens:** a monthly allowance, or a spending cap you set yourself.
 - **Pay-as-you-go services:** a free allowance, then billed per use. Stop before the bill starts, or at a budget you
   choose.
 
