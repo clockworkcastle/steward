@@ -14,30 +14,19 @@ background job can use up the day and the call that mattered fails. Steward deci
 - **Keeps a speed limit** if the API has one too: 10 calls a minute.
 - **Warns** when its numbers and the API's disagree.
 
-Small: one jar, no dependencies beyond Spring, one table in your database (or none: memory).
+Small: one jar, no dependencies beyond Spring, two tables in your database (or none: memory).
 
-It can keep a simple speed limit too (10 calls a minute), but it isn't a full rate limiter, and it isn't for budgets
-shared between machines.
+Not a full rate limiter, and not for budgets shared between machines.
 
 ---
 
-1. [Install](#install)
-2. [Declare an allowance](#declare-an-allowance)
-3. [Guard your HTTP client](#guard-your-http-client)
-4. [Priorities](#priorities)
-5. [Actions and plans](#actions-and-plans)
-6. [Caches](#caches)
-7. [What counts](#what-counts)
-8. [Show it](#show-it)
-9. [Warnings](#warnings)
-10. [Who does what](#who-does-what)
-11. [Where it keeps its numbers](#where-it-keeps-its-numbers) (and Flyway)
-12. [Speed limits](#speed-limits)
-13. [Not just APIs](#not-just-apis)
-14. [Without Spring Boot, and testing](#without-spring-boot-and-testing)
-15. [Metrics (planned)](#metrics-planned)
-16. [Why "Steward"?](#why-steward)
-17. [Example projects](#example-projects)
+**Get started:** [Install](#install) · [Declare an allowance](#declare-an-allowance) · [Guard your HTTP client](#guard-your-http-client) · [Who does what](#who-does-what)
+
+**Everyday use:** [Priorities](#priorities) · [Show it](#show-it) · [Actions and plans](#actions-and-plans) · [Caches](#caches)
+
+**Fine-tuning:** [What counts](#what-counts) · [Speed limits](#speed-limits) · [Warnings](#warnings) · [Where it keeps its numbers](#where-it-keeps-its-numbers)
+
+**More:** [Not just APIs](#not-just-apis) · [Without Spring Boot, and testing](#without-spring-boot-and-testing) · [Metrics (planned)](#metrics-planned) · [Why "Steward"?](#why-steward) · [Example projects](#example-projects) · [Build](#build)
 
 The examples are a train times app on a made-up **Example Trains API**: 1,000 calls a day, free.
 
@@ -105,6 +94,21 @@ A refused call throws `Steward.Refused` before anything is sent:
 1 calls needed, 0 left (50 kept spare) until it resets
 ```
 
+## Who does what
+
+| Your app | Steward |
+|---|---|
+| Declares the allowance and its actions | Keeps the count, across restarts |
+| Guards its client once | Checks every call, reads every answer |
+| Says what matters: departures `ESSENTIAL`, timetables `BACKGROUND` | Stops background work first |
+| Turns its settings into units: "every 1 min for an hour" = 60 | Adds it up, says if it fits, learns the real cost |
+| Caches timetables | Says when a refresh is worth it |
+| Shows the cost lines and warnings | Writes them, number first |
+
+Steward never reads your settings, so it works the same in every app.
+
+---
+
 ## Priorities
 
 | Priority | Goes while | Trains example |
@@ -119,6 +123,22 @@ Steward.at(Priority.BACKGROUND, () -> refreshTimetables());
 ```
 
 Every guarded call inside counts at that priority.
+
+## Show it
+
+```java
+Steward.Now now = steward.now("trains-api");
+now.left();        // 588
+now.spent();       // 412
+now.available();   // 538: left less the reserve
+now.resetsAt();    // 2026-12-05T00:00:00Z
+now.fromApi();     // true: "left" is the API's own count
+
+steward.all();     // every allowance, for a settings page
+steward.estimate("trains-api", 12).text();   // "12 calls · 538 left"
+```
+
+In Spring MVC, turn `Steward.Refused` into a `503` with an `@ExceptionHandler`.
 
 ## Actions and plans
 
@@ -178,6 +198,8 @@ if (a.useItOrLoseIt()) refreshTomorrowsTimetables();   // lots unused, and the r
 
 Steward doesn't cache: your app or Spring's `@Cacheable` does.
 
+---
+
 ## What counts
 
 If the API says what a call cost (in its headers), Steward uses that. If not, say what it charges for:
@@ -201,21 +223,26 @@ steward.spend("trains-api", 1, () -> client.departures(station), board -> board.
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
 
-## Show it
+## Speed limits
+
+Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it:
 
 ```java
-Steward.Now now = steward.now("trains-api");
-now.left();        // 588
-now.spent();       // 412
-now.available();   // 538: left less the reserve
-now.resetsAt();    // 2026-12-05T00:00:00Z
-now.fromApi();     // true: "left" is the API's own count
-
-steward.all();     // every allowance, for a settings page
-steward.estimate("trains-api", 12).text();   // "12 calls · 538 left"
+public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
 
-In Spring MVC, turn `Steward.Refused` into a `503` with an `@ExceptionHandler`.
+A call past the pace waits for the next free slot (up to a minute). One that would wait longer is refused:
+
+```
+Too fast: 10 calls a minute, the next can go in 40 s
+```
+
+Shorter waits: `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`. Per second: `Pace.perSecond(2)`.
+
+It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as
+Resilience4j beside Steward. A `429 Too Many Requests` never counts against the allowance.
+
+Protecting **your own** server from floods of requests is a gateway's job, not Steward's.
 
 ## Warnings
 
@@ -230,19 +257,6 @@ In `steward.now(api).warnings()`. They never change what Steward allows.
 | "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers |
 | "Not checked since the restart: …" | kept in memory, waiting for the API's count |
 
-## Who does what
-
-| Your app | Steward |
-|---|---|
-| Declares the allowance and its actions | Keeps the count, across restarts |
-| Guards its client once | Checks every call, reads every answer |
-| Says what matters: departures `ESSENTIAL`, timetables `BACKGROUND` | Stops background work first |
-| Turns its settings into units: "every 1 min for an hour" = 60 | Adds it up, says if it fits, learns the real cost |
-| Caches timetables | Says when a refresh is worth it |
-| Shows the cost lines and warnings | Writes them, number first |
-
-Steward never reads your settings. That's why it works the same in every app.
-
 ## Where it keeps its numbers
 
 In your database by default (it makes its tables), or in memory:
@@ -252,8 +266,11 @@ steward:
   store: memory   # or database; default: the database if there is one
 ```
 
-**In memory**, a restart forgets what was spent. Steward catches up from the API's next answer. Until then,
-background work waits. If the API has a usage endpoint, say how to ask and it catches up at start-up:
+**In memory**, a restart forgets what was spent:
+
+- Steward catches up from the API's next answer.
+- Until then, background work waits. Normal and essential work go on.
+- If the API has a usage endpoint, say how to ask, and it catches up at start-up:
 
 ```java
 public Count usage() {
@@ -305,26 +322,7 @@ tables or columns; it never changes or removes them.
 [Quartermaster](https://github.com/clockworkcastle/quartermaster) does exactly this (`V2__steward.sql`,
 `V3__steward_runs.sql`, and `StewardTableTest`).
 
-## Speed limits
-
-Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it:
-
-```java
-public Pace pace() { return Pace.perMinute(10); }   // default: none
-```
-
-A call past the pace waits for the next free slot (up to a minute). One that would wait longer is refused:
-
-```
-Too fast: 10 calls a minute, the next can go in 40 s
-```
-
-Shorter waits: `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`. Per second: `Pace.perSecond(2)`.
-
-It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as
-Resilience4j beside Steward. A `429 Too Many Requests` never counts against the allowance.
-
-Protecting **your own** server from floods of requests is a gateway's job, not Steward's.
+---
 
 ## Not just APIs
 
