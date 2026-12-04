@@ -38,6 +38,12 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
     </dependency>
+    <!-- the guard on an HTTP client (StewardGuard): only for apps that use Spring's RestClient or RestTemplate -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-web</artifactId>
+      <optional>true</optional>
+    </dependency>
     <!-- its auto-configuration: a Spring Boot app gets a Steward by adding the jar -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

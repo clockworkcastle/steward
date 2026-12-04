@@ -1,5 +1,6 @@
 package io.github.clockworkcastle.steward;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -28,14 +29,29 @@ public interface Allowance {
     /** How often it starts again. */
     Period period();
 
-    /** Kept spare: never spent by ordinary calls (e.g. 50 for live use). */
+    /** Kept spare: only essential calls may spend it (e.g. 50 for what a decision depends on). */
     default long reserve() {
         return 0;
+    }
+
+    /** Background calls stop once less than this share of the limit is left (default 0.3: 30%). */
+    default double backgroundFloor() {
+        return 0.3;
+    }
+
+    /** Where the API says its numbers in its answers (default: it doesn't; the declared cost is counted). */
+    default Headers headers() {
+        return Headers.NONE;
     }
 
     /** When an allowance starts again (UTC), unless the API says otherwise. */
     enum Period {
         DAY, MONTH;
+
+        /** Roughly how long a period is (for "use it or lose it"). */
+        public Duration length() {
+            return this == DAY ? Duration.ofDays(1) : Duration.ofDays(30);
+        }
 
         /** The next start after this time. */
         public Instant next(Instant now) {

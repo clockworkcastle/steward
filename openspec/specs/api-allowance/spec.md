@@ -58,3 +58,47 @@ Checked by: `StewardTest`
 #### Scenario: A pop-up's cost line
 - **WHEN** an action would need 12 calls and 488 are left
 - **THEN** the estimate reads "12 calls · 488 left"
+
+### Requirement: Priorities
+Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, background work stops
+below the allowance's background floor (30% of the limit by default).
+
+Checked by: `PrioritiesTest`, `StewardGuardTest`
+
+#### Scenario: Running low
+- **WHEN** 320 of 1,000 calls are left, 50 kept spare
+- **THEN** background work may spend 20, normal work 270, essential work 320
+
+### Requirement: The API's answers read
+An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit, or its own header names); every
+answer SHALL be read for what's left, the limit, the reset and the call's real cost (its cost header, else what was
+left before less after, else the declared cost), and a guard on an HTTP client SHALL check each request before it's
+sent and read each answer, errors included.
+
+Checked by: `PrioritiesTest`, `StewardGuardTest`
+
+#### Scenario: A call that cost 3
+- **WHEN** an answer says `x-requests-remaining: 480` and `x-requests-last: 3` for a call declared at 1
+- **THEN** 480 are left and the call counts as 3
+
+### Requirement: Affordable now
+Steward SHALL say whether optional work is affordable at its priority, and that it's a good time when half or more
+is unused and the reset is within a tenth of the period.
+
+Checked by: `PrioritiesTest`
+
+#### Scenario: Before midnight
+- **WHEN** 900 of 1,000 are left at 22:30 UTC, with the reset at midnight
+- **THEN** a 20-call background refresh is affordable, and it's "use it or lose it"
+
+### Requirement: Mismatch warnings
+Steward SHALL warn, saying whether it's certain (the API said it) or possible (a pattern in 3 of the last 5
+answers), when the API's limit isn't the declared one, calls cost more than declared, the API's count falls faster
+than its calls, or no usage headers were read in 20 answers; warnings SHALL NOT change what it allows.
+
+Checked by: `PrioritiesTest`
+
+#### Scenario: Another program on the key
+- **WHEN** each call costs 1 but the API's count falls 11 a call for 3 calls
+- **THEN** it warns "Possibly something else is using this key: the API's count fell 30 more than our calls lately."
+

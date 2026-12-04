@@ -17,3 +17,10 @@ an app's own endpoints, e.g. "each API key: 1,000 calls a day to /api/forecast/*
 
 Priorities, the guard, real costs, mismatch warnings and cache affordability are now planned in
 `openspec/changes/steward-costs`.
+
+## Not just APIs: any metered resource
+
+A free database's reads or writes a day, an AI model's tokens, emails or texts a day, a storage service's operations:
+an allowance is just a name, a unit, a limit and a period. Today: `spend`/`spent` around the work. Later, guards
+like the HTTP one for other clients: a `JdbcClient` or repository wrapper counting queries (or rows read, where the
+provider meters those), and readers for providers that report usage (e.g. a database's usage API).

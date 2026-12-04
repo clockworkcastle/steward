@@ -1,16 +1,16 @@
 ## 1. Priorities and the guard (first: they give Steward its purpose and its numbers)
 
-- [ ] 1.1 `Priority` (essential, normal, background) and per-allowance thresholds; `spend`/`check` take a priority
-- [ ] 1.2 `affordable(api, cost, priority)`, with the "use it or lose it" hint near the reset
-- [ ] 1.3 `Headers` (X_RATELIMIT, IETF, named) on `Allowance`; `guard(api, priority)`: a RestClient interceptor
-- [ ] 1.4 Real costs (cost header, else left before less after); mismatch warnings; "left" from the API or our count
+- [x] 1.1 `Priority` (essential, normal, background) and per-allowance thresholds; `spend`/`check` take a priority
+- [x] 1.2 `affordable(api, cost, priority)`, with the "use it or lose it" hint near the reset
+- [x] 1.3 `Headers` (X_RATELIMIT, IETF, named) on `Allowance`; `guard(api, priority)`: a RestClient interceptor
+- [x] 1.4 Real costs (cost header, else left before less after); mismatch warnings; "left" from the API or our count
 
 ## 2. Actions and plans
 
 - [ ] 2.1 `Cost` (base, per unit, range), `Action` (name, cost, mode, priority); `estimate(api, action, units)`
 - [ ] 2.2 `steward_spend` (api, action, run, settings, amount, at); averages per action and settings; drift warning
 - [ ] 2.3 `Plan`: items added up, fits / to spare, the reset
-- [ ] 2.4 Optional: Micrometer gauges
+- [ ] 2.4 Micrometer: left, spent, available per priority, refusals, warnings per API (for Grafana)
 
 ## 3. Finish (each group: tests first, green, commit)
 

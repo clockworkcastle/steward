@@ -1,10 +1,10 @@
 # Steward
 
-**Spend a small API allowance on what matters.**
+**Spend a small allowance on what matters.**
 
-Steward tracks your app's API usage against the API's own count, puts important calls first, and skips the rest
-when you're running low. It's most useful on **free tiers**, where every call counts: 1,000 calls a day, 500 credits
-a month.
+Steward manages a metered resource, usually an API's allowance: it tracks your app's usage against the provider's
+own count, puts important work first, and skips the rest when you're running low. It's most useful on **free
+tiers**, where every call counts: 1,000 calls a day, 500 credits a month.
 
 The API would stop you at its limit anyway, but first come, first served: a background refresh can spend the last
 calls of the day, and the call that mattered fails later. Steward decides what the allowance is spent on before the
@@ -15,9 +15,12 @@ API decides by accident:
 - it **takes the API's own count** when an answer gives one (it wins over ours), and **starts again each period**;
 - it keeps it **in your app's database**, so it survives restarts; an answer that says nothing wipes nothing.
 
-**Coming next** (`openspec/changes/steward-costs`): priorities (essential, normal, background), "is a refresh
-affordable now?" for caches, a guard on your HTTP client so nothing slips past, warnings when its numbers and the
-API's disagree, and plans ("249 calls · fits · 653 to spare").
+- **priorities**: running low, background work stops first, normal work at the reserve; essential work may spend it;
+- a **guard on your HTTP client**, so every request is checked and every answer read, and nothing slips past;
+- **warnings** when its numbers and the API's disagree, saying how sure it is.
+
+**Coming next** (`openspec/changes/steward-costs`): named actions with costs, "up to" ranges, costs measured from real
+runs, and plans ("249 calls · fits · 653 to spare").
 
 **Lightweight:** a 17 KB jar, about 300 lines, no dependencies beyond Spring (`spring-jdbc`, Spring Boot's
 auto-configuration), one table in your existing database. Nothing extra to run.
@@ -32,14 +35,18 @@ beside it if the API has both. Not for budgets shared between machines either: t
 
 1. [Install](#install)
 2. [Declare an allowance](#declare-an-allowance)
-3. [Spend through it](#spend-through-it)
-4. [Read back what the API says](#read-back-what-the-api-says)
-5. [Show it](#show-it)
-6. [What happens when it runs out](#what-happens-when-it-runs-out)
-7. [Without Spring Boot](#without-spring-boot)
-8. [Testing your app](#testing-your-app)
-9. [How it keeps its numbers](#how-it-keeps-its-numbers)
-10. [Why it exists](#why-it-exists)
+3. [Guard your HTTP client](#guard-your-http-client)
+4. [Priorities](#priorities)
+5. [Spend through it by hand](#spend-through-it-by-hand)
+6. [Is optional work affordable? (caches)](#is-optional-work-affordable-caches)
+7. [When the numbers disagree](#when-the-numbers-disagree)
+8. [Show it](#show-it)
+9. [Who does what: your app and Steward](#who-does-what-your-app-and-steward)
+10. [Not just APIs](#not-just-apis)
+11. [Without Spring Boot](#without-spring-boot)
+12. [Testing your app](#testing-your-app)
+13. [How it keeps its numbers](#how-it-keeps-its-numbers)
+14. [Why it exists](#why-it-exists)
 
 ---
 
@@ -71,9 +78,20 @@ class WeatherAllowance implements Allowance {
     public String label()  { return "Example Weather API"; }   // its name on your pages
     public long limit()    { return 1000; }                    // what a period gives
     public Period period() { return Period.DAY; }              // starts again at midnight UTC
-    public long reserve()  { return 50; }                      // optional: kept spare for what matters most
+    public long reserve()  { return 50; }                      // optional: only essential work may spend it
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its answers say what's left (see below)
 }
 ```
+
+**Where the API says its numbers.** Most APIs put what's left in their answers' headers, each its own way; you say
+which, and Steward reads them:
+
+| Declare | For an API that sends |
+|---|---|
+| `Headers.X_RATELIMIT` | `X-RateLimit-Remaining`, `-Limit`, `-Reset` (seconds since 1970) |
+| `Headers.IETF` | `RateLimit-Remaining`, `-Limit`, `-Reset` (seconds from now) |
+| `Headers.left("x-requests-remaining").withCost("x-requests-last")` | its own names: what's left, and what this call cost |
+| `Headers.NONE` (the default) | nothing: Steward counts the declared cost per call |
 
 An API that counts **credits** (one request can cost several) or resets **monthly**:
 
@@ -85,12 +103,47 @@ class CreditsAllowance implements Allowance {
     public String unit()   { return "credits"; }               // default: "calls"
     public long limit()    { return 500; }
     public Period period() { return Period.MONTH; }            // starts again on the 1st, UTC
+    public Headers headers() { return Headers.left("x-requests-remaining").withCost("x-requests-last"); }
 }
 ```
 
-## Spend through it
+## Guard your HTTP client
 
-**The usual way:** wrap the call. Steward checks first, runs it, then records what it spent. A call that throws
+The easiest way, and the safest: guard the client once, and every request on it is checked before it's sent and
+every answer (errors too) is read after: what's left, when it resets, what the call really cost. The request and the
+answer go through untouched; nothing needs wiring call by call, and nothing slips past.
+
+```java
+RestClient weather = restClientBuilder
+        .requestInterceptor(new StewardGuard(steward, "weather-api", 1))   // 1: what a request is declared to cost
+        .build();
+
+weather.get().uri("/forecast?city={c}", city).retrieve().body(Forecast.class);   // checked, sent, counted
+```
+
+(The guard needs `spring-web`, which any app using `RestClient` or `RestTemplate` has.)
+
+## Priorities
+
+Work says how much it matters, and that decides how far into the allowance it may go:
+
+| Priority | Allowed while | For |
+|---|---|---|
+| `ESSENTIAL` | anything's left (it may spend the reserve) | what a decision depends on now |
+| `NORMAL` (the default) | more than the reserve is left | what someone just asked for |
+| `BACKGROUND` | more than 30% is left (`backgroundFloor()`) | refreshing caches, prefetching, tidying up |
+
+Running low, background work stops first, then normal work at the reserve. Run work at a priority, and every guarded
+request inside it counts at that priority:
+
+```java
+Steward.at(Priority.BACKGROUND, () -> refreshAllForecasts());   // stops early when the allowance runs low
+Steward.at(Priority.ESSENTIAL, () -> weather.get().uri("/alerts").retrieve().body(Alerts.class));
+```
+
+## Spend through it by hand
+
+Without a guard (another kind of client), wrap the call. Steward checks first, runs it, then records what it spent. Steward checks first, runs it, then records what it spent. A call that throws
 spends nothing.
 
 ```java
@@ -127,20 +180,39 @@ for (String city : cities) {
 }
 ```
 
-## Read back what the API says
-
-Many APIs say what's left in their answers' headers. Hand that to Steward: its count wins over ours, and it's kept.
-Anything the answer doesn't say (`null`) changes nothing.
+Read the answer's numbers yourself and hand them over (the guard does this for you):
 
 ```java
-ResponseEntity<String> res = restClient.get().uri("/forecast?city={c}", city).retrieve().toEntity(String.class);
-steward.said("weather-api",
-        number(res.getHeaders().getFirst("X-RateLimit-Remaining")),   // left
-        number(res.getHeaders().getFirst("X-RateLimit-Limit")),       // limit
-        null);                                                        // when it resets, if the API says (an Instant)
+steward.answered("weather-api", response.getHeaders()::getFirst, 1);   // reads what the allowance's Headers name
+steward.said("weather-api", left, limit, resetsAt);                     // or the numbers themselves (null: not said)
 ```
 
-With `spend(...)` and `said(...)` together, Steward stays right even when other programs use the same key.
+## Is optional work affordable? (caches)
+
+The cheapest call is the one you don't make: keep what you fetch, and refresh it when the allowance can spare it.
+Steward doesn't cache (your app or Spring's `@Cacheable` does); it says whether a refresh is worth it now:
+
+```java
+Steward.Affordable a = steward.affordable("weather-api", 20, Priority.BACKGROUND);
+if (a.yes())  refreshForecasts();             // plenty left: refresh
+else          serveWhatsSaved();              // running low: skip it
+if (a.useItOrLoseIt()) prefetchTomorrow();    // lots unused and the reset is near: it would be lost anyway
+```
+
+## When the numbers disagree
+
+Every answer that says what's left is compared with what Steward expected. When something doesn't add up, it says
+so, and how sure it is:
+
+| Warning | Sure? | Usually means |
+|---|---|---|
+| "The API says its limit is 500; declared 1000." | certain: the API said it | the declared limit is wrong |
+| "Possibly calls cost more than declared: about 2 calls each lately." | possible: 3 of the last 5 calls | the declared cost is wrong |
+| "Possibly something else is using this key: the API's count fell 30 more than our calls lately." | possible: 3 answers in a row | another program shares the key |
+| "No usage headers read in the last 20 answers: possibly the wrong header names." | possible | `headers()` names the wrong ones |
+
+Warnings never change what Steward does: it keeps trusting the API's count. They're in `steward.now(api).warnings()`;
+`now(api).fromApi()` says whether "left" came from the API or is Steward's own count.
 
 ## Show it
 
@@ -165,24 +237,50 @@ steward.estimate("weather-api", 600).text();   // "600 calls needed, 538 left un
 steward.estimate("weather-api", 600).fits();   // false
 ```
 
+**What work at a priority may still spend:** `steward.available("weather-api", Priority.BACKGROUND)`.
+
 **An answer's usage**, e.g. for a JSON answer's metadata:
 
 ```java
 Steward.Usage u = steward.usage("weather-api", 2);   // spent 2, left 536, resets 2026-12-05T00:00:00Z
 ```
 
-## What happens when it runs out
-
-`check` and `spend` throw an `IllegalStateException` saying why, before any call is made:
+**When it runs out**, `check`, `spend` and the guard throw an `IllegalStateException` saying why, before any call
+is made:
 
 ```
 5 credits needed, 3 left until it resets
 11 calls needed, 10 left (50 kept spare) until it resets
+21 calls needed, 20 left for background work (it stops below 30%) until it resets
 ```
 
 In a Spring MVC app, turn it into a `503 Service Unavailable` (Problem Details) with an `@ExceptionHandler`, or let
 your existing error handling do it. An API Steward doesn't know (no `Allowance` declared) is an
 `IllegalArgumentException`.
+
+## Who does what: your app and Steward
+
+Steward knows allowances, priorities and sums; your app knows what its work is and what its settings mean. Say a
+weather app refreshes a city's forecast every N minutes, with severe-weather alerts on or off in its settings:
+
+| Your app | Steward |
+|---|---|
+| Declares the allowance: 1,000 calls a day, 50 spare, `X_RATELIMIT` headers | Keeps it: spent, left, the reset, across restarts |
+| Guards its weather client once | Checks each request before it's sent; reads each answer |
+| Says what work is: a user's search is `NORMAL`, an alert `ESSENTIAL`, the hourly refresh `BACKGROUND` | Lets each go as far as its priority allows; stops background work first |
+| Turns its settings into costs: "every 10 min, alerts on" = 6 refreshes an hour x 2 calls = 12 an hour | Says if that fits ("288 calls · fits · 614 to spare") and enforces it |
+| Caches what it fetched, and asks `affordable(...)` before refreshing | Says yes, no, or "use it or lose it" |
+| Shows Steward's cost lines and warnings on its pages | Writes them, number first |
+
+Change a setting (every 5 minutes instead of 10) and the app's next sum doubles; Steward never reads the app's
+settings, which is how it stays the same for every app.
+
+## Not just APIs
+
+An allowance is a name, a unit, a limit and a period, so anything metered fits: a free database's reads or writes a
+day, an AI model's tokens a month, emails or texts a day, a storage service's operations. Use `spend`/`spent` around
+the work (the guard is for HTTP; for a database, wrap its queries or a repository's methods), with the unit it counts
+in (`"reads"`, `"tokens"`).
 
 ## Without Spring Boot
 
@@ -225,6 +323,12 @@ One row per API in `steward_allowance` (`steward/schema.sql`):
 
 If you make your tables with migrations (Flyway, Liquibase), you can make this one there too: the schema is safe to
 run again, and Steward only ever adds to it.
+
+## Metrics (planned)
+
+Steward's numbers (left, spent, available at each priority, refusals, warnings per API) published to Micrometer
+(Spring's), so a Grafana dashboard can chart them next to Spring's own request timings, and alert before a free tier
+runs out.
 
 ## Why it exists
 
