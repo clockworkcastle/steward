@@ -14,7 +14,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.sqlite.SQLiteDataSource;
 
 /** Spending a small allowance on what matters: priorities, affordability, the API's own numbers, warnings. */
@@ -35,13 +34,13 @@ class PrioritiesTest {
 
     @TempDir
     Path tmp;
-    AllowanceRepository saved;
+    JdbcAllowanceStore saved;
 
     @BeforeEach
     void open() {
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
-        saved = new AllowanceRepository(JdbcClient.create(ds));
+        saved = new JdbcAllowanceStore(ds);
         saved.createTable();
     }
 

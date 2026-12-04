@@ -33,10 +33,13 @@
   </dependencyManagement>
 
   <dependencies>
-    <!-- JdbcClient: the one thing Steward needs to keep its numbers -->
+    <!-- Every Spring dependency is optional: Steward's core needs only the JDK, so any Java app can use it
+         (NoSpringTest). A Spring Boot app already has them all. -->
+    <!-- inside a Spring transaction, the transaction's connection (and the deprecated AllowanceRepository) -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
+      <optional>true</optional>
     </dependency>
     <!-- the HTTP client's interceptor (AllowanceInterceptor) and a refusal's 503 (RefusedAdvice): only for web apps and apps
          that use Spring's RestClient or RestTemplate -->
@@ -49,6 +52,7 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-autoconfigure</artifactId>
+      <optional>true</optional>
     </dependency>
     <!-- the /actuator/steward endpoint (StewardEndpoint): only for apps that use Spring Boot Actuator -->
     <dependency>

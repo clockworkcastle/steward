@@ -13,7 +13,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * Each API's allowance as last known, and what actions' runs cost, in the app's database: steward_allowance and
  * steward_run (Steward's own tables: steward/schema.sql).
+ *
+ * @deprecated since 0.2.0, for removal in 1.0: use {@link JdbcAllowanceStore}, which needs no Spring
+ *             ({@code new JdbcAllowanceStore(dataSource)}).
  */
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class AllowanceRepository implements AllowanceStore {
 
     private final JdbcClient db;

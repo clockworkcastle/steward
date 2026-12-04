@@ -2,7 +2,6 @@ package io.github.clockworkcastle.steward;
 
 import java.io.IOException;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
@@ -42,17 +41,8 @@ public class AllowanceInterceptor implements ClientHttpRequestInterceptor {
         steward.check(resource, cost);   // at Steward.priority(): refused before anything's sent
         steward.pace(resource);          // waits for a free slot, if the API has a speed limit too
         ClientHttpResponse response = execution.execute(request, body);
-        int status = response.getStatusCode().value();
-        Long retryAfter = steward.retryAfterSeconds(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
-        if (steward.usedUp(resource, status, retryAfter)) {
-            steward.refusedByApi(resource, response.getHeaders()::getFirst, retryAfter);
-        } else if (status == 429) {
-            steward.rateLimited(resource, response.getHeaders()::getFirst);
-        } else {
-            boolean empty = status == 204 || response.getHeaders().getContentLength() == 0;
-            boolean free = steward.charges(resource).free(status, empty);
-            steward.answered(resource, response.getHeaders()::getFirst, free ? 0 : cost);   // the API's headers still win
-        }
+        boolean empty = response.getStatusCode().value() == 204 || response.getHeaders().getContentLength() == 0;
+        Answers.read(steward, resource, cost, response.getStatusCode().value(), response.getHeaders()::getFirst, empty);
         return response;
     }
 }

@@ -16,7 +16,9 @@ public interface Allowance {
     String resource();
 
     /** Its name on the page, e.g. "Football Scores API". */
-    String label();
+    default String label() {
+        return resource();
+    }
 
     /** What it counts: "calls" or "credits". */
     default String unit() {

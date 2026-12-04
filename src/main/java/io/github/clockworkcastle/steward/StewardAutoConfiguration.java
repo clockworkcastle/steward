@@ -15,7 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.util.ClassUtils;
 
 /**
  * A Spring Boot app gets a Steward by adding the jar: it keeps the app's Allowance beans, and any allowances under
@@ -30,22 +30,43 @@ public class StewardAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AllowanceStore allowanceStore(Environment env, ObjectProvider<JdbcClient> jdbc, ObjectProvider<DataSource> data) {
+    public AllowanceStore allowanceStore(Environment env, ObjectProvider<DataSource> data) {
         String store = env.getProperty("steward.store", "auto");
         boolean database = switch (store) {
             case "database" -> true;
             case "memory" -> false;
-            case "auto" -> jdbc.getIfAvailable() != null || data.getIfAvailable() != null;
+            case "auto" -> data.getIfAvailable() != null;
             default -> throw new IllegalStateException("steward.store is database, memory or auto, not " + store);
         };
         if (!database) {
             return new MemoryAllowanceStore();
         }
-        AllowanceRepository saved = new AllowanceRepository(jdbc.getIfAvailable(() -> JdbcClient.create(data.getObject())));
+        JdbcAllowanceStore saved = new JdbcAllowanceStore(InTransactions.wrap(data.getObject()));
         if (env.getProperty("steward.create-tables", Boolean.class, true)) {    // false: the app's migrations make them
             saved.createTable();
         }
         return saved;
+    }
+
+    /**
+     * Inside a Spring transaction, Steward uses the transaction's connection rather than asking the pool for another, as
+     * JdbcClient did: with one connection (SQLite's single writer), a second would wait for the first forever.
+     */
+    static final class InTransactions {
+
+        private static final boolean SPRING_JDBC =
+                ClassUtils.isPresent("org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy", null);
+
+        static DataSource wrap(DataSource data) {
+            return SPRING_JDBC ? Proxy.of(data) : data;
+        }
+
+        private static final class Proxy {   // only loaded when spring-jdbc is there
+            static DataSource of(DataSource data) {
+                return data instanceof org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy
+                        ? data : new org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy(data);
+            }
+        }
     }
 
     @Bean

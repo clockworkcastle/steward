@@ -27,3 +27,14 @@ doesn't spend its retries on a wall. Normal and essential work would still go (a
 
 `@Spends` now guards any method, and `usage()` reads a provider's own count. Still to come: ready-made readers for
 providers that report usage in other ways (a database's usage API, an AI provider's token counts in its answers).
+
+## More Java apps
+
+0.2 runs without Spring (`JdbcAllowanceStore`, `AllowanceHttpClient`). Still to come, if apps ask: a Jersey
+`ClientRequestFilter` (Dropwizard) and an OkHttp interceptor, so their calls are counted without wrapping each one;
+and, if the optional Spring jars confuse, two jars: `steward-core` and a Spring Boot starter.
+
+## What used what
+
+A breakdown of the day's spend by action ("live matches 96, fixtures 5, last season 40"), from the runs Steward
+already records: in `now(...)`, the Actuator endpoint and the betting app's planned `GET /api/calls`.

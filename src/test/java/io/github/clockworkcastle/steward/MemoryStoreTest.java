@@ -73,7 +73,7 @@ class MemoryStoreTest {
         try {
             org.sqlite.SQLiteDataSource ds = new org.sqlite.SQLiteDataSource();
             ds.setUrl("jdbc:sqlite:" + db);
-            AllowanceRepository saved = new AllowanceRepository(org.springframework.jdbc.core.simple.JdbcClient.create(ds));
+            JdbcAllowanceStore saved = new JdbcAllowanceStore(ds);
             saved.createTable();
             Clock tenAm = Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC);
             new Steward(List.of(Fixtures.SCORES), saved, tenAm).spent("scores-api", 100);

@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -33,14 +32,14 @@ class ActionsTest {
 
     @TempDir
     Path tmp;
-    AllowanceRepository saved;
+    JdbcAllowanceStore saved;
     Steward steward;
 
     @BeforeEach
     void open() {
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
-        saved = new AllowanceRepository(JdbcClient.create(ds));
+        saved = new JdbcAllowanceStore(ds);
         saved.createTable();
         steward = new Steward(List.of(Fixtures.QUIET_SCORES), saved, Clock.fixed(TEN_AM, ZoneOffset.UTC));
     }

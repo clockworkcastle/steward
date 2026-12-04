@@ -46,10 +46,10 @@
 
 ## 9. Any Java app
 
-- [ ] 9.1 Tests first: `NoSpringTest` (the core run in a class loader with no Spring or Micrometer jar: a SQLite `DataSource`, 3 calls spent, 997 left after a restart), `AllowanceHttpClientTest` (the JDK's own HTTP server as the API: 587 read from the headers, nothing sent when nothing's left, a used-up refusal), `StewardBoundaryTest` (core classes use no Spring; every Spring dependency optional); red first
-- [ ] 9.2 Spring dependencies optional in `pom.xml`; `JdbcAllowanceStore` (plain JDBC, the same schema), used by the auto-configuration; `AllowanceRepository` deprecated for removal; `StewardTest`, `MemoryStoreTest`, `NoSpringTest` green
-- [ ] 9.3 `Answers` (reading an answer, shared); `AllowanceHttpClient`; `AllowanceHttpClientTest`, `AllowanceInterceptorTest`, `RefusedByApiTest` green
-- [ ] 9.4 README: "a lightweight Java library"; Install for any Java app; "Without Spring" (plain Java, Dropwizard) in place of "Without Spring Boot"; Java's `HttpClient` in Other clients; Steward's `CLAUDE.md` (plain JDBC); the docs site rebuilt; `.\run test` green; `openspec validate --all --strict` clean
+- [x] 9.1 Tests first: `NoSpringTest` (the core run in a class loader with no Spring or Micrometer jar: a SQLite `DataSource`, 3 calls spent, 997 left after a restart), `AllowanceHttpClientTest` (the JDK's own HTTP server as the API: 587 read from the headers, nothing sent when nothing's left, a used-up refusal), `StewardBoundaryTest` (core classes use no Spring; every Spring dependency optional); red first
+- [x] 9.2 Spring dependencies optional in `pom.xml`; `JdbcAllowanceStore` (plain JDBC, the same schema), used by the auto-configuration; `AllowanceRepository` deprecated for removal; `StewardTest`, `MemoryStoreTest`, `NoSpringTest` green
+- [x] 9.3 `Answers` (reading an answer, shared); `AllowanceHttpClient`; `AllowanceHttpClientTest`, `AllowanceInterceptorTest`, `RefusedByApiTest` green
+- [x] 9.4 README: "a lightweight Java library"; Install for any Java app; "Without Spring" (plain Java, Dropwizard) in place of "Without Spring Boot"; Java's `HttpClient` in Other clients; Steward's `CLAUDE.md` (plain JDBC); the docs site rebuilt; `.\run test` green; `openspec validate --all --strict` clean
 
 ## Workflow follow-up
 

@@ -2,8 +2,8 @@ schema: spec-driven
 
 # Rules every artifact follows; the working rules are in CLAUDE.md.
 context: |
-  Steward (io.github.clockworkcastle:steward): keeps a Spring Boot app within its API allowances (Java 25, Spring Boot 4).
-  Depends only on the JDK and Spring (JdbcClient); nothing of any app or of Quartermaster, and no subject words (an
+  Steward (io.github.clockworkcastle:steward): manages a Java app's resource quotas (Java 25). The core needs only the
+  JDK; Spring (Boot 4) is optional, for its extras. Nothing of any app or of Quartermaster, and no subject words (an
   action is a name, a cost and a mode). Built and tested with .\run test from the Projects folder.
 rules:
   specs:

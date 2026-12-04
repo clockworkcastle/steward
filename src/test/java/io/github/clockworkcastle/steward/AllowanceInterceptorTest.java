@@ -16,7 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -32,7 +31,7 @@ class AllowanceInterceptorTest {
     void everyRequestIsCheckedAndEveryAnswerRead() {
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
-        AllowanceRepository saved = new AllowanceRepository(JdbcClient.create(ds));
+        JdbcAllowanceStore saved = new JdbcAllowanceStore(ds);
         saved.createTable();
         Steward steward = new Steward(List.of(Fixtures.SCORES), saved, Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
 

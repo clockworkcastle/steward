@@ -18,6 +18,7 @@ import org.sqlite.SQLiteDataSource;
 
 
 /** Steward keeps an app within each API's allowance (the api-allowance spec). */
+@SuppressWarnings("removal")   // AllowanceRepository, deprecated: these tests keep it working until 1.0
 class StewardTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");

@@ -19,8 +19,9 @@ The examples use one made-up football API, introduced in [Set up](#set-up).
 
 ### What it is
 
-Steward is a lightweight Java library for managing your resource quotas: what your app may spend in a day or a
-month. It decides how each quota is spent, so the work that matters most always has some left.
+Steward is a lightweight Java library that manages your resource quotas. It decides how each quota is spent, so the
+work that matters most always has some left. It also tells you what work will cost before you run it, and when
+there's enough to spare to fetch on its own.
 
 For example:
 
@@ -81,8 +82,9 @@ sequenceDiagram
 
 ## Install
 
-Steward is one jar. It needs Java 25 and Spring Boot 4 (or Spring 7 without Boot:
-[Without Spring Boot](#without-spring-boot)), and keeps its count in two tables in your database, or in memory.
+Steward is one jar, and needs only Java 25. In a Spring Boot 4 app it sets itself up; in any other Java app (plain
+Java, Dropwizard, Quarkus) you create it in a few lines: [Without Spring](#without-spring). It keeps its count in two
+tables in your database, or in memory.
 
 It isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.2.0`
 tag, and run
@@ -101,7 +103,8 @@ Then add it to your app:
 </dependency>
 ```
 
-In a Spring Boot app you then have a `Steward` bean. Using [Quartermaster](https://github.com/clockworkcastle/quartermaster)?
+In a Spring Boot app you then have a `Steward` bean. Its Spring dependencies are optional, so an app without Spring
+gets none of them. Using [Quartermaster](https://github.com/clockworkcastle/quartermaster)?
 Steward is already included.
 
 ## Set up
@@ -202,7 +205,7 @@ RestClient scores = restClientBuilder
 scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
 ```
 
-Not using `RestClient`? See [Other clients](#other-clients). (Steward 0.1 called this
+Using Java's own `HttpClient`, or another client? See [Other clients](#other-clients). (Steward 0.1 called this
 `StewardGuard`; that name still works until 1.0.)
 
 ### 3. Handle a refused call
@@ -231,7 +234,16 @@ is sent. Its message says why, and `retryAfter()` says when it could go (the res
 
 ### Other clients
 
-For a client Steward can't plug into (a vendor's SDK, `WebClient`), wrap each call:
+**Java's own `HttpClient`** (`java.net.http`): wrap it once. It's still an `HttpClient`, and every request is
+checked and counted as with `RestClient`, `sendAsync` too:
+
+```java
+HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+
+scores.send(request, BodyHandlers.ofString());   // checked, sent, counted
+```
+
+**Any other client** (a vendor's SDK, `WebClient`, Jersey, OkHttp), wrap each call:
 
 ```java
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));   // GET /fixtures/PL: checked, run, counted
@@ -273,15 +285,22 @@ List<Result> results = steward.spend("football-db", 100, () -> repo.results(team
 
 Priorities, actions, learnt costs and caching all work the same as for an API.
 
-### Without Spring Boot
+### Without Spring
 
-Build a `Steward` yourself:
+In plain Java, Dropwizard, Quarkus or any other Java app, create the `Steward` yourself and keep it for the app's
+life. No Spring is needed. Here, a Dropwizard app's database (any `DataSource`), and Java's `HttpClient`:
 
 ```java
-AllowanceRepository saved = new AllowanceRepository(JdbcClient.create(dataSource));   // any database
-saved.createTable();
+JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // or new MemoryAllowanceStore()
+saved.createTable();                                              // its two tables, if they aren't there
 Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
+
+HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
 ```
+
+Your allowance is the same class as in step 1, without `@Component`. Everything in [Using Steward](#using-steward)
+works the same. Only Spring Boot apps get the extras that come from Spring: allowances in `application.yaml`,
+`@Spends`, the 503 for a refused call, metrics and the Actuator endpoint.
 
 ## Using Steward
 
@@ -814,7 +833,7 @@ start-up.
 
 ### The app
 
-In `application.yaml`:
+In a Spring Boot app's `application.yaml`:
 
 | Property | What it does | Default |
 |---|---|---|
@@ -855,6 +874,10 @@ API said.
 - **An API that never says its limit**, in its headers or a usage check. Then the limit you declare is all Steward
   knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
   settings change it, so a user who upgrades can say so.
+
+**Spring Boot gets the most.** In other Java apps, Steward does the same counting and deciding, but allowances are
+declared in code, a client other than Java's `HttpClient` is wrapped call by call (`spend`), and there are no metrics
+or Actuator endpoint ([Without Spring](#without-spring)).
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 

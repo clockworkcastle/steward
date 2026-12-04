@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -46,13 +45,13 @@ class RateLimitsTest {
 
     @TempDir
     Path tmp;
-    AllowanceRepository saved;
+    JdbcAllowanceStore saved;
 
     @BeforeEach
     void open() {
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
-        saved = new AllowanceRepository(JdbcClient.create(ds));
+        saved = new JdbcAllowanceStore(ds);
         saved.createTable();
     }
 

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Where Steward keeps each API's allowance: the app's database (AllowanceRepository: kept across restarts) or memory
+ * Where Steward keeps each API's allowance: the app's database (JdbcAllowanceStore: kept across restarts) or memory
  * (MemoryAllowanceStore: started again on a restart, then caught up from the API's own count).
  */
 public interface AllowanceStore {
