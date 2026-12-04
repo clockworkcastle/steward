@@ -10,9 +10,10 @@
 
 - [x] 2.0 Kept in the database or in memory (`steward.store`); caught up after a restart from the API's count or its usage check
 
-- [ ] 2.1 `Cost` (base, per unit, range), `Action` (name, cost, mode, priority); `estimate(api, action, units)`
-- [ ] 2.2 `steward_spend` (api, action, run, settings, amount, at); averages per action and settings; drift warning
-- [ ] 2.3 `Plan`: items added up, fits / to spare, the reset
+- [x] 2.1 `Cost` (base, per unit), `Action` (name, cost, mode, priority, "up to"); `estimate(action, units, settings)`
+- [x] 2.2 `steward_run` (api, action, settings, cost, at); `run(...)`; averages of the last 10 per action and settings
+- [ ] 2.2b A warning when an action's learnt cost is far from its declared one
+- [x] 2.3 `Plan`: items added up, fits / to spare / short, after the reset
 - [ ] 2.4 Micrometer: left, spent, available per priority, refusals, warnings per API (for Grafana)
 
 ## 3. Finish (each group: tests first, green, commit)

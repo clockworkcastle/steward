@@ -3,12 +3,17 @@ package io.github.clockworkcastle.steward;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Each API's allowance as last known, in the app's database: steward_allowance (Steward's own table: steward/schema.sql). */
+/**
+ * Each API's allowance as last known, and what actions' runs cost, in the app's database: steward_allowance and
+ * steward_run (Steward's own tables: steward/schema.sql).
+ */
 public class AllowanceRepository implements AllowanceStore {
 
     private final JdbcClient db;
@@ -17,13 +22,21 @@ public class AllowanceRepository implements AllowanceStore {
         this.db = db;
     }
 
-    /** Makes Steward's table if it isn't there (safe to run again). */
+    /** Runs older than this are dropped as new ones come (the average uses the last 10). */
+    private static final Duration RUNS_KEPT_FOR = Duration.ofDays(90);
+
+    /** Makes Steward's tables if they aren't there (safe to run again): each statement of steward/schema.sql. */
     public void createTable() {
         try (InputStream in = AllowanceRepository.class.getResourceAsStream("/steward/schema.sql")) {
             if (in == null) {
                 throw new IllegalStateException("steward/schema.sql is missing from the jar");
             }
-            db.sql(new String(in.readAllBytes(), StandardCharsets.UTF_8)).update();
+            String sql = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("--[^\\n]*", "");
+            for (String statement : sql.split(";")) {
+                if (!statement.isBlank()) {
+                    db.sql(statement.trim()).update();
+                }
+            }
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -44,6 +57,21 @@ public class AllowanceRepository implements AllowanceStore {
                         + "ON CONFLICT(api) DO UPDATE SET call_limit = excluded.call_limit, remaining = excluded.remaining, "
                         + "resets_at = excluded.resets_at, checked_at = excluded.checked_at, spent = excluded.spent")
                 .params(api, r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent()).update();
+    }
+
+    @Override
+    public void recordRun(String api, String action, String settings, long cost, Instant at) {
+        db.sql("INSERT INTO steward_run (api, action, settings, cost, ran_at) VALUES (?, ?, ?, ?, ?)")
+                .params(api, action, settings, cost, text(at)).update();
+        db.sql("DELETE FROM steward_run WHERE api = ? AND action = ? AND settings = ? AND ran_at < ?")
+                .params(api, action, settings, text(at.minus(RUNS_KEPT_FOR))).update();
+    }
+
+    @Override
+    public List<Long> recentRuns(String api, String action, String settings, int count) {
+        return db.sql("SELECT cost FROM steward_run WHERE api = ? AND action = ? AND settings = ? ORDER BY ran_at DESC LIMIT ?")
+                .params(api, action, settings, count)
+                .query((rs, i) -> rs.getLong(1)).list();
     }
 
     private static String text(Instant t) {

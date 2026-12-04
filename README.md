@@ -22,10 +22,12 @@ API decides by accident:
 - a **guard on your HTTP client**, so every request is checked and every answer read, and nothing slips past;
 - **warnings** when its numbers and the API's disagree, saying how sure it is.
 
-**Coming next** (`openspec/changes/steward-costs`): named actions with costs, "up to" ranges, costs measured from real
-runs, and plans ("249 calls · fits · 653 to spare").
+- **actions and plans**: named actions with costs ("6 calls", "up to 75 calls"), what their runs really cost learnt per
+  setting ("about 81 calls"), and plans added up before they run ("249 calls · fits · 653 to spare").
 
-**Lightweight:** a jar under 20 KB, about 350 lines, no dependencies beyond Spring (`spring-jdbc`, Spring Boot's
+**Coming next** (`openspec/changes/steward-costs`): metrics for Micrometer and Grafana.
+
+**Lightweight:** a jar under 30 KB, about 600 lines, no dependencies beyond Spring (`spring-jdbc`, Spring Boot's
 auto-configuration), one table in your existing database (or none: memory). Nothing extra to run.
 
 **Not a rate limiter.** A rate limit is speed (10 calls a minute); an allowance is the total (1,000 calls a day).
@@ -42,17 +44,18 @@ Not for budgets shared between machines either: there, an API gateway.
 4. [Priorities](#priorities)
 5. [Spend through it by hand](#spend-through-it-by-hand)
 6. [Is optional work affordable? (caches)](#is-optional-work-affordable-caches)
-7. [When the numbers disagree](#when-the-numbers-disagree)
-8. [Rate limits](#rate-limits)
-9. [Show it](#show-it)
-10. [Who does what: your app and Steward](#who-does-what-your-app-and-steward)
-11. [Not just APIs](#not-just-apis)
-12. [Without Spring Boot](#without-spring-boot)
-13. [Testing your app](#testing-your-app)
-14. [How it keeps its numbers](#how-it-keeps-its-numbers)
-15. [Metrics (planned)](#metrics-planned)
-16. [Why it exists](#why-it-exists)
-17. [Example projects](#example-projects)
+7. [Actions and plans](#actions-and-plans)
+8. [When the numbers disagree](#when-the-numbers-disagree)
+9. [Rate limits](#rate-limits)
+10. [Show it](#show-it)
+11. [Who does what: your app and Steward](#who-does-what-your-app-and-steward)
+12. [Not just APIs](#not-just-apis)
+13. [Without Spring Boot](#without-spring-boot)
+14. [Testing your app](#testing-your-app)
+15. [How it keeps its numbers](#how-it-keeps-its-numbers)
+16. [Metrics (planned)](#metrics-planned)
+17. [Why it exists](#why-it-exists)
+18. [Example projects](#example-projects)
 
 ---
 
@@ -236,6 +239,59 @@ else          serveWhatsSaved();              // running low: skip it
 if (a.useItOrLoseIt()) backfillHistory();     // lots unused and the reset is near: it would be lost anyway
 ```
 
+## Actions and plans
+
+Name what your app does with an API, once, with what it costs: Steward adds up the units, checks it at its
+priority, learns what its runs really cost, and adds up plans before anything runs.
+
+```java
+static final Action REFRESH  = Action.of("prices-api", "watchlist refresh", Cost.each(1));           // 1 per symbol
+static final Action BACKFILL = Action.of("prices-api", "history backfill", Cost.each(1))
+        .ranged().at(Priority.BACKGROUND);                                                        // up to 1 per day
+static final Action FEED     = Action.of("prices-api", "live prices", Cost.each(3)).stepByStep(); // 3 per symbol
+```
+
+| | |
+|---|---|
+| `Cost.each(1)`, `Cost.fixed(3)`, `Cost.each(1).plus(2)` | 1 per unit; 3 whatever the units; 2 plus 1 per unit |
+| `.ranged()` | the units you pass are the most it might need: "up to 75 calls" |
+| all-or-nothing (the default) | refused before it starts unless its most fits: a batch |
+| `.stepByStep()` | each call checked; it stops where the allowance can't take the next: a feed, a loop |
+| `.at(Priority.BACKGROUND)` | its priority (default `NORMAL`) |
+
+**Before a button spends anything**, its line, number first:
+
+```java
+steward.estimate(REFRESH, 6, null).text();             // "6 calls · 902 left"
+steward.estimate(BACKFILL, 75, null).text();           // "up to 75 calls · 902 left"
+steward.estimate(FEED, 30, "every 2 min").text();      // "about 81 calls · 707 left": learnt from its runs
+```
+
+**Run it**, and every guarded call (or `spend`) inside counts towards the run, at the action's priority:
+
+```java
+Steward.Ran<Quotes> ran = steward.run(FEED, symbols.size(), "every 2 min", () -> fetchLivePrices(symbols));
+ran.spent();       // 84: what this run really cost
+ran.stopped();     // null, or "Stopped: 1 calls needed, 0 left (50 kept spare) until it resets"
+```
+
+An all-or-nothing action that might not fit is refused (`Steward.Refused`) before any call. What finished runs
+cost is kept per action and **settings** (yours, named as you like: `"every 2 min"`): once there are 3 runs, an
+action's likely cost is the average of its last 10, so a setting's real cost shows up after a few runs.
+
+**Plans** add actions up before they run: all-or-nothing ones at their most, step-by-step ones at their likely cost,
+against what's left less the reserve:
+
+```java
+steward.plan("prices-api")
+        .add(REFRESH, 6).add(REFRESH, 3)
+        .add(FEED, 30, "every 2 min").add(FEED, 30, "every 2 min").add(FEED, 30, "every 2 min")
+        .total().text();                                // "249 calls · fits · 653 to spare"
+
+steward.plan("prices-api").add(BACKFILL, 950).afterTheReset(BACKFILL, 120, null)
+        .total().text();                                // "950 calls · 48 short · 120 after the reset"
+```
+
 ## When the numbers disagree
 
 Every answer that says what's left is compared with what Steward expected. When something doesn't add up, it says
@@ -332,7 +388,7 @@ stock app refreshes its watchlists' prices every N minutes, with price alerts on
 | Declares the allowance: 1,000 calls a day, 50 spare, `X_RATELIMIT` headers | Keeps it: spent, left, the reset, across restarts |
 | Guards its prices client once | Checks each request before it's sent; reads each answer |
 | Says what work is: opening a watchlist is `NORMAL`, a price alert `ESSENTIAL`, the overnight history backfill `BACKGROUND` | Lets each go as far as its priority allows; stops background work first |
-| Turns its settings into costs: "every 10 min, 2 watchlists" = 6 refreshes an hour x 2 calls = 12 an hour | Says if that fits ("288 calls · fits · 614 to spare") and enforces it |
+| Turns its settings into units and declares its actions: "every 10 min, 2 watchlists" = 6 refreshes an hour x 2 symbols | Adds them up, says if that fits ("288 calls · fits · 614 to spare"), enforces it, and learns what runs really cost |
 | Caches the prices it fetched, and asks `affordable(...)` before refreshing | Says yes, no, or "use it or lose it" |
 | Shows Steward's cost lines and warnings on its pages | Writes them, number first |
 
@@ -387,6 +443,9 @@ In the database, one row per API in `steward_allowance` (`steward/schema.sql`); 
 | `resets_at` | when it starts again (ISO-8601 UTC) |
 | `checked_at` | when the API last said |
 | `spent` | spent this period |
+
+And one row per finished run of an action in `steward_run`: `api`, `action`, `settings`, `cost`, `ran_at` (kept 90
+days; the likely cost uses the last 10).
 
 If you make your tables with migrations (Flyway, Liquibase), you can make this one there too: the schema is safe to
 run again, and Steward only ever adds to it.

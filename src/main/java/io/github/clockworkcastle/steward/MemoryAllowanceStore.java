@@ -1,5 +1,9 @@
 package io.github.clockworkcastle.steward;
 
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class MemoryAllowanceStore implements AllowanceStore {
 
+    private static final int RUNS_KEPT = 10;
+
     private final Map<String, Row> rows = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Long>> runs = new ConcurrentHashMap<>();
 
     @Override
     public Optional<Row> read(String api) {
@@ -20,6 +27,28 @@ public class MemoryAllowanceStore implements AllowanceStore {
     @Override
     public void write(String api, Row row) {
         rows.put(api, row);
+    }
+
+    @Override
+    public void recordRun(String api, String action, String settings, long cost, Instant at) {
+        Deque<Long> latest = runs.computeIfAbsent(api + "\n" + action + "\n" + settings, k -> new ArrayDeque<>());
+        synchronized (latest) {
+            latest.addFirst(cost);
+            while (latest.size() > RUNS_KEPT) {
+                latest.removeLast();
+            }
+        }
+    }
+
+    @Override
+    public List<Long> recentRuns(String api, String action, String settings, int count) {
+        Deque<Long> latest = runs.get(api + "\n" + action + "\n" + settings);
+        if (latest == null) {
+            return List.of();
+        }
+        synchronized (latest) {
+            return latest.stream().limit(count).toList();
+        }
     }
 
     @Override

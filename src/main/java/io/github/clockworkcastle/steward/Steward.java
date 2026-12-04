@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -48,12 +49,32 @@ public class Steward {
     public record Estimate(boolean fits, long cost, long left, String text) {
     }
 
+    /** What a run of an action spent, and why it stopped early (null: it finished). */
+    public record Ran<T>(T result, long spent, String stopped) {
+
+        public boolean finished() {
+            return stopped == null;
+        }
+    }
+
+    /** A call refused because the allowance can't take it (a 503: Steward says why). */
+    public static class Refused extends IllegalStateException {
+        Refused(String why) {
+            super(why);
+        }
+    }
+
     /** Whether optional work is worth doing now, why, and whether it's a good time to (lots unused, the reset near). */
     public record Affordable(boolean yes, String why, boolean useItOrLoseIt) {
     }
 
     private static final ScopedValue<Priority> PRIORITY = ScopedValue.newInstance();
-    private static final int HEADERS_MISSED = 20, DRIFT_RUNS = 5, DRIFT_SEEN = 3;
+    private static final ScopedValue<Run> RUN = ScopedValue.newInstance();
+    private static final int HEADERS_MISSED = 20, DRIFT_RUNS = 5, DRIFT_SEEN = 3, RUNS_AVERAGED = 10, RUNS_NEEDED = 3;
+
+    /** An action running now, on an API: what it's spent so far (guarded calls and spends inside it add to it). */
+    private record Run(String api, AtomicLong spent) {
+    }
 
     private final Map<String, Allowance> allowances = new LinkedHashMap<>();
     private final AllowanceStore saved;
@@ -145,7 +166,7 @@ public class Steward {
                 case BACKGROUND -> unsure.contains(api) ? " for background work (it waits for the API's count after a restart)"
                         : " for background work (it stops below " + Math.round(allowance(api).backgroundFloor() * 100) + "%)";
             };
-            throw new IllegalStateException(cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
+            throw new Refused(cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
         }
     }
 
@@ -167,6 +188,7 @@ public class Steward {
         AllowanceStore.Row r = current(a);
         saved.write(api, new AllowanceStore.Row(r.limit(), r.left() == null ? null : Math.max(0, r.left() - cost),
                 r.resetsAt(), r.checkedAt(), r.spent() + cost));
+        counted(api, cost);
     }
 
     /**
@@ -220,6 +242,87 @@ public class Steward {
         saved.write(api, new AllowanceStore.Row(limit != null ? limit : before.limit(),
                 left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
                 reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
+        counted(api, real);
+    }
+
+    // ---------------------------------------------------------------- actions, runs and plans
+
+    /**
+     * Runs an action: at its priority, every guarded call and spend inside it counts towards the run, and what the run
+     * spent is recorded under these settings (as the app names them, e.g. "every 2 min"; null: none), so its likely
+     * cost is learnt. An all-or-nothing action is refused (Refused) before it starts unless its most fits; a
+     * step-by-step one stops where the allowance can't take the next call, and says so (Ran.stopped). Only runs that
+     * finish are learnt from.
+     */
+    public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
+        Run run = new Run(action.api(), new AtomicLong());
+        if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
+            check(action.api(), action.cost().total(units), action.priority());
+        }
+        try {
+            T result = ScopedValue.where(PRIORITY, action.priority()).where(RUN, run).call(work::get);
+            synchronized (this) {
+                saved.recordRun(action.api(), action.name(), key(settings), run.spent().get(), clock.instant());
+            }
+            return new Ran<>(result, run.spent().get(), null);
+        } catch (Refused low) {
+            if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
+                throw low;
+            }
+            return new Ran<>(null, run.spent().get(), "Stopped: " + low.getMessage());
+        }
+    }
+
+    /**
+     * What a run of an action is likely to cost: the average of its last 10 runs under these settings once there are
+     * 3, else its declared cost for these units.
+     */
+    public synchronized long likely(Action action, long units, String settings) {
+        List<Long> runs = runs(action, settings);
+        return runs.size() >= RUNS_NEEDED ? Math.round(runs.stream().mapToLong(Long::longValue).average().orElse(0))
+                : action.cost().total(units);
+    }
+
+    /**
+     * Whether an action fits now at its priority, and its line, number first: "6 calls · 902 left", "up to 75 calls
+     * · 902 left", "about 81 calls · 902 left" (learnt from its runs), or "75 calls needed, 60 left until it resets".
+     * All-or-nothing actions count at their most, step-by-step ones at their likely cost.
+     */
+    public synchronized Estimate estimate(Action action, long units, String settings) {
+        Now n = now(action.api());
+        long can = available(action.api(), action.priority());
+        long cost = planned(action, units, settings);
+        boolean learnt = action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
+        String amount = (learnt ? "about " : action.upTo() ? "up to " : "") + cost + " " + n.unit();
+        boolean fits = cost <= can;
+        return new Estimate(fits, cost, can, fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets");
+    }
+
+    /** A plan of actions on this API, to add up before they run. */
+    public Plan plan(String api) {
+        allowance(api);
+        return new Plan(this, api);
+    }
+
+    /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
+    long planned(Action action, long units, String settings) {
+        return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.cost().total(units) : likely(action, units, settings);
+    }
+
+    private List<Long> runs(Action action, String settings) {
+        allowance(action.api());
+        return saved.recentRuns(action.api(), action.name(), key(settings), RUNS_AVERAGED);
+    }
+
+    private static String key(String settings) {
+        return settings == null ? "" : settings;
+    }
+
+    /** Adds a spend to the action running now, if it's on this API. */
+    private static void counted(String api, long cost) {
+        if (RUN.isBound() && RUN.get().api().equals(api)) {
+            RUN.get().spent().addAndGet(cost);
+        }
     }
 
     /**

@@ -1,5 +1,6 @@
--- Steward's table: each outside API's allowance as last known. Safe to run again (an app may also make it with its
--- own migrations, as Quartermaster does).
+-- Steward's tables. Safe to run again (an app may also make them with its own migrations, as Quartermaster does).
+
+-- Each outside API's allowance as last known.
 CREATE TABLE IF NOT EXISTS steward_allowance (
     api        TEXT PRIMARY KEY,
     call_limit INTEGER,           -- what a period gives, as the API last said (null: as declared)
@@ -8,3 +9,14 @@ CREATE TABLE IF NOT EXISTS steward_allowance (
     checked_at TEXT,              -- when the API last said
     spent      INTEGER NOT NULL DEFAULT 0   -- spent this period
 );
+
+-- What each run of an action really cost, under the app's settings: its likely cost is the average of the last 10.
+CREATE TABLE IF NOT EXISTS steward_run (
+    api      TEXT NOT NULL,
+    action   TEXT NOT NULL,
+    settings TEXT NOT NULL,       -- the app's settings it ran under, as the app names them ('' : none)
+    cost     INTEGER NOT NULL,    -- what the run spent
+    ran_at   TEXT NOT NULL        -- ISO-8601 UTC
+);
+
+CREATE INDEX IF NOT EXISTS steward_run_by_action ON steward_run (api, action, settings, ran_at);
