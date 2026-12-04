@@ -57,4 +57,18 @@ class StewardAutoConfigurationTest {
                 .withBean(Allowance.class, () -> StewardTest.WEATHER)
                 .run(context -> assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class));
     }
+
+    @Test
+    void createTablesFalseLeavesTheTablesToTheAppsMigrations() {
+        SQLiteDataSource ds = new SQLiteDataSource();
+        ds.setUrl("jdbc:sqlite:" + tmp.resolve("flyway.db"));
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withPropertyValues("steward.create-tables=false")
+                .withBean(DataSource.class, () -> ds)
+                .withBean(Allowance.class, () -> StewardTest.WEATHER)
+                .run(context -> assertThat(org.springframework.jdbc.core.simple.JdbcClient.create(ds)
+                        .sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'steward%'")
+                        .query(String.class).list()).isEmpty());
+    }
 }

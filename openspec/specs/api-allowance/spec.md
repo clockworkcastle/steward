@@ -109,7 +109,7 @@ Checked by: `PrioritiesTest`
 - **THEN** it warns "Possibly something else is using this key: the API's count fell 30 more than our calls lately."
 
 ### Requirement: Rate limits are not the allowance
-Steward SHALL keep the total an allowance gives, not pace calls: an answer refusing a call as too fast (429 Too Many
+Steward SHALL keep the total an allowance gives (a pace is declared separately): an answer refusing a call as too fast (429 Too Many
 Requests) SHALL spend nothing, though what its headers say is still taken; and when an allowance's headers keep
 resetting within the hour (3 times), Steward SHALL warn that they're possibly a rate limit's, not the allowance's.
 
@@ -126,6 +126,30 @@ Checked by: `RateLimitsTest`
 #### Scenario: A day's reset near midnight
 - **WHEN** answers at 23:30, 23:35, 23:40 and 23:45 all give a reset of midnight
 - **THEN** there's no warning
+
+### Requirement: A speed limit
+An allowance MAY declare a pace (so many calls a second or a minute); a call past it SHALL wait for the next free
+slot, or be refused, saying when the next can go, if that's longer than the pace's longest wait.
+
+Checked by: `PaceTest`
+
+#### Scenario: The third call in a minute
+- **WHEN** an API allows 2 calls a minute and calls go at 10:00:00, 10:00:20 and 10:00:20
+- **THEN** the third waits 40 s and goes at 10:01:00
+
+#### Scenario: Too long to wait
+- **WHEN** an API allows 1 call a minute, waiting at most 10 s, and the second call comes 15 s after the first
+- **THEN** it's refused: "Too fast: 1 calls a minute, the next can go in 45 s"
+
+### Requirement: Tables made by Steward or the app
+Steward SHALL make its tables at start-up if they aren't there, unless `steward.create-tables` is false (the app's
+own migrations make them).
+
+Checked by: `StewardAutoConfigurationTest`
+
+#### Scenario: Left to Flyway
+- **WHEN** an app with a database sets `steward.create-tables: false`
+- **THEN** Steward makes no tables
 
 ### Requirement: What counts
 When an API's headers don't say what a call cost, an allowance SHALL say which answers it charges for (always, not

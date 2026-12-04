@@ -13,7 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * A Spring Boot app gets a Steward by adding the jar: it keeps the app's Allowance beans in the app's database (its
  * JdbcClient, else one on its DataSource, making its table there), or in memory when there's no database or
- * {@code steward.store: memory}. Kept in memory, it catches up from the APIs' usage checks once the app has started.
+ * {@code steward.store: memory}. {@code steward.create-tables: false} leaves making the tables to the app's own
+ * migrations (Flyway, Liquibase). Kept in memory, it catches up from the APIs' usage checks once the app has started.
  * An app's own beans win.
  */
 @AutoConfiguration
@@ -33,7 +34,9 @@ public class StewardAutoConfiguration {
             return new MemoryAllowanceStore();
         }
         AllowanceRepository saved = new AllowanceRepository(jdbc.getIfAvailable(() -> JdbcClient.create(data.getObject())));
-        saved.createTable();
+        if (env.getProperty("steward.create-tables", Boolean.class, true)) {    // false: the app's migrations make them
+            saved.createTable();
+        }
         return saved;
     }
 

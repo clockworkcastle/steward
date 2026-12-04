@@ -94,6 +94,14 @@ public class Steward {
         int shortWindows;                                     // times it came round again since
     }
 
+    /** Waits between paced calls (tests replace it, to move their clock instead). */
+    interface Waiting {
+        void sleep(Duration d) throws InterruptedException;
+    }
+
+    private final Map<String, Deque<Instant>> paced = new ConcurrentHashMap<>();
+    private Waiting waiting = d -> Thread.sleep(d);
+
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
     public Steward(List<Allowance> allowances, AllowanceStore saved) {
         this(allowances, saved, Clock.systemUTC());
@@ -183,6 +191,7 @@ public class Steward {
 
     public <T> T spend(String api, long cost, Priority priority, Supplier<T> call) {
         check(api, cost, priority);
+        pace(api);
         T answer = call.get();
         spent(api, cost);
         return answer;
@@ -194,6 +203,7 @@ public class Steward {
      */
     public <T> T spend(String api, long most, Supplier<T> call, ToLongFunction<T> cost) {
         check(api, most, priority());
+        pace(api);
         T answer = call.get();
         spent(api, cost.applyAsLong(answer));
         return answer;
@@ -260,6 +270,45 @@ public class Steward {
                 left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
                 reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
         counted(api, real);
+    }
+
+    /**
+     * Keeps an API's pace (Allowance.pace), if it has one: returns once a call may go, waiting for a free slot, or
+     * refuses (Refused) one that would wait longer than the pace allows. The guard and spend call it.
+     */
+    public void pace(String api) {
+        Pace pace = allowance(api).pace();
+        if (!pace.any()) {
+            return;
+        }
+        Deque<Instant> recent = paced.computeIfAbsent(api, k -> new ArrayDeque<>());
+        synchronized (recent) {                                   // waiters queue here, one slot each
+            while (true) {
+                Instant now = clock.instant();
+                while (!recent.isEmpty() && !recent.peekFirst().isAfter(now.minus(pace.per()))) {
+                    recent.removeFirst();
+                }
+                if (recent.size() < pace.calls()) {
+                    recent.addLast(now);
+                    return;
+                }
+                Duration wait = Duration.between(now, recent.peekFirst().plus(pace.per()));
+                if (wait.compareTo(pace.longestWait()) > 0) {
+                    throw new Refused("Too fast: " + pace.text() + ", the next can go in " + wait.toSeconds() + " s");
+                }
+                try {
+                    waiting.sleep(wait);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new Refused("Stopped while waiting to keep " + pace.text());
+                }
+            }
+        }
+    }
+
+    /** Waits with this instead of sleeping (tests). */
+    void waitWith(Waiting w) {
+        this.waiting = w;
     }
 
     // ---------------------------------------------------------------- actions, runs and plans

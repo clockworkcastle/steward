@@ -11,11 +11,13 @@ background job can use up the day and the call that mattered fails. Steward deci
 - **Puts important work first.** Running low, background work stops first.
 - **Reads the API's own numbers** from its answers. They win over Steward's count.
 - **Adds up what your app plans to do**: "249 calls · fits · 653 to spare".
+- **Keeps a speed limit** if the API has one too: 10 calls a minute.
 - **Warns** when its numbers and the API's disagree.
 
 Small: one jar, no dependencies beyond Spring, one table in your database (or none: memory).
 
-Not a rate limiter (that's speed: see [Rate limits](#rate-limits)), and not for budgets shared between machines.
+It can keep a simple speed limit too (10 calls a minute), but it isn't a full rate limiter, and it isn't for budgets
+shared between machines.
 
 ---
 
@@ -29,8 +31,8 @@ Not a rate limiter (that's speed: see [Rate limits](#rate-limits)), and not for 
 8. [Show it](#show-it)
 9. [Warnings](#warnings)
 10. [Who does what](#who-does-what)
-11. [Where it keeps its numbers](#where-it-keeps-its-numbers)
-12. [Rate limits](#rate-limits)
+11. [Where it keeps its numbers](#where-it-keeps-its-numbers) (and Flyway)
+12. [Speed limits](#speed-limits)
 13. [Not just APIs](#not-just-apis)
 14. [Without Spring Boot, and testing](#without-spring-boot-and-testing)
 15. [Metrics (planned)](#metrics-planned)
@@ -262,23 +264,67 @@ public Count usage() {
 
 An API that says nothing at all is safest in the database.
 
-Tables: `steward_allowance` (one row per API) and `steward_run` (what each run of an action cost). Both are in
-`steward/schema.sql`, safe to run again.
+### Its tables
 
-## Rate limits
+Two tables: `steward_allowance` (one row per API) and `steward_run` (what each run of an action cost). They're in
+`steward/schema.sql`, in the jar.
 
-Steward keeps the **total** (1,000 a day). It doesn't pace calls (5 a minute). For that, use a rate limiter beside
-it, such as Resilience4j:
+**Steward makes them itself** at start-up, if they aren't there. Nothing to do.
+
+### Using Flyway or Liquibase
+
+If your app's migrations should be the only thing changing its database, make the tables there instead. Say a
+football app uses Steward directly, with Flyway:
+
+1. Copy `steward/schema.sql` from the jar into a migration: `src/main/resources/db/migration/V7__steward.sql`.
+2. Tell Steward not to make them:
+
+   ```yaml
+   steward:
+     create-tables: false
+   ```
+
+3. Add a test that fails if a new Steward adds to its tables, so an upgrade can't slip by:
+
+   ```java
+   @Test
+   void ourMigrationMakesStewardsTables() throws IOException {
+       assertThat(sql("/db/migration/V7__steward.sql")).isEqualTo(sql("/steward/schema.sql"));
+   }
+
+   String sql(String file) throws IOException {   // without comments and spacing
+       try (InputStream in = getClass().getResourceAsStream(file)) {
+           return new String(in.readAllBytes(), UTF_8).replaceAll("--[^\\n]*", "").replaceAll("\\s+", " ").trim();
+       }
+   }
+   ```
+
+When it fails, add a migration with what's new (`V8__steward_more.sql`) and compare both. Steward only ever adds
+tables or columns; it never changes or removes them.
+
+[Quartermaster](https://github.com/clockworkcastle/quartermaster) does exactly this (`V2__steward.sql`,
+`V3__steward_runs.sql`, and `StewardTableTest`).
+
+## Speed limits
+
+Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it:
 
 ```java
-RateLimiter perMinute = RateLimiter.of("trains", RateLimiterConfig.custom()
-        .limitForPeriod(5).limitRefreshPeriod(Duration.ofMinutes(1)).timeoutDuration(Duration.ofSeconds(60)).build());
-
-Board board = perMinute.executeSupplier(() -> trains.get().uri("/departures/{s}", here).retrieve().body(Board.class));
+public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
 
-Resilience4j decides **when** a call may go. Steward decides **whether** it's worth it. Protecting your own server
-from floods is a gateway's job.
+A call past the pace waits for the next free slot (up to a minute). One that would wait longer is refused:
+
+```
+Too fast: 10 calls a minute, the next can go in 40 s
+```
+
+Shorter waits: `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`. Per second: `Pace.perSecond(2)`.
+
+It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as
+Resilience4j beside Steward. A `429 Too Many Requests` never counts against the allowance.
+
+Protecting **your own** server from floods of requests is a gateway's job, not Steward's.
 
 ## Not just APIs
 

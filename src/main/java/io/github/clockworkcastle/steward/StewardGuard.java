@@ -35,6 +35,7 @@ public class StewardGuard implements ClientHttpRequestInterceptor {
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
         steward.check(api, cost);   // at Steward.priority(): refused before anything's sent
+        steward.pace(api);          // waits for a free slot, if the API has a speed limit too
         ClientHttpResponse response = execution.execute(request, body);
         if (response.getStatusCode().value() == 429) {
             steward.refused(api, response.getHeaders()::getFirst);

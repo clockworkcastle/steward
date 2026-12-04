@@ -44,6 +44,11 @@ public interface Allowance {
         return Headers.NONE;
     }
 
+    /** How fast the API lets you call it, if it has a speed limit too (default: none). */
+    default Pace pace() {
+        return Pace.NONE;
+    }
+
     /** Which answers it charges for, when its headers don't say (default: every answer). */
     default Charges charges() {
         return Charges.ALWAYS;
