@@ -63,6 +63,8 @@ public class Steward {
         final Deque<long[]> costs = new ArrayDeque<>();       // [declared, real], newest last
         final Deque<long[]> drops = new ArrayDeque<>();       // [expected left, the API's left]
         Long saidLimit;
+        Instant shortReset;                                   // the last reset seen within the hour
+        int shortWindows;                                     // times it came round again since
     }
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
@@ -185,6 +187,7 @@ public class Steward {
         Headers h = a.headers();
         Long left = number(read(header, h.left())), limit = number(read(header, h.limit())), cost = number(read(header, h.cost()));
         Instant reset = resetOf(read(header, h.reset()), h.resetIs());
+        noteReset(a, reset);
         AllowanceRepository.Row before = current(a);
         Watch w = watch(api);
         boolean heard = left != null || limit != null || cost != null || reset != null;
@@ -201,6 +204,17 @@ public class Steward {
         saved.write(api, new AllowanceRepository.Row(limit != null ? limit : before.limit(),
                 left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
                 reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
+    }
+
+    /**
+     * The API refused a call as too fast (429 Too Many Requests): nothing was spent, but what its headers say is still
+     * taken (some APIs answer 429 when the allowance itself has run out).
+     */
+    public synchronized void refused(String api, Function<String, String> header) {
+        Headers h = allowance(api).headers();
+        Instant reset = resetOf(read(header, h.reset()), h.resetIs());
+        noteReset(allowance(api), reset);
+        said(api, number(read(header, h.left())), number(read(header, h.limit())), reset);
     }
 
     // ---------------------------------------------------------------- showing it
@@ -272,6 +286,10 @@ public class Steward {
             out.add(new Warning("Possibly calls cost more than declared: about " + Math.round(avg) + " " + a.unit()
                     + " each lately.", false));
         }
+        if (w.shortWindows >= DRIFT_SEEN) {
+            out.add(new Warning("Possibly these headers are a rate limit's, not the allowance: their reset keeps "
+                    + "coming round within the hour.", false));
+        }
         long faster = w.drops.stream().filter(d -> d[1] < d[0]).count();
         if (w.drops.size() >= DRIFT_SEEN && faster >= DRIFT_SEEN) {
             long gap = w.drops.stream().mapToLong(d -> Math.max(0, d[0] - d[1])).sum();
@@ -288,8 +306,48 @@ public class Steward {
         }
     }
 
+    /**
+     * A reset within the hour that keeps moving on (a minute's window rolling over) means the headers are a rate
+     * limit's; a reset further off (a day's) starts the count again.
+     */
+    private void noteReset(Allowance a, Instant reset) {
+        if (reset == null) {
+            return;
+        }
+        Watch w = watch(a.api());
+        if (Duration.between(clock.instant(), reset).compareTo(Duration.ofHours(1)) > 0) {
+            w.shortReset = null;
+            w.shortWindows = 0;
+            return;
+        }
+        if (w.shortReset != null && reset.isAfter(w.shortReset.plusSeconds(30))) {
+            w.shortWindows++;
+        }
+        w.shortReset = reset;
+    }
+
+    /** A header's value; "Name;key" is the key parameter of a structured header's first item. */
     private static String read(Function<String, String> header, String name) {
-        return name == null ? null : header.apply(name);
+        if (name == null) {
+            return null;
+        }
+        int semi = name.indexOf(';');
+        if (semi < 0) {
+            return header.apply(name);
+        }
+        String value = header.apply(name.substring(0, semi));
+        return value == null ? null : parameter(value, name.substring(semi + 1));
+    }
+
+    /** A parameter of a structured header's first item: r is 15 in {@code "default";r=15;t=23}. */
+    static String parameter(String value, String key) {
+        for (String part : value.split(",", 2)[0].split(";")) {
+            String p = part.trim();
+            if (p.startsWith(key + "=")) {
+                return p.substring(key.length() + 1).replace("\"", "").trim();
+            }
+        }
+        return null;
     }
 
     private static Long number(String v) {

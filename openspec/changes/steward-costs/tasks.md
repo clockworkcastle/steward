@@ -4,6 +4,7 @@
 - [x] 1.2 `affordable(api, cost, priority)`, with the "use it or lose it" hint near the reset
 - [x] 1.3 `Headers` (X_RATELIMIT, IETF, named) on `Allowance`; `guard(api, priority)`: a RestClient interceptor
 - [x] 1.4 Real costs (cost header, else left before less after); mismatch warnings; "left" from the API or our count
+- [x] 1.5 Rate limits: a 429 spends nothing; a warning for headers that look per-minute; the IETF's structured headers
 
 ## 2. Actions and plans
 

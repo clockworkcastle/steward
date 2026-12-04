@@ -11,9 +11,10 @@ import org.springframework.http.client.ClientHttpResponse;
  * Guards an HTTP client (Spring's RestClient or RestTemplate) for one API: every request is checked before it's sent
  * (refused with an IllegalStateException when the allowance can't take it at the work's priority: Steward.at), and
  * every answer, errors too, is read after for the API's numbers and the call's real cost. The request and the answer
- * go through untouched; a request that gets no answer spends nothing.
+ * go through untouched; a request that gets no answer spends nothing, and neither does one refused as too fast
+ * (429 Too Many Requests: a rate limit's, which Steward leaves to a rate limiter), though its headers are still read.
  * <pre>
- * RestClient weather = builder.requestInterceptor(new StewardGuard(steward, "weather-api", 1)).build();
+ * RestClient weather = builder.requestInterceptor(new StewardGuard(steward, "prices-api", 1)).build();
  * </pre>
  */
 public class StewardGuard implements ClientHttpRequestInterceptor {
@@ -33,7 +34,11 @@ public class StewardGuard implements ClientHttpRequestInterceptor {
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
         steward.check(api, cost);   // at Steward.priority(): refused before anything's sent
         ClientHttpResponse response = execution.execute(request, body);
-        steward.answered(api, response.getHeaders()::getFirst, cost);
+        if (response.getStatusCode().value() == 429) {
+            steward.refused(api, response.getHeaders()::getFirst);
+        } else {
+            steward.answered(api, response.getHeaders()::getFirst, cost);
+        }
         return response;
     }
 }

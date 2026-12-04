@@ -3,6 +3,10 @@ package io.github.clockworkcastle.steward;
 /**
  * Where an API says its numbers in its answers' headers (null: it doesn't say that). Ready-made for the common
  * conventions; an app names its own for anything else. The app declares them, beside its vendor code.
+ * <p>A name may pick a parameter of a structured header's first item: {@code "RateLimit;r"} reads 15 from
+ * {@code RateLimit: "default";r=15;t=23}.
+ * <p>Name the headers that give the <b>allowance</b> (a day's or a month's), not a per-minute rate limit's: Steward
+ * warns when they look like a rate limit's (their reset keeps coming round within the hour).
  */
 public record Headers(String left, String limit, String reset, Reset resetIs, String cost) {
 
@@ -23,8 +27,15 @@ public record Headers(String left, String limit, String reset, Reset resetIs, St
     public static final Headers X_RATELIMIT = new Headers("X-RateLimit-Remaining", "X-RateLimit-Limit", "X-RateLimit-Reset",
             Reset.EPOCH_SECONDS, null);
 
-    /** The IETF's RateLimit-Remaining, -Limit and -Reset (seconds from now). */
+    /** RateLimit-Remaining, -Limit and -Reset (seconds from now), as in the IETF's earlier drafts. */
     public static final Headers IETF = new Headers("RateLimit-Remaining", "RateLimit-Limit", "RateLimit-Reset",
+            Reset.SECONDS_FROM_NOW, null);
+
+    /**
+     * The IETF's current draft: {@code RateLimit: "default";r=15;t=23} (r left, t seconds to the reset) and
+     * {@code RateLimit-Policy: "default";q=100;w=86400} (q the limit); the first policy when there are several.
+     */
+    public static final Headers IETF_STRUCTURED = new Headers("RateLimit;r", "RateLimit-Policy;q", "RateLimit;t",
             Reset.SECONDS_FROM_NOW, null);
 
     /** Its own name for what's left; add the rest with the with... methods. */

@@ -70,7 +70,7 @@ Checked by: `PrioritiesTest`, `StewardGuardTest`
 - **THEN** background work may spend 20, normal work 270, essential work 320
 
 ### Requirement: The API's answers read
-An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit, or its own header names); every
+An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit in its earlier or its current structured form, or its own header names); every
 answer SHALL be read for what's left, the limit, the reset and the call's real cost (its cost header, else what was
 left before less after, else the declared cost), and a guard on an HTTP client SHALL check each request before it's
 sent and read each answer, errors included.
@@ -80,6 +80,12 @@ Checked by: `PrioritiesTest`, `StewardGuardTest`
 #### Scenario: A call that cost 3
 - **WHEN** an answer says `x-requests-remaining: 480` and `x-requests-last: 3` for a call declared at 1
 - **THEN** 480 are left and the call counts as 3
+
+#### Scenario: The IETF's structured headers
+- **WHEN** at 10:00 UTC an answer says `RateLimit: "default";r=15;t=50400` and `RateLimit-Policy: "default";q=100;w=86400`
+- **THEN** 15 of 100 are left, and it resets at midnight UTC
+
+Checked by: `RateLimitsTest`
 
 ### Requirement: Affordable now
 Steward SHALL say whether optional work is affordable at its priority, and that it's a good time when half or more
@@ -102,3 +108,21 @@ Checked by: `PrioritiesTest`
 - **WHEN** each call costs 1 but the API's count falls 11 a call for 3 calls
 - **THEN** it warns "Possibly something else is using this key: the API's count fell 30 more than our calls lately."
 
+### Requirement: Rate limits are not the allowance
+Steward SHALL keep the total an allowance gives, not pace calls: an answer refusing a call as too fast (429 Too Many
+Requests) SHALL spend nothing, though what its headers say is still taken; and when an allowance's headers keep
+resetting within the hour (3 times), Steward SHALL warn that they're possibly a rate limit's, not the allowance's.
+
+Checked by: `RateLimitsTest`
+
+#### Scenario: Too many requests
+- **WHEN** the guarded client gets a 429 with no headers
+- **THEN** nothing is spent and 1,000 of 1,000 are still left
+
+#### Scenario: Per-minute headers
+- **WHEN** answers at 10:00:10, 10:01:10, 10:02:10 and 10:03:10 give resets of 10:01, 10:02, 10:03 and 10:04
+- **THEN** it warns "Possibly these headers are a rate limit's, not the allowance: their reset keeps coming round within the hour."
+
+#### Scenario: A day's reset near midnight
+- **WHEN** answers at 23:30, 23:35, 23:40 and 23:45 all give a reset of midnight
+- **THEN** there's no warning
