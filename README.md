@@ -259,12 +259,66 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
 
 ### Each allowance
 
-An allowance is configured by the methods its bean overrides (as in [Set up](#set-up)). Only `resource`, `limit` and
-`period` are required; the others have defaults. For example, to let optional work run until 10% is left:
+An allowance is a bean: a class of yours that implements the `Allowance` interface and overrides the methods it
+needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
+Football Scores API with every method, so you can see them all; in practice you'd leave out the ones at their default
+(marked):
 
 ```java
-public double optionalFloor() { return 0.1; }
+@Component
+class ScoresAllowance implements Allowance {
+
+    private final RestClient usageClient;   // a plain client, without the interceptor: the usage check isn't a call
+
+    ScoresAllowance(RestClient.Builder builder) {
+        this.usageClient = builder.baseUrl("https://api.football-scores.example").build();
+    }
+
+    public String resource()       { return "scores-api"; }              // required: its name everywhere else
+    public String label()          { return "Football Scores API"; }     // default: the name
+    public String unit()           { return "calls"; }                   // default
+    public long limit()            { return 1000; }                      // required: the fallback until the API says its own
+    public Period period()         { return Period.DAY; }                // required: DAY or MONTH
+    public long reserve()          { return 50; }                        // default 0: kept for essential work
+    public double optionalFloor()  { return 0.3; }                       // default: optional work stops below 30%
+    public Headers headers()       { return Headers.X_RATELIMIT; }       // default NONE: Steward counts
+    public Charges charges()       { return Charges.NOT_FOR_ERRORS; }    // default ALWAYS: errors are free here
+    public Pace pace()             { return Pace.perMinute(10); }        // default NONE: a speed limit too
+    public Duration recheckAfter() { return Duration.ofMinutes(15); }    // default
+    public long usageCost()        { return 0; }                         // default: GET /usage is free
+
+    public boolean usedUp(int status, Long retryAfterSeconds) {         // default: a 429 with a long Retry-After
+        return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
+    }
+
+    public Count usage() {                                               // default: none
+        Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);
+        return new Count(u.left(), u.limit(), u.resetsAt());
+    }
+
+    record Usage(long left, long limit, Instant resetsAt) { }            // GET /usage's answer
+}
 ```
+
+The same allowance without a class, in `application.yaml` ([below](#in-applicationyaml)), except the usage check
+and `usedUp`, which need code:
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      label: Football Scores API
+      limit: 1000
+      period: day
+      reserve: 50
+      optional-floor: 0.3
+      headers: x-ratelimit
+      charges: not-for-errors
+      pace: 10/minute
+      recheck-after: 15m
+```
+
+What each one does:
 
 | Override | What it sets | Default |
 |---|---|---|
