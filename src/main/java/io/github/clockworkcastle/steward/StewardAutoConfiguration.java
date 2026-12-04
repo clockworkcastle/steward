@@ -67,6 +67,18 @@ public class StewardAutoConfiguration {
         }
     }
 
+    /** /actuator/steward, in an app with Spring Boot Actuator (the app decides whether to expose it). */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")
+    static class Actuator {
+
+        @Bean
+        @ConditionalOnMissingBean
+        StewardEndpoint stewardEndpoint(Steward steward) {
+            return new StewardEndpoint(steward);
+        }
+    }
+
     /** Once every bean's ready: catch up what memory doesn't know from the APIs' usage checks. */
     @Bean
     public SmartInitializingSingleton stewardCatchUp(Steward steward) {

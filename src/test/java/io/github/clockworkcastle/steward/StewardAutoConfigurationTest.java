@@ -71,4 +71,17 @@ class StewardAutoConfigurationTest {
                         .sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'steward%'")
                         .query(String.class).list()).isEmpty());
     }
+
+    @Test
+    void withActuatorItsEndpointAndMetricsAreThere() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .run(context -> {
+                    StewardEndpoint endpoint = context.getBean(StewardEndpoint.class);
+                    assertThat(endpoint.allowances()).extracting(Steward.Now::api).containsExactly("usage-api");
+                    assertThat(endpoint.allowance("usage-api").left()).isEqualTo(400);
+                    assertThat(context).hasSingleBean(StewardMetrics.class);
+                });
+    }
 }

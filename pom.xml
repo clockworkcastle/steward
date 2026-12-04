@@ -49,6 +49,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-autoconfigure</artifactId>
     </dependency>
+    <!-- the /actuator/steward endpoint (StewardEndpoint): only for apps that use Spring Boot Actuator -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-actuator</artifactId>
+      <optional>true</optional>
+    </dependency>
     <!-- metrics (StewardMetrics): only for apps that use Micrometer, Spring Boot's own -->
     <dependency>
       <groupId>io.micrometer</groupId>
