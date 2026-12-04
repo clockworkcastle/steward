@@ -68,8 +68,9 @@ Checked by: `ActionsTest`
 ### Requirement: Re-checked when old
 An allowance with a usage check SHALL be asked again when the API's own number is older than its re-check time
 (15 minutes unless it says otherwise), just before Steward decides whether a call goes, an estimate or how many
-more fit; at most once per re-check time. A check that fails SHALL leave Steward's own count and add a warning. An
-answer's usage headers SHALL count as a fresh number.
+more fit; at most once per re-check time, and never while the app makes no calls. The check's own cost SHALL be
+counted as the allowance declares it (none by default). A check that fails SHALL leave Steward's own count and add a
+warning. An answer's usage headers SHALL count as a fresh number.
 
 Checked by: `RecheckTest`
 

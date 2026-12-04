@@ -21,7 +21,10 @@ the README says); sharing an allowance between machines.
 older than `recheckAfter()` (a new `Allowance` default, `Duration.ofMinutes(15)`; `Duration.ZERO` turns it off) and
 no re-check is under way, it calls `usage()` first, outside its lock, then decides. One re-check at a time per
 allowance (an `AtomicBoolean`); others decide on what's known. A failure is remembered for the re-check time, so a
-broken usage endpoint isn't hammered, and adds a "Couldn't read the API's count" warning.
+broken usage endpoint isn't hammered, and adds a "Couldn't read the API's count" warning. A check's own cost is
+`usageCost()` (a new `Allowance` default, 0), spent when it's made. Worst case, an API with no headers and steady
+traffic: one check per re-check time (96 a day at 15 minutes), which is why the README says to point `usage()` at a
+free endpoint (most are: The Odds API's sports list, GitHub's rate-limit endpoint) or lengthen the time.
 *Instead of:* a scheduled re-check (needs a scheduler, spends checks when nothing's happening); a re-check only
 before refusing (misses drift that lets a call through that shouldn't go).
 
@@ -31,8 +34,12 @@ forRemoval = true)`. Spring names interceptors for what they do (`BasicAuthentic
 **`Refused extends ErrorResponseException`** (spring-web, already on the classpath for the interceptor), status
 503, `ProblemDetail` detail = the reason, `Retry-After` header = seconds until the reset (or the pace's next slot).
 `getMessage()` is overridden to the plain reason, so `Ran.stopped()` and logs read as before.
-*Instead of:* an auto-configured `@ExceptionHandler` (only works in apps that don't have their own advice ordering
-first, and not outside MVC controllers).
+This is Spring's own model: `ErrorResponseException` is the base class Spring offers for exceptions that carry an
+HTTP status, headers and an RFC 9457 body (`ResponseStatusException` is one). Spring MVC sets its status and headers
+with no app code; the Problem Detail body comes from Spring Boot's `spring.mvc.problemdetails.enabled: true` or the
+app's own `ResponseEntityExceptionHandler` (Quartermaster has one). `RefusedTest` checks both.
+*Instead of:* an auto-configured `@ExceptionHandler` (can clash with the app's own advice); `@ResponseStatus` on the
+class (the older way: no body, no headers).
 
 **Allowances from configuration:** `steward.allowances.<name>` bound to a record (`label`, `unit`, `limit`,
 `period`, `reserve`, `optional-floor`, `headers`: `x-ratelimit` / `ietf` / `ietf-structured` / `none` or

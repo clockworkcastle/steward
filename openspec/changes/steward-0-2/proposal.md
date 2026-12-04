@@ -14,10 +14,14 @@ average, which half of real matches go over.
   an estimate or how many more fit. Then a fresh answer's headers keep it current, so an API that sends them is
   hardly ever re-checked; one that doesn't, a call made around Steward, or another app on the same key is put right
   within the re-check time. Works the same in the database and in memory. A failed check keeps Steward's own count
-  and warns.
+  and warns. Not "every 15 minutes": nothing while the app is quiet, and never while answers carry headers. A usage
+  check that the API charges for is counted (`usageCost()`, default 0), and `recheckAfter()` can be made longer or
+  switched off.
 - **`AllowanceInterceptor`** is the new name for `StewardGuard` (Spring's word for what runs around each outgoing
   request). `StewardGuard` keeps working, deprecated, until 1.0.
-- **A refused call answers 503 by itself** in any Spring web app, with the reason and a `Retry-After`. **BREAKING:**
+- **A refused call answers 503 by itself** in any Spring web app, with the reason and a `Retry-After`, the way
+  Spring recommends: an exception that is an `ErrorResponse`, rendered as a Problem Detail (RFC 9457) by Spring's
+  own handling. **BREAKING:**
   `Steward.Refused` is no longer an `IllegalStateException` (it becomes Spring's `ErrorResponseException`); code
   that catches `IllegalStateException` for refusals must catch `Steward.Refused`. Its message stays the plain reason.
 - **Allowances in `application.yaml`**, no class needed: `steward.allowances.scores-api.limit: 1000` and so on.

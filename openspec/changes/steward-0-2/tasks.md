@@ -3,7 +3,7 @@
 ## 1. Re-checked when old
 
 - [ ] 1.1 `RecheckTest` (fixed clock, an allowance whose usage check is a counter): another app used some (decided on 450), headers keep it fresh (never asked), the check fails (own count, a warning), at most once per re-check time; red first
-- [ ] 1.2 `Allowance.recheckAfter()` (15 minutes, `Duration.ZERO` off) and the lazy re-check before `check`, `estimate` and `room`, outside the lock, one at a time; `RecheckTest` and `MemoryStoreTest` green
+- [ ] 1.2 `Allowance.recheckAfter()` (15 minutes, `Duration.ZERO` off) and `usageCost()` (0, spent per check) and the lazy re-check before `check`, `estimate` and `room`, outside the lock, one at a time; `RecheckTest` and `MemoryStoreTest` green
 
 ## 2. AllowanceInterceptor
 
@@ -12,7 +12,7 @@
 
 ## 3. A refused call answers 503
 
-- [ ] 3.1 `RefusedTest` (MockMvc, a controller whose call is refused at 23:00 UTC): 503, the reason as the detail, `Retry-After: 3600`; `getMessage()` is the plain reason; red first
+- [ ] 3.1 `RefusedTest` (MockMvc, a controller whose call is refused at 23:00 UTC): 503 and `Retry-After: 3600` with no app code; the reason as the Problem Detail's detail with `spring.mvc.problemdetails.enabled`; `getMessage()` is the plain reason; red first
 - [ ] 3.2 `Refused extends ErrorResponseException`, with the pace's wait for `Retry-After` when too fast; `RefusedTest`, `PaceTest`, `ActionsTest` green
 
 ## 4. Allowances in configuration
