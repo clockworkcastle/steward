@@ -17,22 +17,26 @@ The examples use one made-up football API, introduced in [Set up](#set-up).
 
 ## Why Steward
 
+### What it is
+
+Steward is a lightweight Java library for a quota **someone else controls**: an API's free tier, a hosted
+database's reads, an AI model's tokens. It decides how your allowance is spent, so the work that matters most always
+has some left.
+
 ### The problem
 
-Your app uses an API with a free allowance, say 1,000 calls a day. The API answers calls in the order they come. So
-a background job can use up the day, and then the call you actually needed fails.
-
-For example: a job fetching last season's results uses up the day at 10am, and at 8pm the call that shows a live
-score fails.
+An API with a limited allowance doesn't know which of your calls matter. It answers every call until the allowance
+runs out, then refuses the next one, whatever it is. So a call that could have waited can use up what an important
+one needed later. And you only find out what a job cost after it has run.
 
 ### What Steward does
 
-Steward sits in your app, between your code and the API, and decides what the allowance is spent on:
-
-- **Before each call**, it checks there's enough left. If not, it refuses the call and says why. Nothing is sent.
-- **Important work goes first.** Some calls are kept spare for essential work, and optional work stops first.
-- **After each call**, it reads what the API says is left. The API's count always wins.
-- **Before you start something**, it estimates the cost: "about 132 calls, 6 more fit today".
+| When | Steward |
+|---|---|
+| Before a call | checks there's enough left at the call's priority; if not, refuses it and says why (nothing is sent) |
+| Running low | keeps calls back for essential work; optional work stops first |
+| After a call | takes the API's own count from its answer |
+| Before a job | estimates it: "about 132 calls, 6 more fit today" |
 
 One call, from your code to the API and back:
 
@@ -53,24 +57,20 @@ sequenceDiagram
     end
 ```
 
-It's small: one jar, Spring only, and two tables in your database (or none: it can keep its count in memory).
-
 ### What it isn't
 
-It doesn't protect **your** server from too many requests (that's a gateway's job), and it doesn't share one
-allowance between several machines.
-
-It isn't a rate limiter either. [Bucket4j](https://github.com/bucket4j/bucket4j) limits how fast *you* let calls
-through, by rules you set, and can share them across machines (Redis, a database): use it for that. Steward is a
-lightweight library for a quota **someone else controls**: an API's free tier, a hosted database's reads, an AI
-model's tokens. It takes the provider's own count, keeps some back for what matters, and tells you what's left and
-what your next job will cost.
+- **Not a limit on calls coming in to your server.** Protecting your own API from too many requests is a gateway's
+  job (Spring Cloud Gateway's request rate limiter, for one).
+- **Not for limits you set yourself.** To cap how fast your own code may call something, use a rate limiter such as
+  [Bucket4j](https://github.com/bucket4j/bucket4j).
+- **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
 
 *Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
 
 ## Install
 
-Steward needs Java 25 and Spring Boot 4 (or Spring 7 without Boot: [Without Spring Boot](#without-spring-boot)).
+Steward is one jar. It needs Java 25 and Spring Boot 4 (or Spring 7 without Boot:
+[Without Spring Boot](#without-spring-boot)), and keeps its count in two tables in your database, or in memory.
 
 It isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.2.0`
 tag, and run
