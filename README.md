@@ -31,6 +31,8 @@ For example:
 - **Pay-as-you-go services:** a free allowance, then billed per use. Stop before the bill starts, or at a budget you
   choose.
 
+*Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
+
 ### The problem
 
 An API with a limited allowance doesn't know which of your calls matter. It answers every call until the allowance
@@ -73,8 +75,6 @@ sequenceDiagram
   limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
   month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
 - **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
-
-*Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
 
 ## Install
 
