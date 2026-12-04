@@ -66,11 +66,10 @@ Checked by: `ActionsTest`
 ## ADDED Requirements
 
 ### Requirement: Re-checked when old
-An allowance with a usage check SHALL be asked again when the API's own number is older than its re-check time
-(15 minutes unless it says otherwise), just before Steward decides whether a call goes, an estimate or how many
-more fit; at most once per re-check time, and never while the app makes no calls. The check's own cost SHALL be
-counted as the allowance declares it (none by default). A check that fails SHALL leave Steward's own count and add a
-warning. An answer's usage headers SHALL count as a fresh number.
+An allowance with a usage check SHALL be asked again when the API's own number is older than its re-check time (15
+minutes unless it says otherwise), just before Steward decides whether a call goes, an estimate or how many more
+fit; at most once per re-check time, and never while the app makes no calls. An answer's usage headers SHALL count
+as a fresh number. A check that fails SHALL leave Steward's own count and add a warning.
 
 Checked by: `RecheckTest`
 
@@ -94,3 +93,12 @@ Checked by: `AllowanceInterceptorTest`
 #### Scenario: The old name
 - **WHEN** an app still builds its client with the 0.1 interceptor's name
 - **THEN** its calls are checked and counted exactly as with the new one
+
+### Requirement: A usage check's own cost
+A usage check SHALL spend what the allowance declares it costs (nothing unless it says), each time it's asked.
+
+Checked by: `RecheckTest`
+
+#### Scenario: A check that costs
+- **WHEN** an allowance declares its usage check costs 1 call and it's asked 3 times in a day
+- **THEN** 3 calls are counted for the checks
