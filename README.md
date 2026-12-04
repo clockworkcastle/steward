@@ -5,10 +5,11 @@
 **This Java library manages your app's resources and priorities on strictly limited APIs, databases, AI tokens
 and more, so the work that matters goes first.**
 
-**Contents:** [Why Steward](#why-steward) · [Install](#install) · [Set up](#set-up) ·
-[Configuration](#configuration) · [Usage](#usage) ·
-[How calls are counted](#how-calls-are-counted) · [Rate limits](#rate-limits) · [Warnings](#warnings) ·
-[Limitations](#limitations) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing) · [Example projects](#example-projects)
+**Start:** [Why Steward](#why-steward) · [Install](#install) · [Set up](#set-up)<br>
+**Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
+[Rate limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
+**Reference:** [Configuration](#configuration) · [Warnings](#warnings) · [Limitations](#limitations) ·
+[Example projects](#example-projects)
 
 The examples use one made-up football API, introduced in [Set up](#set-up).
 
@@ -69,6 +70,15 @@ what your next job will cost.
 
 ## Install
 
+Steward isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.2.0`
+tag, and run
+
+```
+mvn install
+```
+
+Then add it to your app:
+
 ```xml
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
@@ -79,14 +89,6 @@ what your next job will cost.
 
 In a Spring Boot app you then have a `Steward` bean. Using [Quartermaster](https://github.com/clockworkcastle/quartermaster)?
 Steward is already included.
-
-### Build from source
-
-Not on Maven Central yet: clone this repo, check out the `v0.2.0` tag and build it into your local Maven repository:
-
-```
-mvn install
-```
 
 ## Set up
 
@@ -240,105 +242,7 @@ saved.createTable();
 Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
 ```
 
-## Configuration
-
-### Each allowance
-
-An allowance is a bean: a class of yours that implements the `Allowance` interface and overrides the methods it
-needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
-Football Scores API with every method, so you can see them all; in practice you'd leave out the ones at their default
-(marked):
-
-```java
-@Component
-class ScoresAllowance implements Allowance {
-
-    private final RestClient usageClient;   // a plain client, without the interceptor: the usage check isn't a call
-
-    ScoresAllowance(RestClient.Builder builder) {
-        this.usageClient = builder.baseUrl("https://api.football-scores.example").build();
-    }
-
-    public String resource()       { return "scores-api"; }              // required: its name everywhere else
-    public String label()          { return "Football Scores API"; }     // default: the name
-    public String unit()           { return "calls"; }                   // default
-    public long limit()            { return 1000; }                      // required: the fallback until the API says its own
-    public Period period()         { return Period.DAY; }                // required: DAY or MONTH
-    public long reserve()          { return 50; }                        // default 0: kept for essential work
-    public double optionalFloor()  { return 0.3; }                       // default: optional work stops below 30%
-    public Headers headers()       { return Headers.X_RATELIMIT; }       // default NONE: Steward counts
-    public Charges charges()       { return Charges.NOT_FOR_ERRORS; }    // default ALWAYS: errors are free here
-    public Pace pace()             { return Pace.perMinute(10); }        // default NONE: a speed limit too
-    public Duration recheckAfter() { return Duration.ofMinutes(15); }    // default
-    public long usageCost()        { return 0; }                         // default: GET /usage is free
-
-    public boolean usedUp(int status, Long retryAfterSeconds) {         // default: a 429 with a long Retry-After
-        return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
-    }
-
-    public Count usage() {                                               // default: none
-        Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);
-        return new Count(u.left(), u.limit(), u.resetsAt());
-    }
-
-    record Usage(long left, long limit, Instant resetsAt) { }            // GET /usage's answer
-}
-```
-
-The same allowance can go in `application.yaml` instead, with no class ([below](#in-applicationyaml)).
-
-What each one does:
-
-| Override | What it sets | Default |
-|---|---|---|
-| `resource()` | its name, used everywhere else | required |
-| `label()`, `unit()` | how it's shown: "Football Scores API", "calls" or "credits" | the name; "calls" |
-| `limit()`, `period()` | how many, and how often it starts again (`DAY`, `MONTH`) | required |
-| `reserve()` | kept spare: only essential work may spend it | 0 |
-| `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
-| `headers()` | where its answers say what's left | none: Steward counts |
-| `charges()` | which answers cost, when its headers don't say ([How calls are counted](#how-calls-are-counted)) | every answer |
-| `pace()` | a rate limit too ([Rate limits](#rate-limits)) | none |
-| `usage()` | how to ask the API's own count, if it has a usage endpoint ([Storage](#storage)) | none |
-| `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
-| `usageCost()` | what one usage check costs, counted each time | 0 |
-| `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
-
-### In application.yaml
-
-A simple allowance needs no class. Under `steward.allowances`, by its name; here's the one above, every option shown:
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      label: Football Scores API
-      unit: calls
-      limit: 1000              # required: the fallback until the API says its own
-      period: day              # required: day or month
-      reserve: 50
-      optional-floor: 0.3
-      headers: x-ratelimit     # or ietf, ietf-structured, none
-      charges: not-for-errors  # or always, not-for-empty, only-with-data
-      pace: 10/minute          # or 2/second
-      recheck-after: 15m
-```
-
-Instead of `headers`, an API's own header names: `left-header`, `limit-header`, `used-header`, `cost-header`. The
-usage check and `usedUp` need code, so an allowance with them is a bean. A name declared both ways stops the app at
-start-up.
-
-### The app
-
-In `application.yaml`:
-
-| Property | What it does | Default |
-|---|---|---|
-| `steward.store` | `database` or `memory` ([Storage](#storage)) | the database, if there is one |
-| `steward.create-tables` | `false`: your own migrations make its tables | `true` |
-| `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
-
-## Usage
+## Using Steward
 
 ### Priorities
 
@@ -474,7 +378,7 @@ steward.plan("scores-api")
 
 **Your app keeps the data; Steward decides whether to spend on fresh data.** The cheapest call is the one you
 don't make: keep what you fetch, and refresh it when the allowance can spare it. In the example, fixtures and squads
-go in a cache, and past results in the app's own table (see the example's endpoints at the top).
+go in a cache, and past results in the app's own table ([The example](#the-example-a-football-app)).
 
 #### In memory
 
@@ -554,15 +458,19 @@ Steward keeps. So after each call, Steward's count is the API's.
 **If it doesn't**, Steward counts each call itself, from the declared cost and `charges()` (below). That's a guess at
 how the API counts, and it can drift ([When the count can drift](#when-the-count-can-drift)).
 
-**The usage check** (`usage()`, the example's `GET /usage`) puts it right. Steward asks it at start-up when it
-doesn't know, when the API refuses a call, and again when the API's own number is older than `recheckAfter()` (15
-minutes), just before it decides something: a call, an estimate, how many more fit, whether optional work is
-affordable, a plan. Never while the app is quiet, never for a plain read (`now`, `all`, `available`), and never while
-answers keep bringing the API's number. If the API bills past its free amount rather than refusing, make
-`recheckAfter()` a minute or two, as long as its usage check is free.
+**The usage check** (`usage()`, the example's `GET /usage`) puts it right. Steward asks it:
 
-The limit works the same way: the one you declare is the fallback until the API says its own (in its headers, or
-its usage check). Buy a bigger plan, and Steward follows the API.
+- at start-up, when it keeps its count in memory and doesn't know;
+- when the API refuses a call;
+- before a decision (a call, an estimate, how many more fit, whether optional work is affordable, a plan), once the
+  API's own number is older than `recheckAfter()`: 15 minutes by default.
+
+Never for a plain read (`now`, `all`, `available`), and never while answers keep bringing the API's number. If the
+API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage
+check is free.
+
+The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
+check. Buy a bigger plan, and Steward follows the API.
 
 ### Which answers cost
 
@@ -654,44 +562,8 @@ Too fast: 10 calls a minute, the next can go in 40 s
 
 Shorter waits: `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`. Per second: `Pace.perSecond(2)`.
 
-It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as
-Resilience4j beside Steward.
-
-## Warnings
-
-Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
-sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
-
-**Where to see them:** `steward.now("scores-api").warnings()`, `/actuator/steward`, the `steward.warnings` meter,
-and in an app on [Quartermaster](https://github.com/clockworkcastle/quartermaster), under each API's usage bar.
-
-A warning that starts "Possibly" is a guess from a pattern Steward has seen a few times; the others are what the
-API said.
-
-| Warning | Usually means | What to do |
-|---|---|---|
-| "The API says its limit is 500; declared 1000." | the declared limit is wrong | fix `limit()` |
-| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the declared cost is wrong | fix the cost in the client or action |
-| "Possibly something else is using this key: …" | another program shares the key | give each program its own key |
-| "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
-| "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers | name the day's or month's headers |
-| "Not checked since the restart: …" | kept in memory, waiting for the API's count | nothing: it clears on the next answer |
-| "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
-| "The API refused a call as its allowance is used up: nothing is sent until …" | the API said no ([When the API refuses a call](#when-the-api-refuses-a-call)) | nothing: it clears at that time |
-| "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
-
-## Limitations
-
-**Steward only knows what the API tells it.** Two cases where that's not enough:
-
-- **Used up, then upgraded.** If the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
-  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if
-  the API has a usage check (`usage()`, asked again once its number is 15 minutes old).
-- **An API that never says its limit**, in its headers or a usage check. Then the limit you declare is all Steward
-  knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
-  settings change it, so a user who upgrades can say so.
-
-And by design, it doesn't share one allowance between several machines, or protect your own server from callers.
+It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as Bucket4j
+beside Steward.
 
 ## Storage
 
@@ -724,14 +596,7 @@ Nothing to set up, but a restart forgets what was spent:
 
 - Steward catches up from the API's next answer.
 - Until then, optional work waits. Normal and essential work go on.
-- If the API has a usage endpoint (the example's `GET /usage`), `usage()` lets it catch up at start-up:
-
-```java
-public Count usage() {
-    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // not through Steward
-    return new Count(u.left(), u.limit(), u.resetsAt());
-}
-```
+- If the API has a usage check (`usage()`, see [Configuration](#configuration)), it catches up at start-up.
 
 An API that says nothing about what's left is safest in the database.
 
@@ -815,6 +680,140 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanc
         Clock.fixed(tenAm, ZoneOffset.UTC));
 steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ```
+
+## Configuration
+
+### Each allowance
+
+An allowance is a bean: a class of yours that implements the `Allowance` interface and overrides the methods it
+needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
+Football Scores API with every method, so you can see them all; in practice you'd leave out the ones at their default
+(marked):
+
+```java
+@Component
+class ScoresAllowance implements Allowance {
+
+    private final RestClient usageClient;   // a plain client, without the interceptor: the usage check isn't a call
+
+    ScoresAllowance(RestClient.Builder builder) {
+        this.usageClient = builder.baseUrl("https://api.football-scores.example").build();
+    }
+
+    public String resource()       { return "scores-api"; }              // required: its name everywhere else
+    public String label()          { return "Football Scores API"; }     // default: the name
+    public String unit()           { return "calls"; }                   // default
+    public long limit()            { return 1000; }                      // required: the fallback until the API says its own
+    public Period period()         { return Period.DAY; }                // required: DAY or MONTH
+    public long reserve()          { return 50; }                        // default 0: kept for essential work
+    public double optionalFloor()  { return 0.3; }                       // default: optional work stops below 30%
+    public Headers headers()       { return Headers.X_RATELIMIT; }       // default NONE: Steward counts
+    public Charges charges()       { return Charges.NOT_FOR_ERRORS; }    // default ALWAYS: errors are free here
+    public Pace pace()             { return Pace.perMinute(10); }        // default NONE: a speed limit too
+    public Duration recheckAfter() { return Duration.ofMinutes(15); }    // default
+    public long usageCost()        { return 0; }                         // default: GET /usage is free
+
+    public boolean usedUp(int status, Long retryAfterSeconds) {         // default: a 429 with a long Retry-After
+        return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
+    }
+
+    public Count usage() {                                               // default: none
+        Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);
+        return new Count(u.left(), u.limit(), u.resetsAt());
+    }
+
+    record Usage(long left, long limit, Instant resetsAt) { }            // GET /usage's answer
+}
+```
+
+The same allowance can go in `application.yaml` instead, with no class ([below](#in-applicationyaml)).
+
+What each one does:
+
+| Override | What it sets | Default |
+|---|---|---|
+| `resource()` | its name, used everywhere else | required |
+| `label()`, `unit()` | how it's shown: "Football Scores API", "calls" or "credits" | the name; "calls" |
+| `limit()`, `period()` | how many, and how often it starts again (`DAY`, `MONTH`) | required |
+| `reserve()` | kept spare: only essential work may spend it | 0 |
+| `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
+| `headers()` | where its answers say what's left | none: Steward counts |
+| `charges()` | which answers cost, when its headers don't say ([How calls are counted](#how-calls-are-counted)) | every answer |
+| `pace()` | a rate limit too ([Rate limits](#rate-limits)) | none |
+| `usage()` | how to ask the API's own count, if it has a usage endpoint ([Where "left" comes from](#where-left-comes-from)) | none |
+| `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
+| `usageCost()` | what one usage check costs, counted each time | 0 |
+| `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
+
+### In application.yaml
+
+A simple allowance needs no class. Under `steward.allowances`, by its name; here's the one above, every option shown:
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      label: Football Scores API
+      unit: calls
+      limit: 1000              # required: the fallback until the API says its own
+      period: day              # required: day or month
+      reserve: 50
+      optional-floor: 0.3
+      headers: x-ratelimit     # or ietf, ietf-structured, none
+      charges: not-for-errors  # or always, not-for-empty, only-with-data
+      pace: 10/minute          # or 2/second
+      recheck-after: 15m
+```
+
+Instead of `headers`, an API's own header names: `left-header`, `limit-header`, `used-header`, `cost-header`. The
+usage check and `usedUp` need code, so an allowance with them is a bean. A name declared both ways stops the app at
+start-up.
+
+### The app
+
+In `application.yaml`:
+
+| Property | What it does | Default |
+|---|---|---|
+| `steward.store` | `database` or `memory` ([Storage](#storage)) | the database, if there is one |
+| `steward.create-tables` | `false`: your own migrations make its tables | `true` |
+| `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
+
+## Warnings
+
+Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
+sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
+
+**Where to see them:** `steward.now("scores-api").warnings()`, `/actuator/steward`, the `steward.warnings` meter,
+and in an app on [Quartermaster](https://github.com/clockworkcastle/quartermaster), under each API's usage bar.
+
+A warning that starts "Possibly" is a guess from a pattern Steward has seen a few times; the others are what the
+API said.
+
+| Warning | Usually means | What to do |
+|---|---|---|
+| "The API says its limit is 500; declared 1000." | the declared limit is wrong | fix `limit()` |
+| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the declared cost is wrong | fix the cost in the client or action |
+| "Possibly something else is using this key: …" | another program shares the key | give each program its own key |
+| "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
+| "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers | name the day's or month's headers |
+| "Not checked since the restart: …" | kept in memory, waiting for the API's count | nothing: it clears on the next answer |
+| "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
+| "The API refused a call as its allowance is used up: nothing is sent until …" | the API said no ([When the API refuses a call](#when-the-api-refuses-a-call)) | nothing: it clears at that time |
+| "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
+
+## Limitations
+
+**Steward only knows what the API tells it.** Two cases where that's not enough:
+
+- **Used up, then upgraded.** If the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
+  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if
+  the API has a usage check (`usage()`, asked again once its number is 15 minutes old).
+- **An API that never says its limit**, in its headers or a usage check. Then the limit you declare is all Steward
+  knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
+  settings change it, so a user who upgrades can say so.
+
+For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
 ## Example projects
 
