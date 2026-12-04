@@ -245,13 +245,25 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
 
 ## Using Steward
 
-### Priorities
+One section per job your app does with Steward. The numbers are the football app part way through a day: 952 of
+its 1,000 calls left, 50 of them kept spare.
 
-Three priorities say what matters most:
+### Keep calls for important work
 
-| Priority | Goes while | Football example |
+Some calls matter more than others: the live score of the match someone is watching matters more than a backfill of
+last season's results. Run work at a priority, and when calls run low the less important work stops first.
+
+```java
+Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
+Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is left
+```
+
+Every call made inside `Steward.at(...)`, however deep in your code, is checked at that priority. Calls outside it
+are `NORMAL`.
+
+| Priority | Goes while | In the example |
 |---|---|---|
-| `ESSENTIAL` | anything's left, the reserve too | the live score of the match you're watching |
+| `ESSENTIAL` | anything's left, the reserve too | the live score of the match being watched |
 | `NORMAL` (default) | more than the reserve is left | this week's fixtures |
 | `OPTIONAL` | more than 30% is left | last season's results, as a one-off backfill |
 
@@ -264,36 +276,34 @@ flowchart LR
     C -->|only essential work| D["0 left"]
 ```
 
-At 0 Steward stops, even for essential work: it doesn't send calls and wait for the API to refuse them. Some APIs
-don't refuse past their free amount; they bill for it. Google Maps Platform, for one, charges per thousand requests
-beyond each kind of request's free monthly amount.
+At 0 Steward stops, even for essential work: it doesn't send calls and wait for the API to refuse them, because some
+APIs don't refuse past their free amount; they bill for it. Google Maps Platform, for one, charges per thousand
+requests beyond each kind of request's free monthly amount. The reserve and the 30% are set per allowance
+(`reserve()`, `optionalFloor()`: [Configuration](#configuration)).
 
-Wrap work in `Steward.at(...)`. Every call made inside it, however deep in your code, is checked at that priority.
-Calls outside any `Steward.at` are `NORMAL`.
+### Show what's left
 
-```java
-Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
-Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is left
-```
-
-### What's left
+For a settings page, a status bar or a usage box: what's been spent, what's left and when it starts again.
 
 ```java
 Steward.Now now = steward.now("scores-api");
-now.left();        // 588
-now.spent();       // 412
-now.available();   // 538: left less the reserve
+now.left();        // 952
+now.spent();       // 48
+now.available();   // 902: left less the reserve
 now.resetsAt();    // 2026-12-05T00:00:00Z
-now.fromApi();     // true: "left" is the API's own count
+now.fromApi();     // true: "left" is the API's own count, not Steward's
+now.warnings();    // anything that doesn't add up (Warnings)
 
-steward.all();     // every allowance, for a settings page
-steward.estimate("scores-api", 12).text();   // "12 calls · 538 left"
+steward.all();     // every allowance, in the order declared
 ```
 
-### Actions and cost lines
+These are plain reads: they never call the API. What each warning means is in [Warnings](#warnings).
 
-Name what your app does, once, with what it costs **per unit**. You choose the unit: a competition, a page, a
-refresh.
+### Name what your app does
+
+Most work is more than one call: a refresh across five competitions, following a match for two hours. Name each
+kind once, with what it costs per unit, and Steward can price it, check it and learn what it really costs. You choose
+the unit: a competition, a page, a refresh.
 
 ```java
 static final Action FIXTURES    = Action.of("scores-api", "fixtures", Cost.each(1));    // 1 per competition
@@ -309,28 +319,42 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
 | `.ranged()` | the units are the most: "up to 40 calls" |
 | all-or-nothing (default) | refused before it starts unless its most fits |
 | `.stepByStep()` | each call checked; stops when the next won't fit |
+| `.at(priority)` | the priority it runs at (default `NORMAL`) |
 
-**Its cost line**, to show before a button spends anything. You pass how many units (here 60 refreshes, spread over
-the match, not 60 calls at once), and a **settings label**: any text naming the settings the cost depends on. Steward
-keeps learnt costs per label (next section).
+### Show the cost before spending
+
+Before a button or a job spends calls, show what it will cost and what's left.
 
 ```java
 int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
-String settings = "refresh 120 s";     // your label: refreshing every 60 s would cost more, so it's learnt apart
+String settings = "refresh 120 s";     // what the cost depends on: refreshing every 60 s would cost more
 
 steward.estimate(FIXTURES, 5, null).text();                   // "5 calls · 902 left"
 steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls · 652 left" (optional: above 30%)
-steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 left" (learnt)
+steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 left"
 ```
 
-**How many more fit**, e.g. "you can watch about 6 more matches today":
+You pass how many units (here 60 refreshes, spread over the match, not 60 calls at once) and a **settings label**:
+any text naming the settings the cost depends on, or `null`. "Up to" is a ranged action at its most; "about" is a
+learnt cost ([Learn what work really costs](#learn-what-work-really-costs)). One that doesn't fit reads
+"1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
+
+For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 left".
+
+### Know how many more fit
+
+For a line like "you can watch about 6 more matches today".
 
 ```java
 steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 left)"
 steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
 ```
 
-**Run it**, and every call inside counts towards the run:
+It divides what's left at the action's priority by what one run costs: the learnt cost once there is one.
+
+### Run it
+
+Run the work through Steward so every call inside counts towards it, and its real cost is learnt.
 
 ```java
 Steward.Ran<Match> ran = steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));
@@ -338,11 +362,19 @@ ran.spent();     // 129
 ran.stopped();   // null, or "Stopped: 1 calls needed, 0 left (50 kept spare) until it resets"
 ```
 
-### Learnt costs
+An all-or-nothing action is refused before it starts unless its most fits. A step-by-step one stops part way when
+the next call won't fit, and `stopped()` says why. Only runs that finish are learnt from.
+
+### Learn what work really costs
 
 Some work can't be costed in advance. A live match is 2 calls a refresh (`/live` and `/stats`), but each goal, card
-or substitution needs one more (`/events/{n}`), and nobody knows how many there will be. So Steward **learns** from the runs it
-has seen under the same settings label:
+or substitution needs one more (`/events/{n}`), and nobody knows how many there will be. Steward learns it from the
+runs it has seen under the same settings label; you only read the result.
+
+```java
+steward.likely(LIVE_MATCH, refreshes, settings);   // 132: the average of recent runs
+steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a cautious "does a busy one fit?"
+```
 
 | | Calls it really made | Estimate for the next match |
 |---|---|---|
@@ -354,19 +386,14 @@ has seen under the same settings label:
 
 Change the settings (refresh every 60 s, a new label) and it starts again from the declared cost.
 
-For a cautious check ("does a busy match fit?"), `steward.most(LIVE_MATCH, refreshes, settings)` gives the highest of
-those runs instead of the average: 141 here.
-
 **A learnt cost is an estimate, never a promise.** A busy match costs more than the average, a quiet one less. The
-calls *left* are exact (the API's own count); what work *will* cost is not. That's why the lines say "about", and
-why the reserve exists. Learning only changes estimates: it never changes a limit, the reserve or your settings.
+calls *left* are exact (the API's own count); what work *will* cost is not. That's why the lines say "about", and why
+the reserve exists. Learning only changes estimates: never a limit, the reserve or your settings. Work whose cost is
+known before it starts (5 competitions = 5 calls) doesn't need learning: give it its exact units.
 
-Work whose cost is known before it starts (5 competitions = 5 calls) doesn't need learning: give it its exact
-units.
+### Add up a day's work
 
-### Plans
-
-Add actions up before they run:
+Before starting several jobs, check they all fit together.
 
 ```java
 steward.plan("scores-api")
@@ -375,16 +402,27 @@ steward.plan("scores-api")
         .total().text();   // "309 calls · fits · 593 to spare"
 ```
 
-### Caching
+### Fetch only when it's worth it
 
-**Your app keeps the data; Steward decides whether to spend on fresh data.** The cheapest call is the one you
-don't make: keep what you fetch, and refresh it when the allowance can spare it. In the example, fixtures and squads
-go in a cache, and past results in the app's own table ([The example](#the-example-a-football-app)).
+The cheapest call is the one you don't make. Your app keeps what it fetches; Steward says when fresh data is worth
+the calls: always when there's plenty left, and especially when lots is unused and the reset is near.
 
-#### In memory
+```java
+Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
+if (a.yes()) loadLastSeason("PL");                // plenty left: go ahead
+if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
+```
 
-Spring's `@Cacheable` on a method: the next call with the same arguments gets the remembered answer, so no API call.
-Switch caching on once with `@EnableCaching`. Kept in memory by default, so a restart forgets it.
+Where to keep what you fetch is your app's choice; Steward works with any of these:
+
+| | Survives a restart | In the example |
+|---|---|---|
+| Spring's `@Cacheable`, in memory | No | this week's fixtures, for an hour |
+| `@Cacheable` with Redis ([Spring Boot's caching docs](https://docs.spring.io/spring-boot/reference/io/caching.html)) | Yes | the same, shared by several copies of the app |
+| Your own database tables | Yes | past seasons' results: they never change |
+
+With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved answer, so no
+API call:
 
 ```java
 @Cacheable("fixtures")
@@ -393,38 +431,7 @@ public Fixtures fixtures(String league) {
 }
 ```
 
-#### In Redis
-
-The same `@Cacheable` code, kept in a Redis server instead, so it survives a restart and several copies of the app
-can share it. Add Spring Boot's Redis starter:
-
-```xml
-<dependency>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-data-redis</artifactId>
-</dependency>
-```
-
-and say so in `application.yaml`:
-
-```yaml
-spring:
-  cache:
-    type: redis
-    redis:
-      time-to-live: 1h      # fixtures are fetched again after an hour
-  data:
-    redis:
-      host: localhost
-      port: 6379
-```
-
-What's cached must be `Serializable` (or set up a JSON serializer).
-
-#### In your own tables
-
-For data that never changes, such as a past season's results, keep it in the app's own table and only fetch what
-isn't there:
+For data that never changes, keep it in your own table and only fetch what isn't there:
 
 ```java
 public List<Result> results(String league, String season) {
@@ -438,17 +445,10 @@ public List<Result> results(String league, String season) {
 }
 ```
 
-#### When to refresh
-
-Steward's part. Ask before spending on optional work:
-
-```java
-Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
-if (a.yes()) loadLastSeason("PL");                // plenty left: go ahead
-if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
-```
-
 ## How calls are counted
+
+Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API
+that doesn't send usage headers.
 
 ### Where "left" comes from
 
@@ -638,6 +638,8 @@ When it fails, add a migration with what's new (`V8__steward_more.sql`) and comp
 tables or columns; it never changes or removes them.
 
 ## Monitoring
+
+To watch the allowances from outside the app: on a dashboard, with alerts, or from an admin tool.
 
 ### Metrics
 
