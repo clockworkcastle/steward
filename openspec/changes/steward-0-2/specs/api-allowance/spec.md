@@ -39,8 +39,7 @@ Checked by: `StewardTest`, `RefusedTest`
 An allowance SHALL say where its API gives its numbers (X-RateLimit, IETF RateLimit in its earlier or its current
 structured form, or its own header names); every answer SHALL be read for what's left, the limit, the reset and the
 call's real cost (its cost header, else what was left before less after, else the declared cost), and an interceptor
-on an HTTP client SHALL check each request before it's sent and read each answer, errors included. The 0.1 name for
-the interceptor SHALL keep working, deprecated.
+on an HTTP client SHALL check each request before it's sent and read each answer, errors included.
 
 Checked by: `PrioritiesTest`, `AllowanceInterceptorTest`, `RateLimitsTest`
 
@@ -51,10 +50,6 @@ Checked by: `PrioritiesTest`, `AllowanceInterceptorTest`, `RateLimitsTest`
 #### Scenario: The IETF's structured headers
 - **WHEN** at 10:00 UTC an answer says `RateLimit: "default";r=15;t=50400` and `RateLimit-Policy: "default";q=100;w=86400`
 - **THEN** 15 of 100 are left, and it resets at midnight UTC
-
-#### Scenario: The old name
-- **WHEN** an app still builds its client with the 0.1 interceptor's name
-- **THEN** its calls are checked and counted exactly as with the new one
 
 ### Requirement: Measured costs
 What each finished run of an action spent (its guarded calls and spends) SHALL be recorded against its settings,
@@ -89,3 +84,12 @@ Checked by: `RecheckTest`
 #### Scenario: The check fails
 - **WHEN** the usage check throws
 - **THEN** the call is decided on Steward's own count, and a warning says the API's count couldn't be read
+
+### Requirement: The 0.1 name still works
+The HTTP client interceptor's 0.1 name SHALL keep working, deprecated, until 1.0.
+
+Checked by: `AllowanceInterceptorTest`
+
+#### Scenario: The old name
+- **WHEN** an app still builds its client with the 0.1 interceptor's name
+- **THEN** its calls are checked and counted exactly as with the new one
