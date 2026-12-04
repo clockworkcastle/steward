@@ -152,6 +152,31 @@ Check your API's documentation for which it sends:
 
 Name the headers for the **day's or month's** allowance, not a per-minute limit's ([Rate limits](#rate-limits)).
 
+**Its own header names.** Name each one it sends; every part is optional:
+
+```java
+public Headers headers() {
+    return Headers.left("x-calls-left")                                   // what's left
+            .withLimit("x-calls-limit")                                   // the limit
+            .withUsed("x-calls-used")                                     // or what's used: limit = left + used
+            .withReset("x-calls-reset", Headers.Reset.EPOCH_SECONDS)      // when it starts again
+            .withCost("x-call-cost");                                     // what this one call cost
+}
+```
+
+`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
+
+**Not in a header.** Some APIs say what's left in the answer's body instead. The interceptor can't see the body, so
+pass the numbers on yourself; Steward treats them exactly like headers:
+
+```java
+Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);
+steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
+```
+
+An API that says nothing in its answers can still have a usage endpoint ([Configuration](#configuration)), or
+Steward counts the calls itself.
+
 ### 2. Connect your HTTP client
 
 Steward watches the calls **your app makes** to the API (not calls coming in to your app). Add it to your
