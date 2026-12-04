@@ -33,7 +33,7 @@ For example:
 
 *Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
 
-### The problem
+#### The problem
 
 An API with a limited allowance doesn't know which of your calls matter. It answers every call until the allowance
 runs out, then refuses the next one, whatever it is. So a call that could have waited can use up what an important
