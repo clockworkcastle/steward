@@ -32,13 +32,13 @@ Don't use it to:
 
 ### Features
 
-- **[Priorities](#keep-calls-for-important-work):** less important work stops first when a limit runs low.
-- **[In sync](#where-left-comes-from):** what's left matches the provider's own count.
-- **[Estimates](#show-the-cost-before-spending):** what work will cost before it runs, and whether it fits.
-- **[Ask first](#ask-before-spending):** checks with the person, and offers a smaller job if the whole won't fit.
-- **[Learnt costs](#learn-what-work-really-costs):** estimates improve from real runs.
-- **[Spare capacity](#fetch-only-when-its-worth-it):** background work uses what would otherwise go unused.
-- **[Caching](#fetch-only-when-its-worth-it):** a cached answer uses none of the limit.
+- **[Priorities](#keep-calls-for-important-work)** – less important work stops first when a limit runs low.
+- **[In sync](#where-left-comes-from)** – what's left matches the provider's own count.
+- **[Estimates](#show-the-cost-before-spending)** – what work will cost before it runs, and whether it fits.
+- **[Ask first](#ask-before-spending)** – checks with the person, and offers a smaller job if the whole won't fit.
+- **[Learnt costs](#learn-what-work-really-costs)** – estimates improve from real runs.
+- **[Spare capacity](#fetch-only-when-its-worth-it)** – background work uses what would otherwise go unused.
+- **[Caching](#fetch-only-when-its-worth-it)** – a cached answer uses none of the limit.
 
 ### How it works
 
