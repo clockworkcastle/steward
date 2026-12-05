@@ -21,16 +21,14 @@ Use it to:
 
 ### What it isn't
 
-Steward isn't a gateway or a rate limiter, and it only keeps track of the count for one app.
+Steward isn't a gateway or a rate limiter.
 
 Don't use it to:
 
-- Protect your own API from too many requests: use a gateway, such as Spring Cloud Gateway.
-- Cap how fast your code calls something, per second or minute: use a rate limiter, such as
+- Protect your own API from too many requests. Use a gateway, such as Spring Cloud Gateway.
+- Cap how fast your code calls something, per second or minute. Use a rate limiter, such as
   [Bucket4j](https://github.com/bucket4j/bucket4j).
-- Share one allowance between copies of your app on different machines.
-
-Known gaps in what it does: [Limitations](#limitations).
+- Share one allowance between applications.
 
 ### Features
 
