@@ -27,7 +27,6 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
   [Spring Cloud Gateway](https://spring.io/projects/spring-cloud-gateway).
 - Cap how fast your code calls something, per second or minute. Use a rate limiter, such as
   [Bucket4j](https://github.com/bucket4j/bucket4j).
-- Share one allowance between applications.
 
 ### Features
 
@@ -925,6 +924,10 @@ API said.
 **Spring Boot gets the most.** In other Java apps, Steward does the same counting and deciding, but allowances are
 declared in code, a client other than Java's `HttpClient` is wrapped call by call (`spend`), and there are no metrics
 or Actuator endpoint ([Without Spring](#without-spring)).
+
+**Several apps on one key.** Each keeps its own count. If the API sends usage headers, they stay close to its count,
+since every answer brings it; if not, each only counts its own calls. Priorities apply within one app, not across
+them. Give each app its own key where the API allows.
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
