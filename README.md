@@ -74,36 +74,41 @@ sequenceDiagram
 
 ## Install
 
-Steward is one jar, and needs only Java 25. In a Spring Boot 4 app it sets itself up; in any other Java app (plain
-Java, Dropwizard, Quarkus) you create it in a few lines: [Without Spring](#without-spring). It keeps its count in two
-tables in your database, or in memory.
+Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
 
-It isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.3.0`
-tag, and run
+1. **Clone** – this repo, and check out the `v0.3.0` tag.
+2. **Build** – into your local Maven repository:
 
-```
-mvn install
-```
+   ```
+   mvn install
+   ```
 
-Then add it to your app:
+3. **Add** – it to your app:
 
-```xml
-<dependency>
-  <groupId>io.github.clockworkcastle</groupId>
-  <artifactId>steward</artifactId>
-  <version>0.3.0</version>
-</dependency>
-```
+   ```xml
+   <dependency>
+     <groupId>io.github.clockworkcastle</groupId>
+     <artifactId>steward</artifactId>
+     <version>0.3.0</version>
+   </dependency>
+   ```
 
-In a Spring Boot app you then have a `Steward` bean. Its Spring dependencies are optional, so an app without Spring
-gets none of them. Using [Quartermaster](https://github.com/clockworkcastle/quartermaster)?
-Steward is already included.
+Then:
+
+- **Spring Boot 4** – you have a `Steward` bean, set up for you.
+- **Any other Java app** (plain Java, Dropwizard, Quarkus) – create it in a few lines: [Without Spring](#without-spring).
+  Steward's Spring dependencies are optional, so you get none of them.
+- **[Quartermaster](https://github.com/clockworkcastle/quartermaster)** – Steward is already included.
 
 ## Example
 
-Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its
-answers carry `X-RateLimit-*` headers saying what's left. Football is only there for concrete numbers: swap in your
-own API (weather, maps, an AI model) and everything works the same.
+Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free.
+
+- **Its answers** carry `X-RateLimit-*` headers saying what's left.
+- **Following a live match** refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal,
+  card or substitution.
+- **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
+  works the same.
 
 | Endpoint | Gives | Costs | The app keeps it |
 |---|---|---|---|
@@ -115,18 +120,20 @@ own API (weather, maps, an AI model) and everything works the same.
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each | not kept |
 | `GET /usage` | calls left today | free | Steward reads it |
 
-Following a live match refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal, card
-or substitution.
-
 ## Set up
 
-Three steps: tell Steward about the API's allowance, connect your HTTP client, and handle the odd refused call.
-For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients)
-below. Every option is in [Configuration](#configuration). The code uses the football app from [Example](#example).
+Three steps, using the football app from [Example](#example):
+
+1. **[Declare an allowance](#1-declare-an-allowance)** – tell Steward about the API's limit.
+2. **[Connect your HTTP client](#2-connect-your-http-client)** – every call is then checked and counted.
+3. **[Handle a refused call](#3-handle-a-refused-call)** – what your app does when there isn't enough left.
+
+For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
+Every option is in [Configuration](#configuration).
 
 ### 1. Declare an allowance
 
-One bean per API:
+One per API, as a bean:
 
 ```java
 @Component
@@ -140,26 +147,23 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
-**`headers()`:** many APIs say in every answer how many calls you have left, in its HTTP headers. Steward reads
-them, so its count matches the API's. There are two common sets of names:
+#### Usage headers
 
-- `X-RateLimit-*`: a convention many APIs follow (GitHub's API, for one). Not a formal standard.
-- `RateLimit`: the IETF's standard for the same thing, still a draft.
+Many APIs say in every answer how much is left, in its HTTP headers. Steward reads them, so its count matches the
+API's. Check your API's documentation for which it sends:
 
-Check your API's documentation for which it sends:
-
-| Declare | The API sends |
-|---|---|
-| `Headers.X_RATELIMIT` | `X-RateLimit-Remaining`, `-Limit`, `-Reset` |
-| `Headers.IETF_STRUCTURED` | `RateLimit: "default";r=15;t=23` (the IETF draft's current form) |
-| `Headers.IETF` | `RateLimit-Remaining`, `-Limit`, `-Reset` (the draft's earlier form) |
-| `Headers.left("x-calls-left").withCost("x-call-cost")` | its own names |
-| `Headers.left("x-requests-remaining").withUsed("x-requests-used")` | what's left and used, not the limit: the limit is the two added up (The Odds API) |
-| `Headers.NONE` (default) | nothing: Steward counts each call itself |
+- **`Headers.X_RATELIMIT`** – `X-RateLimit-Remaining`, `-Limit`, `-Reset`. A convention many APIs follow (GitHub's,
+  for one), not a formal standard.
+- **`Headers.IETF_STRUCTURED`** – `RateLimit: "default";r=15;t=23`, the IETF's draft standard in its current form.
+- **`Headers.IETF`** – `RateLimit-Remaining`, `-Limit`, `-Reset`, the draft's earlier form.
+- **`Headers.left(...)`** – its own names (below).
+- **`Headers.NONE`** (default) – nothing: Steward counts each call itself.
 
 Name the headers for the **day's or month's** allowance, not a per-minute limit's ([Rate limits](#rate-limits)).
 
-**Its own header names.** Name each one it sends; every part is optional:
+#### Its own header names
+
+Name each one it sends; every part is optional:
 
 ```java
 public Headers headers() {
@@ -171,10 +175,13 @@ public Headers headers() {
 }
 ```
 
-`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
+`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`. An API that reports what's left and used, but
+not the limit (The Odds API), names both: the limit is the two added up.
 
-**Not in a header.** Some APIs say what's left in the answer's body instead. The interceptor can't see the body, so
-pass the numbers on yourself; Steward treats them exactly like headers:
+#### Not in a header
+
+Some APIs say what's left in the answer's body instead. The interceptor can't see the body, so pass the numbers on
+yourself; Steward treats them exactly like headers:
 
 ```java
 Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);
@@ -186,8 +193,8 @@ Steward counts the calls itself.
 
 ### 2. Connect your HTTP client
 
-Steward watches the calls **your app makes** to the API (not calls coming in to your app). Add it to your
-`RestClient` once; every request is then checked before it's sent, and every answer is read after:
+Add Steward to your `RestClient` once. It watches the calls **your app makes** (not calls coming in to it): every
+request is checked before it's sent, and every answer is read after.
 
 ```java
 RestClient scores = restClientBuilder
@@ -202,49 +209,45 @@ Using Java's own `HttpClient`, or another client? See [Other clients](#other-cli
 
 ### 3. Handle a refused call
 
-A refused call throws `Steward.Refused` (an `IllegalStateException`) where your code made the call, before anything
-is sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
+A refused call throws `Steward.Refused` (an `IllegalStateException`) where your code made it, before anything is
+sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
 
 ```
 1 call needed, 0 left (50 kept spare) until it resets
 ```
 
-- **In a web request**, nothing to write: Steward answers `503 Service Unavailable`, with the reason as a Problem
-  Detail (RFC 9457) and a `Retry-After`, so the page can show it:
+- **In a web request** – nothing to write. Steward answers `503 Service Unavailable`, with the reason as a Problem
+  Detail (RFC 9457) and a `Retry-After`, so the page can show it. A handler of your own for `Steward.Refused` (or
+  `IllegalStateException`) wins.
+- **In a background job** – catch it, and log it or try again after `retryAfter()`.
 
-  ```
-  HTTP/1.1 503 Service Unavailable
-  Retry-After: 3600
-  Content-Type: application/problem+json
+```
+HTTP/1.1 503 Service Unavailable
+Retry-After: 3600
+Content-Type: application/problem+json
 
-  {"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 left (50 kept spare) until it resets"}
-  ```
-
-  It's a standard `@RestControllerAdvice` that Steward adds in web apps only, after your own: a handler of yours
-  for `Steward.Refused` (or `IllegalStateException`) wins.
-- **In a background job**, catch it, and log it or try again after `retryAfter()`.
+{"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 left (50 kept spare) until it resets"}
+```
 
 ### Other clients
 
-**Java's own `HttpClient`** (`java.net.http`): wrap it once. It's still an `HttpClient`, and every request is
-checked and counted as with `RestClient`, `sendAsync` too:
+Anything that isn't a `RestClient`:
+
+- **Java's own `HttpClient`** (`java.net.http`) – wrap it once. It's still an `HttpClient`, and every request is
+  checked and counted, `sendAsync` too.
+- **Any other client** (a vendor's SDK, `WebClient`, Jersey, OkHttp) – wrap each call in `spend`.
 
 ```java
 HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
 
-scores.send(request, BodyHandlers.ofString());   // checked, sent, counted
-```
-
-**Any other client** (a vendor's SDK, `WebClient`, Jersey, OkHttp), wrap each call:
-
-```java
-Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));   // GET /fixtures/PL: checked, run, counted
+Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // GET /fixtures/PL: checked, run, counted
 ```
 
 ### Any method: @Spends
 
-Or put `@Spends` on a Spring bean's method: every call is checked and counted, as the HTTP client is. It works on a
-repository, an email sender, an AI client. A call that throws spends nothing:
+Put `@Spends` on a Spring bean's method, and every call to it is checked and counted, as the HTTP client is. It works
+on a repository, an email sender, an AI client. A call that throws spends nothing.
 
 ```java
 @Spends(resource = "scores-api", cost = 1)
@@ -254,9 +257,8 @@ public Fixtures fixtures(String league) { ... }
 ### Databases, AI tokens and more
 
 Anything with a limit and a period fits: a free database plan's reads, an AI model's tokens a month, emails a day,
-CI minutes, even money ("£10 a month", in pence). The limit can be the provider's, or one you set yourself on
-something that has none: then Steward counts it itself. Here, a free database plan that allows 50,000 row reads a
-day:
+even money ("£10 a month", in pence). The limit can be the provider's, or one you set yourself on something that has
+none. Here, a free database plan that allows 50,000 row reads a day:
 
 ```java
 @Component
@@ -267,43 +269,45 @@ class DatabaseAllowance implements Allowance {
     public long limit()    { return 50_000; }
     public Period period() { return Period.DAY; }
 }
+
+List<Result> results = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // the rows read
 ```
 
-The cost can come from the answer: here, the rows read (at most 100 checked before it runs).
-
-```java
-List<Result> results = steward.spend("football-db", 100, () -> repo.results(team), List::size);
-```
-
+The cost can come from the answer, as here: at most 100 is checked before it runs, and the rows read are counted.
 Priorities, actions, learnt costs and caching all work the same as for an API.
 
 ### Without Spring
 
 In plain Java, Dropwizard, Quarkus or any other Java app, create the `Steward` yourself and keep it for the app's
-life. No Spring is needed. Here, a Dropwizard app's database (any `DataSource`), and Java's `HttpClient`:
+life:
 
 ```java
-JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // or new MemoryAllowanceStore()
+JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // any DataSource, or new MemoryAllowanceStore()
 saved.createTable();                                              // its two tables, if they aren't there
 Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
 
 HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
 ```
 
-Your allowance is the same class as in step 1, without `@Component`. Everything in [Using Steward](#using-steward)
-works the same. Only Spring Boot apps get the extras that come from Spring: allowances in `application.yaml`,
-`@Spends`, the 503 for a refused call and the Actuator endpoint. Metrics work with any Micrometer registry
-([Metrics](#metrics)).
+Your allowance is the same class as in step 1, without `@Component`, and everything in
+[Using Steward](#using-steward) works the same. Only Spring Boot apps get:
+
+- **Allowances in `application.yaml`**
+- **`@Spends`**
+- **The 503** for a refused call
+- **The Actuator endpoint**
+
+Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Using Steward
 
-One section per feature, in the order of the list on the first page. The numbers are the football app part way through a day: 952 of
-its 1,000 calls left, 50 of them kept spare.
+One section per feature, in the order of the list on the first page. The numbers are the football app part way
+through a day: 952 of its 1,000 calls left, 50 of them kept spare.
 
 ### Priorities
 
-Some calls matter more than others: the live score of the match someone is watching matters more than a backfill of
-last season's results. Run work at a priority, and when calls run low the less important work stops first.
+Run work at a priority, and when a limit runs low the less important work stops first: the live score someone is
+watching goes on, a backfill of last season's results waits.
 
 ```java
 Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
@@ -313,11 +317,9 @@ Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pag
 Every call made inside `Steward.at(...)`, however deep in your code, is checked at that priority. Calls outside it
 are `NORMAL`.
 
-| Priority | Goes while | In the example |
-|---|---|---|
-| `ESSENTIAL` | anything's left, the reserve too | the live score of the match being watched |
-| `NORMAL` (default) | more than the reserve is left | this week's fixtures |
-| `OPTIONAL` | more than 30% is left | last season's results, as a one-off backfill |
+- **`ESSENTIAL`** – goes while anything's left, the reserve too. The live score of the match being watched.
+- **`NORMAL`** (default) – goes while more than the reserve is left. This week's fixtures.
+- **`OPTIONAL`** – goes while more than 30% is left. Last season's results, as a one-off backfill.
 
 With 1,000 a day, 50 kept spare and optional work stopping at 30%, each priority may spend down to its own line:
 
@@ -328,14 +330,13 @@ flowchart LR
     C -->|only essential work| D["0 left"]
 ```
 
-At 0 Steward stops, even for essential work: it doesn't send calls and wait for the API to refuse them, because some
-APIs don't refuse past their free amount; they bill for it. Google Maps Platform, for one, charges per thousand
-requests beyond each kind of request's free monthly amount. The reserve and the 30% are set per allowance
-(`reserve()`, `optionalFloor()`: [Configuration](#configuration)).
+At 0 Steward stops, even for essential work. It doesn't send calls and wait for the API to refuse them, because some
+APIs don't refuse past their free amount: they bill for it (Google Maps Platform, for one). The reserve and the 30%
+are set per allowance (`reserve()`, `optionalFloor()`: [Configuration](#configuration)).
 
 ### Usage tracking
 
-For a settings page, a status bar or a usage box: what's been spent, what's left and when it starts again.
+What's been spent, what's left and when it starts again: for a settings page, a status bar or a usage box.
 
 ```java
 Steward.Now now = steward.now("scores-api");
@@ -349,13 +350,13 @@ now.warnings();    // anything that doesn't add up (Warnings)
 steward.all();     // every allowance, in the order declared
 ```
 
-These are plain reads: they never call the API. What each warning means is in [Warnings](#warnings).
+These are plain reads: they never call the API. Where the count comes from is in
+[How calls are counted](#how-calls-are-counted), and what each warning means in [Warnings](#warnings).
 
 ### Actions
 
-Most work is more than one call: a refresh across five competitions, following a match for two hours. Name each
-kind once, with what it costs per unit, and Steward can price it, check it and learn what it really costs. You choose
-the unit: a competition, a page, a refresh.
+Name each kind of work once, with what it costs per unit, and Steward can price it, check it and learn what it
+really costs. Most work is more than one call: a refresh across five competitions, following a match for two hours.
 
 ```java
 static final Action FIXTURES    = Action.of("scores-api", "fixtures", Cost.each(1));    // 1 per competition
@@ -365,17 +366,17 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
         .stepByStep();
 ```
 
-| | |
-|---|---|
-| `Cost.fixed(2)`, `Cost.each(1)`, `Cost.each(1).plus(2)` | 2 calls; 1 per unit; 2 plus 1 per unit |
-| `.ranged()` | the units are the most: "up to 40 calls" |
-| all-or-nothing (default) | refused before it starts unless its most fits |
-| `.stepByStep()` | each call checked; stops when the next won't fit |
-| `.at(priority)` | the priority it runs at (default `NORMAL`) |
+You choose the unit: a competition, a page, a refresh.
+
+- **`Cost.fixed(2)`, `Cost.each(1)`, `Cost.each(1).plus(2)`** – 2 calls; 1 per unit; 2 plus 1 per unit.
+- **`.ranged()`** – the units are the most: "up to 40 calls".
+- **All-or-nothing** (default) – refused before it starts unless its most fits.
+- **`.stepByStep()`** – each call checked; it stops when the next won't fit.
+- **`.at(priority)`** – the priority it runs at (default `NORMAL`).
 
 ### Estimates
 
-Before a button or a job spends calls, show what it will cost and what's left.
+What work will cost before it runs, and whether it fits: for a button's label, or a job's check.
 
 ```java
 int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
@@ -386,27 +387,26 @@ steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls
 steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 left"
 ```
 
-You pass how many units (here 60 refreshes, spread over the match, not 60 calls at once) and a **settings label**:
-any text naming the settings the cost depends on, or `null`. "Up to" is a ranged action at its most; "about" is a
-learnt cost ([Learnt costs](#learnt-costs)). One that doesn't fit reads
-"1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
+- **Units** – how many: here 60 refreshes, spread over the match, not 60 calls at once.
+- **Settings label** – any text naming the settings the cost depends on, or `null`.
+- **"Up to"** – a ranged action, at its most. **"About"** – a learnt cost ([Learnt costs](#learnt-costs)).
+- **Doesn't fit** – it reads "1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
 
 For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 left".
 
 #### How many more fit
 
-For a line like "you can watch about 6 more matches today".
+For a line like "you can watch about 6 more matches today": what's left at the action's priority, divided by what
+one run costs (the learnt cost once there is one).
 
 ```java
 steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 left)"
 steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
 ```
 
-It divides what's left at the action's priority by what one run costs: the learnt cost once there is one.
-
 #### A day's work
 
-Before starting several jobs, check they all fit together.
+Before starting several jobs, check they all fit together:
 
 ```java
 steward.plan("scores-api")
@@ -417,8 +417,8 @@ steward.plan("scores-api")
 
 ### Ask first
 
-When a person starts the work (a button, a page), ask them first when it costs a lot, and offer something smaller
-when it won't fit. Steward says whether to ask, why, and the choices; showing them is your app's job.
+Before costly work a person starts (a button, a page), ask them first, and offer something smaller if the whole job
+won't fit. Steward says whether to ask, why, and the choices; showing them is your app's job.
 
 ```java
 Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
@@ -428,16 +428,19 @@ offer.choices();   // "about 132 calls · 902 left"
                    // "Not now: starts again at 00:00 UTC"
 ```
 
-It asks when the work doesn't fit, when it would cross a priority's line (spend the reserve, or take what's left
-below where optional work stops), or when it costs more than 10% of what's left (`askAbove()`; 0 asks every time).
-Small work isn't asked about: `ask()` is false, and the one choice is all of it.
+It asks when:
 
-| Choice | Offered when | Example |
-|---|---|---|
-| `ALL` | it fits | "about 132 calls · 902 left" |
-| `WHAT_FITS` | an "up to" or step-by-step action doesn't fit whole | "20 of the 40 · 20 calls" |
-| `IMPORTANT_ONLY` | a plan doesn't fit, but does without its optional work (`plan.offer()`) | "Only the important parts: 137 calls" |
-| `NOT_NOW` | always | "Not now: starts again at 00:00 UTC" |
+- **It doesn't fit** – at the work's priority.
+- **It crosses a line** – it would spend the reserve, or take what's left below where optional work stops.
+- **It costs a lot** – more than 10% of what's left (`askAbove()`; 0 asks every time).
+
+Otherwise `ask()` is false, and the one choice is all of it. The choices:
+
+- **`ALL`** – when it fits: "about 132 calls · 902 left".
+- **`WHAT_FITS`** – when an "up to" or step-by-step action doesn't fit whole: "20 of the 40 · 20 calls".
+- **`IMPORTANT_ONLY`** – when a plan doesn't fit, but does without its optional work (`plan.offer()`): "Only the
+  important parts: 137 calls".
+- **`NOT_NOW`** – always: "Not now: starts again at 00:00 UTC".
 
 Each choice has its `units()` (or a plan's `items()`) to run. An offer holds nothing: whatever the person picks is
 checked again when it runs, so if other work spent the calls meanwhile, the run is refused with its reason.
@@ -458,7 +461,7 @@ Match follow(@PathVariable long id, @RequestParam long units) {
 
 ### Runs
 
-Run the work through Steward so every call inside counts towards it, and its real cost is learnt.
+Run work through Steward, so every call inside counts towards it and its real cost is learnt.
 
 ```java
 Steward.Ran<Match> ran = steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));
@@ -466,19 +469,23 @@ ran.spent();     // 129
 ran.stopped();   // null, or "Stopped: 1 call needed, 0 left (50 kept spare) until it resets"
 ```
 
-An all-or-nothing action is refused before it starts unless its most fits. A step-by-step one stops part way when
-the next call won't fit, and `stopped()` says why. Only runs that finish are learnt from.
+- **All-or-nothing** – refused before it starts unless its most fits.
+- **Step-by-step** – stops part way when the next call won't fit, and `stopped()` says why.
+
+Only runs that finish are learnt from.
 
 ### Learnt costs
 
-Some work can't be costed in advance. A live match is 2 calls a refresh (`/live` and `/stats`), but each goal, card
-or substitution needs one more (`/events/{n}`), and nobody knows how many there will be. Steward learns it from the
-runs it has seen under the same settings label; you only read the result.
+What work really costs, learnt from its runs, for work that can't be costed in advance. A live match is 2 calls a
+refresh (`/live` and `/stats`), but each goal, card or substitution needs one more (`/events/{n}`), and nobody knows
+how many there will be.
 
 ```java
 steward.likely(LIVE_MATCH, refreshes, settings);   // 132: the average of recent runs
 steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a cautious "does a busy one fit?"
 ```
+
+Steward learns from the runs it has seen under the same settings label; you only read the result:
 
 | | Calls it really made | Estimate for the next match |
 |---|---|---|
@@ -488,24 +495,25 @@ steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a ca
 | Match 3 (6) | 126 | **about 132**: the average of 129, 141 and 126 |
 | Match 11 on | | the average of the last 10 matches |
 
-Change the settings (refresh every 60 s, a new label) and it starts again from the declared cost.
-
-**A learnt cost is an estimate, never a promise.** A busy match costs more than the average, a quiet one less. The
-calls *left* are exact (the API's own count); what work *will* cost is not. That's why the lines say "about", and why
-the reserve exists. Learning only changes estimates: never a limit, the reserve or your settings. Work whose cost is
-known before it starts (5 competitions = 5 calls) doesn't need learning: give it its exact units.
+- **New settings** – change them (refresh every 60 s, a new label) and it starts again from the declared cost.
+- **An estimate, never a promise** – a busy match costs more than the average, a quiet one less. The calls *left* are
+  exact; what work *will* cost is not. That's why the lines say "about", and why the reserve exists.
+- **Only estimates change** – never a limit, the reserve or your settings.
+- **Known costs need no learning** – 5 competitions = 5 calls: give it its exact units.
 
 ### Spare capacity
 
-For background work that only needs to run when the calls are there: refreshing data nobody asked for yet,
-backfilling. Steward says when it's worth the calls: always when there's plenty left, and especially when lots is
-unused and the reset is near, since it would go to waste anyway.
+Background work that only needs to run when the calls are there (refreshing data nobody asked for yet, backfilling)
+can ask whether now is a good time:
 
 ```java
 Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
 if (a.yes()) loadLastSeason("PL");                // plenty left: go ahead
 if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
 ```
+
+- **`yes()`** – there's plenty left at that priority.
+- **`useItOrLoseIt()`** – lots is unused and the reset is near: it would go to waste anyway.
 
 ### Caching
 
@@ -529,8 +537,7 @@ Where to keep what you fetch is your app's choice; Steward works with any of the
 | `@Cacheable` with Redis ([Spring Boot's caching docs](https://docs.spring.io/spring-boot/reference/io/caching.html)) | Yes | the same, shared by several copies of the app |
 | Your own database tables | Yes | past seasons' results: they never change |
 
-With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved answer, so no
-API call:
+With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved answer:
 
 ```java
 @Cacheable("fixtures")
@@ -555,28 +562,29 @@ public List<Result> results(String league, String season) {
 
 ## How calls are counted
 
-Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API
-that doesn't send usage headers.
+Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API that
+doesn't send usage headers.
 
 ### Where "left" comes from
 
-**If the API sends usage headers** (the example does), every answer says what's left, and Steward reads it for
-free. Whatever the API decided to charge for that call (an empty answer, a free endpoint), its own number is what
-Steward keeps. So after each call, Steward's count is the API's.
+Steward takes what's left from the best source it has:
 
-**If it doesn't**, Steward counts each call itself, from the declared cost and `charges()` (below). That's a guess at
-how the API counts, and it can drift ([When the count can drift](#when-the-count-can-drift)).
+- **Usage headers** (the example sends them) – every answer says what's left, and Steward keeps that number, whatever
+  the API charged for the call. After each call, Steward's count is the API's.
+- **No headers** – Steward counts each call itself, from the declared cost and `charges()` (below). That's a guess at
+  how the API counts, and it can drift ([When the count can drift](#when-the-count-can-drift)).
+- **The usage check** (`usage()`, the example's `GET /usage`) – puts it right.
 
-**The usage check** (`usage()`, the example's `GET /usage`) puts it right. Steward asks it:
+Steward asks the usage check:
 
-- at start-up, when it keeps its count in memory and doesn't know;
-- when the API refuses a call;
-- before a decision (a call, an estimate, how many more fit, whether optional work is affordable, a plan), once the
-  API's own number is older than `recheckAfter()`: 15 minutes by default.
+- **At start-up** – when it keeps its count in memory and doesn't know.
+- **When the API refuses a call.**
+- **Before a decision** (a call, an estimate, how many more fit, spare capacity, a plan) – once the API's own number
+  is older than `recheckAfter()`: 15 minutes by default.
 
-Never for a plain read (`now`, `all`, `available`), and never while answers keep bringing the API's number. If the
-API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage
-check is free.
+It never asks for a plain read (`now`, `all`, `available`), or while answers keep bringing the API's number. If the
+API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage check
+is free.
 
 The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
 check. Buy a bigger plan, and Steward follows the API.
@@ -590,12 +598,10 @@ cost, unless you say which answers are free:
 public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 ```
 
-| `charges()` | Free |
-|---|---|
-| `ALWAYS` (default) | nothing |
-| `NOT_FOR_ERRORS` | errors (4xx, 5xx) |
-| `NOT_FOR_EMPTY` | empty answers (204, or no body) |
-| `ONLY_WITH_DATA` | errors and empty answers |
+- **`ALWAYS`** (default) – every answer costs.
+- **`NOT_FOR_ERRORS`** – errors (4xx, 5xx) are free.
+- **`NOT_FOR_EMPTY`** – empty answers (204, or no body) are free.
+- **`ONLY_WITH_DATA`** – errors and empty answers are free.
 
 When only your app can tell, count from the answer:
 
@@ -637,9 +643,9 @@ and keep its key to this app.
 Sometimes Steward thinks there's room and the API says no: another app used the rest, or the count drifted. Steward
 doesn't count the refused call, and puts its count right straight away:
 
-1. from the refusal's usage headers, if it has them;
-2. else from the usage check, if there is one;
-3. else by sending nothing more until the refusal's `Retry-After`, or the reset.
+1. **From the refusal's usage headers** – if it has them.
+2. **Else from the usage check** – if there is one.
+3. **Else by sending nothing** – until the refusal's `Retry-After`, or the reset.
 
 Which answers mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
 minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says it differently names it:
@@ -650,10 +656,15 @@ public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401
 
 ### A jump in the count
 
-If the API's count falls well beyond what Steward counted since its last answer (more than 10, or 5% of the
-limit), Steward warns, and logs it: "The API's count fell 100 more than our 1 call since its last answer: is another
-app using this key?" The usual cause is the same key in another program: a laptop and a server, a test script, a
-colleague. Give each its own key if the API allows.
+When the API's count falls well beyond what Steward counted since its last answer (more than 10, or 5% of the
+limit), Steward warns and logs it:
+
+```
+The API's count fell 100 more than our 1 call since its last answer: is another app using this key?
+```
+
+The usual cause is the same key in another program: a laptop and a server, a test script, a colleague. Give each its
+own key if the API allows.
 
 ## Rate limits
 
@@ -663,21 +674,27 @@ Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Dec
 public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
 
-A call past the pace waits for the next free slot (up to a minute). One that would wait longer is refused:
+A call past the pace waits for the next free slot, up to a minute. One that would wait longer is refused:
 
 ```
 Too fast: 10 calls a minute, the next can go in 40 s
 ```
 
-Shorter waits: `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`. Per second: `Pace.perSecond(2)`.
+- **Shorter waits** – `Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5))`.
+- **Per second** – `Pace.perSecond(2)`.
 
-It's a simple window, for one app. For bursts, several windows or retries, use a full rate limiter such as Bucket4j
+It's a simple window, for one app. For bursts, several windows or retries, use a rate limiter such as Bucket4j
 beside Steward.
 
 ## Storage
 
-Where Steward keeps its count of what's been spent. Pick one with `steward.store`; the default is your database if
-the app has one, else memory.
+Where Steward keeps its count of what's been spent:
+
+- **[In your database](#in-your-database)** – survives a restart. The default when the app has one.
+- **[In memory](#in-memory)** – nothing to set up, but a restart forgets.
+- **[Somewhere else](#somewhere-else)** – Redis, a file, another service.
+
+In a Spring Boot app, pick with `steward.store`. Without Spring, pass the store to `new Steward(...)`.
 
 ### In your database
 
@@ -686,13 +703,14 @@ steward:
   store: database
 ```
 
-The count survives a restart. Steward makes its two tables itself at start-up, if they aren't there:
-`steward_allowance` (one row per allowance) and `steward_run` (what each run of an action cost, for learnt costs).
-They're in `steward/schema.sql`, in the jar.
+Steward makes its two tables itself at start-up, if they aren't there:
 
-Its SQL is plain (no database-specific upserts) and it's tested on SQLite. The schema uses `TEXT` and `INTEGER`,
-which SQLite and PostgreSQL accept. On a database that wants other types (MySQL, Oracle), make the tables with your
-own migrations (below).
+- **`steward_allowance`** – one row per allowance.
+- **`steward_run`** – what each run of an action cost, for learnt costs.
+
+They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
+schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
+Oracle), make the tables with [your own migrations](#your-own-migrations-flyway-liquibase).
 
 ### In memory
 
@@ -701,33 +719,32 @@ steward:
   store: memory
 ```
 
-Nothing to set up, but a restart forgets what was spent:
+A restart forgets what was spent, so:
 
-- Steward catches up from the API's next answer.
-- Until then, optional work waits. Normal and essential work go on.
-- If the API has a usage check (`usage()`, see [Configuration](#configuration)), it catches up at start-up.
+- **Steward catches up** from the API's next answer, or at start-up if the API has a usage check.
+- **Until then, optional work waits.** Normal and essential work go on.
 
 An API that says nothing about what's left is safest in the database.
 
 ### Somewhere else
 
-Redis, a file, another service: implement `AllowanceStore` (read and write a row per allowance, record and read
-runs) and make it a bean. `MemoryAllowanceStore` is a short example to start from.
+Implement `AllowanceStore` (read and write a row per allowance, record and read runs) and make it a bean.
+`MemoryAllowanceStore` is a short example to start from.
 
 ### Your own migrations (Flyway, Liquibase)
 
-Steward doesn't use Flyway or Liquibase: it makes its tables itself. This is only for an app whose own migrations
+Steward makes its tables itself; it doesn't use Flyway or Liquibase. This is only for an app whose own migrations
 must be the only thing that changes its database:
 
-1. Copy `steward/schema.sql` from the jar into a migration: `src/main/resources/db/migration/V7__steward.sql`.
-2. Tell Steward not to make them:
+1. **Copy** – `steward/schema.sql` from the jar into a migration: `src/main/resources/db/migration/V7__steward.sql`.
+2. **Turn Steward's off** – so it doesn't make them:
 
    ```yaml
    steward:
      create-tables: false
    ```
 
-3. Add a test that fails if a new Steward adds to its tables, so an upgrade can't slip by:
+3. **Test it** – a test that fails if a new Steward adds to its tables, so an upgrade can't slip by:
 
    ```java
    @Test
@@ -742,7 +759,7 @@ must be the only thing that changes its database:
    }
    ```
 
-When it fails, add a migration with what's new (`V8__steward_more.sql`) and compare both. Steward only ever adds
+When the test fails, add a migration with what's new (`V8__steward_more.sql`) and compare both. Steward only ever adds
 tables or columns; it never changes or removes them.
 
 ## Monitoring
@@ -751,15 +768,13 @@ To watch the allowances from outside the app: on a dashboard, with alerts, or fr
 
 ### Metrics
 
-In an app with Micrometer (Spring Boot's), each allowance becomes meters tagged with its `resource`, ready for a
-dashboard and alerts. Without Spring Boot, bind them yourself: `new StewardMetrics(steward).bindTo(registry)`.
+Each allowance becomes Micrometer meters tagged with its `resource`, ready for a dashboard and alerts. Spring Boot
+sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindTo(registry)`.
 
-| Meter | What it is |
-|---|---|
-| `steward.left`, `steward.spent`, `steward.limit` | this period |
-| `steward.available` (tag `priority`) | what work at each priority may still spend |
-| `steward.refused` | calls refused: too little left, or too fast |
-| `steward.warnings` | how many warnings there are now |
+- **`steward.left`, `steward.spent`, `steward.limit`** – this period.
+- **`steward.available`** (tag `priority`) – what work at each priority may still spend.
+- **`steward.refused`** – calls refused: too little left, or too fast.
+- **`steward.warnings`** – how many warnings there are now.
 
 ### Actuator endpoint
 
@@ -776,7 +791,7 @@ management:
 
 ## Testing
 
-In your app's tests, keep the count in memory and turn the start-up check off, so no real API is called:
+So your app's tests never call a real API, keep the count in memory and turn the start-up check off:
 
 ```yaml
 steward:
@@ -794,12 +809,13 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 
 ## Configuration
 
+Every option in one place: each allowance's, as a class or in `application.yaml`, then the app's.
+
 ### Each allowance
 
-An allowance is a class of yours (a bean, in a Spring app) that implements the `Allowance` interface and overrides
-the methods it needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
-Football Scores API with every method, so you can see them all; in practice you'd leave out the ones at their default
-(marked):
+An allowance is a class of yours (a bean, in a Spring app) that implements `Allowance` and overrides what it needs.
+Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the Football Scores API with every
+method, so you can see them all; in practice you'd leave out the ones marked default:
 
 ```java
 @Component
@@ -898,8 +914,12 @@ In a Spring Boot app's `application.yaml`:
 Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
 sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
 
-**Where to see them:** `steward.now("scores-api").warnings()`, `/actuator/steward`, the `steward.warnings` meter,
-and in an app on [Quartermaster](https://github.com/clockworkcastle/quartermaster), under each API's usage bar.
+Where to see them:
+
+- **In code** – `steward.now("scores-api").warnings()`.
+- **Actuator** – `/actuator/steward`.
+- **Metrics** – the `steward.warnings` meter.
+- **[Quartermaster](https://github.com/clockworkcastle/quartermaster)** – under each API's usage bar.
 
 A warning that starts "Possibly" is a guess from a pattern Steward has seen a few times; the others are what the
 API said.
@@ -918,30 +938,29 @@ API said.
 
 ## Limitations
 
-**Steward only knows what the API tells it.** Two cases where that's not enough:
+Where Steward falls short, and what to do about it:
 
-- **Used up, then upgraded.** If the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
-  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if
-  the API has a usage check (`usage()`, asked again once its number is 15 minutes old).
-- **An API that never says its limit**, in its headers or a usage check. Then the limit you declare is all Steward
+- **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
+  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if the
+  API has a usage check (asked again once its number is 15 minutes old).
+- **An API that never says its limit** – in its headers or a usage check. Then the limit you declare is all Steward
   knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
   settings change it, so a user who upgrades can say so.
-
-**Spring Boot gets the most.** In other Java apps, Steward does the same counting and deciding, but allowances are
-declared in code, a client other than Java's `HttpClient` is wrapped call by call (`spend`), and there's no Actuator
-endpoint ([Without Spring](#without-spring)).
-
-**Several apps on one key.** Each keeps its own count. If the API sends usage headers, they stay close to its count,
-since every answer brings it; if not, each only counts its own calls. Priorities apply within one app, not across
-them. Give each app its own key where the API allows.
+- **Several apps on one key** – each keeps its own count. With usage headers they stay close to the API's count,
+  since every answer brings it; without them, each only counts its own calls. Priorities apply within one app, not
+  across them. Give each app its own key where the API allows.
+- **Spring Boot gets the most** – in other Java apps, allowances are declared in code, a client other than Java's
+  `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint
+  ([Without Spring](#without-spring)).
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
 ## Example projects
 
-| Project | Uses Steward for |
-|---|---|
-| [Sports Betting Assistant](https://github.com/Freid001/sports-betting-assistant) | Two free tiers (500 credits a month, 1,000 calls a day): bet-window odds first, live matches' costs learnt |
+Real projects that use Steward:
+
+- **[Sports Betting Assistant](https://github.com/Freid001/sports-betting-assistant)** – two free tiers (500 credits a
+  month, 1,000 calls a day): bet-window odds first, live matches' costs learnt.
 
 Using Steward? Open a pull request to add your project.
 
