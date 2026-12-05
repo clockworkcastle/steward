@@ -21,7 +21,7 @@ Use it to:
 
 ### What it isn't
 
-Steward isn't a gateway or a rate limiter, and it keeps one count per app.
+Steward isn't a gateway or a rate limiter, and it only keeps track of the count for one app.
 
 Don't use it to:
 
