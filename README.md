@@ -14,7 +14,7 @@ Steward is a lightweight Java library for managing the usage of strictly limited
 (often only 1,000 a day), a free database plan's monthly reads, an AI model's token allowance, or a billed service you
 want to stop before the bill starts.
 
-**Features**
+### Features
 
 - **[Priorities](#keep-calls-for-important-work):** less important work stops first when a limit runs low.
 - **[In sync](#where-left-comes-from):** what's left, taken from the resource's own answers, so it matches the provider.
