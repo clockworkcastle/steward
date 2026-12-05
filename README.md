@@ -10,7 +10,7 @@
 
 ### What it is
 
-Steward is a lightweight Java library for resources with a usage limit.
+Steward is a lightweight Java library for managing the usage of strictly limited resources.
 
 For example:
 
