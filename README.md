@@ -23,7 +23,7 @@ For example:
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
 
-### What Steward does
+### How it works
 
 **On every call, by itself.** A call is one request to the API.
 
