@@ -21,7 +21,7 @@ Steward is a lightweight Java library for managing the usage of strictly limited
 
 #### What it isn't
 
-Steward isn't a gateway or a rate limiter. Don't use it to:
+Steward doesn't replace a gateway or a rate limiter. It won't:
 
 - Protect your own API from too many requests. Use a gateway, such as Spring Cloud Gateway.
 - Cap how fast your code calls something, per second or minute. Use a rate limiter, such as
