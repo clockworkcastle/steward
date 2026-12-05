@@ -18,8 +18,15 @@ Steward is a lightweight Java library for resources with a usage limit. For exam
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
 
-When a limit runs low, Steward keeps what's left for your most important work. And before work starts, it tells you
-what it will cost and whether it fits.
+**Features**
+
+- **Priorities:** less important work stops first when a limit runs low.
+- **The real count:** what's spent and left, from the resource's own answers.
+- **Costs up front:** what work will cost, and whether it fits.
+- **Ask first:** when to check with the person, and a smaller job if the whole won't fit.
+- **Learnt costs:** estimates improve from real runs.
+- **Fetch when it's worth it:** spare calls for background work.
+- **Fits your app:** Spring Boot or any Java app; database or memory; metrics.
 
 ### What it isn't
 
@@ -34,24 +41,13 @@ Known gaps in what it does: [Limitations](#limitations).
 
 ### How it works
 
-**On every call, by itself.** A call is one request to the API.
+On every call, by itself (a call is one request to the API):
 
 | When | Steward |
 |---|---|
 | Before it's sent | checks there's enough left at its priority; if not, refuses it and says why |
 | After the answer | takes the API's own count from it |
 | When the limit runs low | stops less important work first: **optional** work at 30% left (configurable), **normal** work at the reserve; **essential** work may spend everything |
-
-**For your app's jobs, when you ask.** A job is work made of several calls: fetching fixtures, following a match.
-
-| When | Steward |
-|---|---|
-| Before it starts | estimates its cost and whether it fits ("about 132 calls, 6 more fit today"), or adds several up ("309 calls · fits · 593 to spare") |
-| Before costly work | says whether to ask the person first, and offers what fits if the whole job won't |
-| Before optional work | says whether it's worth the calls now, so your app can fetch on its own (on page load, in a job) instead of behind a button |
-| After it runs | learns what it really cost, so the next estimate is closer |
-
-At any time, it shows what's spent, what's left and when it starts again.
 
 One call, from your code to the API and back:
 
