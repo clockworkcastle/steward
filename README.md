@@ -75,8 +75,6 @@ sequenceDiagram
 Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free.
 
 - **Its answers** carry `X-RateLimit-*` headers saying what's left.
-- **Following a live match** refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal,
-  card or substitution.
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
   works the same.
 
