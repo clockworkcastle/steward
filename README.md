@@ -10,10 +10,10 @@
 
 ### What it is
 
-A usage limit doesn't know which of your work matters: once it runs out, an API refuses whatever call comes next, or
-keeps going and bills you. Steward is a lightweight Java library that spends your usage limits on what matters most.
-When a limit runs low, only important work goes ahead (a page someone is waiting for, not a background backfill). And
-before work starts, it estimates what it will cost and tells you whether it fits.
+Steward is a lightweight Java library that spends your usage limits on what matters most. A limit doesn't know which
+of your work matters: once it runs out, an API refuses whatever call comes next, or keeps going and bills you. When a
+limit runs low, Steward lets only important work go ahead (a page someone is waiting for, not a background backfill).
+And before work starts, it estimates what it will cost and tells you whether it fits.
 
 For example:
 
@@ -22,6 +22,17 @@ For example:
 - **AI tokens:** a monthly allowance, or a spending cap you set yourself.
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
+
+### What it isn't
+
+- **Not a limit on calls coming in to your server.** Protecting your own API from too many requests is a gateway's
+  job (Spring Cloud Gateway's request rate limiter, for one).
+- **Not a speed limit.** To cap how fast your code calls something (so many a second or a minute), use a rate
+  limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
+  month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
+- **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
+
+Known gaps in what it does: [Limitations](#limitations).
 
 ### How it works
 
@@ -62,17 +73,6 @@ sequenceDiagram
         S-->>App: Steward.Refused: "1 calls needed, 0 left until it resets"
     end
 ```
-
-### What it isn't
-
-- **Not a limit on calls coming in to your server.** Protecting your own API from too many requests is a gateway's
-  job (Spring Cloud Gateway's request rate limiter, for one).
-- **Not a speed limit.** To cap how fast your code calls something (so many a second or a minute), use a rate
-  limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
-  month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
-- **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
-
-Known gaps in what it does: [Limitations](#limitations).
 
 The examples use one made-up football API, introduced in [Set up](#set-up).
 
