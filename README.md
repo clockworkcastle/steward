@@ -2,7 +2,7 @@
 
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
-**Start:** [Install](#install) · [Set up](#set-up)<br>
+**Start:** [Install](#install) · [Example](#example) · [Set up](#set-up)<br>
 **Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
 [Rate limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **Reference:** [Configuration](#configuration) · [Warnings](#warnings) · [Limitations](#limitations) ·
@@ -99,15 +99,9 @@ In a Spring Boot app you then have a `Steward` bean. Its Spring dependencies are
 gets none of them. Using [Quartermaster](https://github.com/clockworkcastle/quartermaster)?
 Steward is already included.
 
-## Set up
+## Example
 
-Three steps: tell Steward about the API's allowance, connect your HTTP client, and handle the odd refused call.
-For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients)
-below. Every option is in [Configuration](#configuration).
-
-### The example: a football app
-
-From here on, every example is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its
+Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free. Its
 answers carry `X-RateLimit-*` headers saying what's left. Football is only there for concrete numbers: swap in your
 own API (weather, maps, an AI model) and everything works the same.
 
@@ -123,6 +117,12 @@ own API (weather, maps, an AI model) and everything works the same.
 
 Following a live match refreshes `/live` and `/stats` every 2 minutes: 2 calls a refresh, plus 1 for each goal, card
 or substitution.
+
+## Set up
+
+Three steps: tell Steward about the API's allowance, connect your HTTP client, and handle the odd refused call.
+For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients)
+below. Every option is in [Configuration](#configuration). The code uses the football app from [Example](#example).
 
 ### 1. Declare an allowance
 
