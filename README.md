@@ -10,18 +10,16 @@
 
 ### What it is
 
-Steward is a lightweight Java library for resources with a usage limit: an API, a database, an AI model.
-
-When a limit runs low, it keeps what's left for your most important work. And before work starts, it tells you what it
-will cost and whether it fits.
-
-For example:
+Steward is a lightweight Java library for resources with a usage limit. For example:
 
 - **API calls:** free tiers can be very restrictive, such as 1,000 calls a day.
 - **Database reads:** free plans limit reads or writes a month.
 - **AI tokens:** a monthly allowance, or a spending cap you set yourself.
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
+
+When a limit runs low, it keeps what's left for your most important work. And before work starts, it tells you what it
+will cost and whether it fits.
 
 ### What it isn't
 
