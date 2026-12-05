@@ -10,10 +10,10 @@
 
 ### What it is
 
-Steward is a lightweight Java library that spends your usage limits on what matters most. A limit doesn't know which
-of your work matters: once it runs out, an API refuses whatever call comes next, or keeps going and bills you. When a
-limit runs low, Steward lets only important work go ahead (a page someone is waiting for, not a background backfill).
-And before work starts, it estimates what it will cost and tells you whether it fits.
+Steward is a lightweight Java library that keeps your usage limits for the work that matters most. A limit doesn't
+know which of your work matters: once it runs out, an API refuses whatever call comes next, or keeps going and bills
+you. When a limit runs low, Steward lets only important work go ahead (a page someone is waiting for, not a
+background backfill). And before work starts, it estimates what it will cost and tells you whether it fits.
 
 For example:
 
