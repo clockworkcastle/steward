@@ -1,6 +1,6 @@
 <h1><img src="docs/logo.svg" alt="Steward" height="96"></h1>
 
-*In a castle, the steward kept the provisions and decided how they were shared out.* Part of [Clockwork Castle](https://github.com/clockworkcastle).
+*In a castle, the steward kept the provisions and decided how they were shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [Set up](#set-up)<br>
 **Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
