@@ -25,8 +25,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 - Protect your own API from too many requests. Use a gateway, such as
   [Spring Cloud Gateway](https://spring.io/projects/spring-cloud-gateway).
-- Handle bursts or complex speed limits. It keeps a simple one (so many a minute: [Rate limits](#rate-limits)); for
-  more, use a rate limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j).
+- Handle bursts or complex speed limits. Use a rate limiter, such as [Bucket4j](https://github.com/bucket4j/bucket4j).
 
 ### Features
 
@@ -293,7 +292,8 @@ HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward,
 
 Your allowance is the same class as in step 1, without `@Component`. Everything in [Using Steward](#using-steward)
 works the same. Only Spring Boot apps get the extras that come from Spring: allowances in `application.yaml`,
-`@Spends`, the 503 for a refused call, metrics and the Actuator endpoint.
+`@Spends`, the 503 for a refused call and the Actuator endpoint. Metrics work with any Micrometer registry
+([Metrics](#metrics)).
 
 ## Using Steward
 
@@ -748,7 +748,7 @@ To watch the allowances from outside the app: on a dashboard, with alerts, or fr
 ### Metrics
 
 In an app with Micrometer (Spring Boot's), each allowance becomes meters tagged with its `resource`, ready for a
-dashboard and alerts:
+dashboard and alerts. Without Spring Boot, bind them yourself: `new StewardMetrics(steward).bindTo(registry)`.
 
 | Meter | What it is |
 |---|---|
@@ -792,8 +792,8 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 
 ### Each allowance
 
-An allowance is a bean: a class of yours that implements the `Allowance` interface and overrides the methods it
-needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
+An allowance is a class of yours (a bean, in a Spring app) that implements the `Allowance` interface and overrides
+the methods it needs (there's no builder). Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the
 Football Scores API with every method, so you can see them all; in practice you'd leave out the ones at their default
 (marked):
 
@@ -924,8 +924,8 @@ API said.
   settings change it, so a user who upgrades can say so.
 
 **Spring Boot gets the most.** In other Java apps, Steward does the same counting and deciding, but allowances are
-declared in code, a client other than Java's `HttpClient` is wrapped call by call (`spend`), and there are no metrics
-or Actuator endpoint ([Without Spring](#without-spring)).
+declared in code, a client other than Java's `HttpClient` is wrapped call by call (`spend`), and there's no Actuator
+endpoint ([Without Spring](#without-spring)).
 
 **Several apps on one key.** Each keeps its own count. If the API sends usage headers, they stay close to its count,
 since every answer brings it; if not, each only counts its own calls. Priorities apply within one app, not across
