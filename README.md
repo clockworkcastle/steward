@@ -21,12 +21,11 @@ Steward is a lightweight Java library for resources with a usage limit. For exam
 **Features**
 
 - **Priorities:** less important work stops first when a limit runs low.
-- **The real count:** what's spent and left, from the resource's own answers.
-- **Costs up front:** what work will cost, and whether it fits.
+- **In sync:** what's left, taken from the resource's own answers, so it matches the provider.
+- **Estimates:** what work will cost before it runs, and whether it fits.
 - **Ask first:** when to check with the person, and a smaller job if the whole won't fit.
 - **Learnt costs:** estimates improve from real runs.
-- **Fetch when it's worth it:** spare calls for background work.
-- **Fits your app:** Spring Boot or any Java app; database or memory; metrics.
+- **Spare capacity:** lets background work use what would otherwise go unused.
 
 ### What it isn't
 
