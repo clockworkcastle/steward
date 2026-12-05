@@ -108,6 +108,40 @@ class OfferTest {
     }
 
     @Test
+    void asMuchOfAPlanAsFitsCuttingDownThePartThatCanBe() {
+        // 902 left for normal work: 600 for the fixtures, then as many of the 500 squads as the 302 left allow
+        Action squads = Action.of("scores-api", "squads", Cost.each(1)).ranged();
+        Offer offer = steward.plan("scores-api").add(Action.of("scores-api", "fixtures", Cost.each(1)), 600).add(squads, 500).offer();
+
+        assertThat(offer.ask()).isTrue();
+        assertThat(texts(offer)).containsExactly("902 calls · squads 302 of the 500", "Not now: starts again at 00:00 UTC");
+        assertThat(offer.choice(Offer.Kind.WHAT_FITS).items()).extracting(i -> i.action().name() + " " + i.units())
+                .containsExactly("fixtures 600", "squads 302");
+        assertThat(offer.choice(Offer.Kind.ALL)).isNull();
+    }
+
+    @Test
+    void whatFitsLeavesOutAnAllOrNothingPartAndKeepsOptionalWorkAboveItsLine() {
+        // 902 for normal work, 652 down to where optional work stops (300 left): 600 fixtures; the whole match (all or
+        // nothing, 400) doesn't fit, so it's left out; last season (optional) gets the 52 above the optional line
+        Offer offer = steward.plan("scores-api").add(Action.of("scores-api", "fixtures", Cost.each(1)), 600)
+                .add(WHOLE_MATCH, 200).add(LAST_SEASON, 100).offer();
+
+        Offer.Choice fits = offer.choice(Offer.Kind.WHAT_FITS);
+        assertThat(fits.items()).extracting(i -> i.action().name() + " " + i.units()).containsExactly("fixtures 600", "last season 52");
+        assertThat(fits.cost()).isEqualTo(652);
+        assertThat(fits.text()).isEqualTo("652 calls · last season 52 of the 100");
+    }
+
+    @Test
+    void nothingFitsMeansNoWhatFits() {
+        steward.said("scores-api", 50L, 1000L, null);   // only the 50 kept spare
+        Offer offer = steward.plan("scores-api").add(FIXTURES, 5).offer();
+        assertThat(offer.choice(Offer.Kind.WHAT_FITS)).isNull();
+        assertThat(texts(offer)).containsExactly("Not now: starts again at 00:00 UTC");
+    }
+
+    @Test
     void anOfferHoldsNothing() {
         Offer offer = steward.offer(WHOLE_MATCH, 66, null);           // 132 calls: fits
         assertThat(offer.choice(Offer.Kind.ALL).fits()).isTrue();

@@ -404,8 +404,8 @@ Checked by: `OfferTest`
 
 ### Requirement: The choices offered
 An offer SHALL list the person's choices, each with its cost and whether it fits: all of it (only when it fits),
-what fits (an "up to" or step-by-step action's most units that fit), only the important parts (a plan without its
-optional work, when that fits) and not now (with when the limit starts again).
+what fits (as much as fits: a plan's parts in order, optional last, cut down where they can be), only the important
+parts (a plan without its optional work, when that fits) and not now (with when the limit starts again).
 
 Checked by: `OfferTest`
 
@@ -417,6 +417,10 @@ Checked by: `OfferTest`
 - **WHEN** 320 calls are left, optional work stops at 300, and last season's results are up to 40 pages at 1 call each
 - **THEN** it asks, saying "up to 40 calls needed, 20 left for optional work", the choices are "20 of the 40 · 20 calls" and
   "Not now: starts again at 00:00 UTC", and all 40 isn't offered
+
+#### Scenario: What fits of a plan
+- **WHEN** 902 calls are left for normal work and a plan has fixtures (600 calls) and squads (up to 500 at 1 call each)
+- **THEN** the choices are "902 calls · squads 302 of the 500" (fixtures and 302 squads) and "Not now", and all of it isn't offered
 
 #### Scenario: Only the important parts
 - **WHEN** 320 calls are left and a plan has fixtures (5 calls), following a match (about 132) and last season's results (40, optional)

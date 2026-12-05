@@ -81,6 +81,13 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
                 choices.add(new Choice(Kind.IMPORTANT_ONLY, 0, cost, true,
                         "Only the important parts: " + Units.of(cost, n.unit()), important));
             }
+            if (!total.fits()) {
+                Choice fit = whatFits(steward, plan, n, resource);
+                long important = choices.isEmpty() ? 0 : choices.get(0).cost();
+                if (fit != null && fit.cost() > important) {   // more than Important Only gives
+                    choices.add(fit);
+                }
+            }
             choices.add(notNow(n, steward.allowance(resource).period()));
             String why = total.fits()
                     ? why(steward, n, Priority.NORMAL, true, total.cost(), total.available(), Units.of(total.cost(), n.unit()), resource)
@@ -121,6 +128,46 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
             }
         }
         return low;
+    }
+
+    /**
+     * As much of a plan as fits now: its parts in order (optional ones last), each whole while it fits, and one that
+     * can be cut down ("up to" or step-by-step) to as many units as still fit; an all-or-nothing part that doesn't
+     * fit is left out and the next tried. Optional parts only spend down to where optional work stops; parts after
+     * the reset aren't in it. Null if nothing fits.
+     */
+    private static Choice whatFits(Steward steward, Plan plan, Steward.Now n, String resource) {
+        long can = steward.available(resource, Priority.NORMAL);
+        long canOptional = steward.available(resource, Priority.OPTIONAL);
+        List<Plan.Item> now = plan.items().stream().filter(i -> !i.afterTheReset()).toList();
+        List<Plan.Item> ordered = new ArrayList<>(now.stream().filter(i -> i.action().priority() != Priority.OPTIONAL).toList());
+        ordered.addAll(now.stream().filter(i -> i.action().priority() == Priority.OPTIONAL).toList());
+        List<Plan.Item> taken = new ArrayList<>();
+        List<String> cut = new ArrayList<>();
+        long spent = 0;
+        for (Plan.Item i : ordered) {
+            long budget = (i.action().priority() == Priority.OPTIONAL ? Math.min(can, canOptional) : can) - spent;
+            if (budget <= 0) {
+                continue;
+            }
+            long whole = steward.planned(i.action(), i.units(), i.settings());
+            if (whole <= budget) {
+                taken.add(i);
+                spent += whole;
+            } else if (i.action().upTo() || i.action().mode() == Action.Mode.STEP_BY_STEP) {
+                long units = mostThatFit(steward, i.action(), i.units(), i.settings(), budget);
+                if (units > 0) {
+                    taken.add(new Plan.Item(i.action(), units, i.settings(), false));
+                    spent += steward.planned(i.action(), units, i.settings());
+                    cut.add(i.action().name() + " " + units + " of the " + i.units());
+                }
+            }
+        }
+        if (taken.isEmpty()) {
+            return null;
+        }
+        return new Choice(Kind.WHAT_FITS, 0, spent, true,
+                Units.of(spent, n.unit()) + (cut.isEmpty() ? "" : " · " + String.join(", ", cut)), taken);
     }
 
     /** Not now, with when the limit starts again: "00:00 UTC" for a day's, "1 Jan 00:00 UTC" for a month's. */

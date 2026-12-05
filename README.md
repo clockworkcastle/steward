@@ -436,7 +436,8 @@ It asks when:
 Otherwise `ask()` is false, and the one choice is all of it. The choices:
 
 - **`ALL`** – when it fits: "about 132 calls · 902 left".
-- **`WHAT_FITS`** – when an "up to" or step-by-step action doesn't fit whole: "20 of the 40 · 20 calls".
+- **`WHAT_FITS`** – when an "up to" or step-by-step action doesn't fit whole: "20 of the 40 · 20 calls". For a plan,
+  its parts in order (optional ones last), cutting down the one that can be: "902 calls · squads 302 of the 500".
 - **`IMPORTANT_ONLY`** – when a plan doesn't fit, but does without its optional work (`plan.offer()`): "Only the
   important parts: 137 calls".
 - **`NOT_NOW`** – always: "Not now: starts again at 00:00 UTC".
