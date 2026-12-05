@@ -10,7 +10,9 @@
 
 ### What it is
 
-Steward is a lightweight Java library for resources with a usage limit. For example:
+Steward is a lightweight Java library for resources with a usage limit.
+
+For example:
 
 - **API calls:** free tiers can be very restrictive, such as 1,000 calls a day.
 - **Database reads:** free plans limit reads or writes a month.
