@@ -72,7 +72,8 @@ sequenceDiagram
 
 ### Example
 
-Every example in these docs is one football app using a made-up **Football Scores API**: 1,000 calls a day, free.
+Every example in these docs is one football app calling an external API: a made-up **Football Scores API**, free for
+1,000 calls a day.
 
 - **Its answers** carry `X-RateLimit-*` headers saying what's left.
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
