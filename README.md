@@ -29,13 +29,13 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 ### Features
 
-- **[Priorities](#keep-calls-for-important-work)** – less important work stops first when a limit runs low.
-- **[Usage tracking](#where-left-comes-from)** – what's spent and left, in sync with the provider's own count.
-- **[Estimates](#show-the-cost-before-spending)** – what work will cost before it runs, and whether it fits.
-- **[Ask first](#ask-before-spending)** – checks with the person, and offers a smaller job if the whole won't fit.
-- **[Learnt costs](#learn-what-work-really-costs)** – estimates improve from real runs.
-- **[Spare capacity](#use-spare-capacity)** – background work uses what would otherwise go unused.
-- **[Caching](#cache-what-you-fetch)** – a cached answer uses none of the limit.
+- **[Priorities](#priorities)** – less important work stops first when a limit runs low.
+- **[Usage tracking](#usage-tracking)** – what's spent and left, in sync with the provider's own count.
+- **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
+- **[Ask first](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
+- **[Learnt costs](#learnt-costs)** – estimates improve from real runs.
+- **[Spare capacity](#spare-capacity)** – background work uses what would otherwise go unused.
+- **[Caching](#caching)** – a cached answer uses none of the limit.
 
 ### How it works
 
@@ -297,10 +297,10 @@ works the same. Only Spring Boot apps get the extras that come from Spring: allo
 
 ## Using Steward
 
-One section per job your app does with Steward. The numbers are the football app part way through a day: 952 of
+One section per feature, in the order of the list on the first page. The numbers are the football app part way through a day: 952 of
 its 1,000 calls left, 50 of them kept spare.
 
-### Keep calls for important work
+### Priorities
 
 Some calls matter more than others: the live score of the match someone is watching matters more than a backfill of
 last season's results. Run work at a priority, and when calls run low the less important work stops first.
@@ -333,7 +333,7 @@ APIs don't refuse past their free amount; they bill for it. Google Maps Platform
 requests beyond each kind of request's free monthly amount. The reserve and the 30% are set per allowance
 (`reserve()`, `optionalFloor()`: [Configuration](#configuration)).
 
-### Show what's left
+### Usage tracking
 
 For a settings page, a status bar or a usage box: what's been spent, what's left and when it starts again.
 
@@ -351,7 +351,7 @@ steward.all();     // every allowance, in the order declared
 
 These are plain reads: they never call the API. What each warning means is in [Warnings](#warnings).
 
-### Name what your app does
+### Actions
 
 Most work is more than one call: a refresh across five competitions, following a match for two hours. Name each
 kind once, with what it costs per unit, and Steward can price it, check it and learn what it really costs. You choose
@@ -373,7 +373,7 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
 | `.stepByStep()` | each call checked; stops when the next won't fit |
 | `.at(priority)` | the priority it runs at (default `NORMAL`) |
 
-### Show the cost before spending
+### Estimates
 
 Before a button or a job spends calls, show what it will cost and what's left.
 
@@ -388,12 +388,34 @@ steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 call
 
 You pass how many units (here 60 refreshes, spread over the match, not 60 calls at once) and a **settings label**:
 any text naming the settings the cost depends on, or `null`. "Up to" is a ranged action at its most; "about" is a
-learnt cost ([Learn what work really costs](#learn-what-work-really-costs)). One that doesn't fit reads
+learnt cost ([Learnt costs](#learnt-costs)). One that doesn't fit reads
 "1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
 
 For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 left".
 
-### Ask before spending
+#### How many more fit
+
+For a line like "you can watch about 6 more matches today".
+
+```java
+steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 left)"
+steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
+```
+
+It divides what's left at the action's priority by what one run costs: the learnt cost once there is one.
+
+#### A day's work
+
+Before starting several jobs, check they all fit together.
+
+```java
+steward.plan("scores-api")
+        .add(FIXTURES, 5).add(LAST_SEASON, 40)
+        .add(LIVE_MATCH, refreshes, settings).add(LIVE_MATCH, refreshes, settings)
+        .total().text();   // "309 calls · fits · 593 to spare"
+```
+
+### Ask first
 
 When a person starts the work (a button, a page), ask them first when it costs a lot, and offer something smaller
 when it won't fit. Steward says whether to ask, why, and the choices; showing them is your app's job.
@@ -434,18 +456,7 @@ Match follow(@PathVariable long id, @RequestParam long units) {
 }
 ```
 
-### Know how many more fit
-
-For a line like "you can watch about 6 more matches today".
-
-```java
-steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 left)"
-steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
-```
-
-It divides what's left at the action's priority by what one run costs: the learnt cost once there is one.
-
-### Run it
+### Runs
 
 Run the work through Steward so every call inside counts towards it, and its real cost is learnt.
 
@@ -458,7 +469,7 @@ ran.stopped();   // null, or "Stopped: 1 call needed, 0 left (50 kept spare) unt
 An all-or-nothing action is refused before it starts unless its most fits. A step-by-step one stops part way when
 the next call won't fit, and `stopped()` says why. Only runs that finish are learnt from.
 
-### Learn what work really costs
+### Learnt costs
 
 Some work can't be costed in advance. A live match is 2 calls a refresh (`/live` and `/stats`), but each goal, card
 or substitution needs one more (`/events/{n}`), and nobody knows how many there will be. Steward learns it from the
@@ -484,18 +495,7 @@ calls *left* are exact (the API's own count); what work *will* cost is not. That
 the reserve exists. Learning only changes estimates: never a limit, the reserve or your settings. Work whose cost is
 known before it starts (5 competitions = 5 calls) doesn't need learning: give it its exact units.
 
-### Add up a day's work
-
-Before starting several jobs, check they all fit together.
-
-```java
-steward.plan("scores-api")
-        .add(FIXTURES, 5).add(LAST_SEASON, 40)
-        .add(LIVE_MATCH, refreshes, settings).add(LIVE_MATCH, refreshes, settings)
-        .total().text();   // "309 calls · fits · 593 to spare"
-```
-
-### Use spare capacity
+### Spare capacity
 
 For background work that only needs to run when the calls are there: refreshing data nobody asked for yet,
 backfilling. Steward says when it's worth the calls: always when there's plenty left, and especially when lots is
@@ -507,7 +507,7 @@ if (a.yes()) loadLastSeason("PL");                // plenty left: go ahead
 if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
 ```
 
-### Cache what you fetch
+### Caching
 
 The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it answers never reaches
 Steward or the API, so it costs nothing.
@@ -854,7 +854,7 @@ What each one does:
 | `pace()` | a rate limit too ([Rate limits](#rate-limits)) | none |
 | `usage()` | how to ask the API's own count, if it has a usage endpoint ([Where "left" comes from](#where-left-comes-from)) | none |
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
-| `askAbove()` | ask the person before work costing more than this share of what's left ([Ask before spending](#ask-before-spending)) | 0.1 (10%) |
+| `askAbove()` | ask the person before work costing more than this share of what's left ([Ask first](#ask-first)) | 0.1 (10%) |
 | `usageCost()` | what one usage check costs, counted each time | 0 |
 | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
