@@ -71,8 +71,6 @@ sequenceDiagram
     end
 ```
 
-The examples use one made-up football API, introduced in [Set up](#set-up).
-
 ---
 
 ## Install
