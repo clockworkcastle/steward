@@ -18,8 +18,8 @@ Steward is a lightweight Java library for resources with a usage limit. For exam
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
 
-When a limit runs low, it keeps what's left for your most important work. And before work starts, it tells you what it
-will cost and whether it fits.
+When a limit runs low, Steward keeps what's left for your most important work. And before work starts, it tells you
+what it will cost and whether it fits.
 
 ### What it isn't
 
