@@ -95,7 +95,7 @@ Every example in these docs is one football app calling an external API: a made-
 
 Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
 
-1. **Clone** – this repo, and check out the `v0.3.0` tag.
+1. **Clone** – this repo, and check out the `v0.3.1` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -108,7 +108,7 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    <dependency>
      <groupId>io.github.clockworkcastle</groupId>
      <artifactId>steward</artifactId>
-     <version>0.3.0</version>
+     <version>0.3.1</version>
    </dependency>
    ```
 
