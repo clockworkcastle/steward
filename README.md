@@ -39,6 +39,7 @@ important work needed later. And you only find out what a job cost after it has 
 | After a call | takes the API's own count from its answer |
 | Before a job | estimates it before anything is sent: "about 132 calls, 6 more fit today" |
 | Before a day's work | adds the jobs up: "309 calls · fits · 593 to spare" |
+| Before costly work | says whether to ask the person first, and offers what fits if the whole job won't |
 | After a job | learns what it really cost, so the next estimate is closer |
 | Before optional work | says whether it's worth the calls now, so your app can fetch on its own (on page load, in a job) instead of behind a button |
 | Any time | shows what's spent, what's left and when it starts again |
@@ -81,7 +82,7 @@ Steward is one jar, and needs only Java 25. In a Spring Boot 4 app it sets itsel
 Java, Dropwizard, Quarkus) you create it in a few lines: [Without Spring](#without-spring). It keeps its count in two
 tables in your database, or in memory.
 
-It isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.2.0`
+It isn't on Maven Central yet. Build it into your local Maven repository: clone this repo, check out the `v0.3.0`
 tag, and run
 
 ```
@@ -94,7 +95,7 @@ Then add it to your app:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -394,6 +395,47 @@ learnt cost ([Learn what work really costs](#learn-what-work-really-costs)). One
 "1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
 
 For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 left".
+
+### Ask before spending
+
+When a person starts the work (a button, a page), ask them first when it costs a lot, and offer something smaller
+when it won't fit. Steward says whether to ask, why, and the choices; showing them is your app's job.
+
+```java
+Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
+offer.ask();       // true
+offer.why();       // "about 132 calls is 15% of the 902 left"
+offer.choices();   // "about 132 calls · 902 left"
+                   // "Not now: starts again at 00:00 UTC"
+```
+
+It asks when the work doesn't fit, when it would cross a priority's line (spend the reserve, or take what's left
+below where optional work stops), or when it costs more than 10% of what's left (`askAbove()`; 0 asks every time).
+Small work isn't asked about: `ask()` is false, and the one choice is all of it.
+
+| Choice | Offered when | Example |
+|---|---|---|
+| `ALL` | it fits | "about 132 calls · 902 left" |
+| `WHAT_FITS` | an "up to" or step-by-step action doesn't fit whole | "20 of the 40 · 20 calls" |
+| `IMPORTANT_ONLY` | a plan doesn't fit, but does without its optional work (`plan.offer()`) | "Only the important parts: 137 calls" |
+| `NOT_NOW` | always | "Not now: starts again at 00:00 UTC" |
+
+Each choice has its `units()` (or a plan's `items()`) to run. An offer holds nothing: whatever the person picks is
+checked again when it runs, so if other work spent the calls meanwhile, the run is refused with its reason.
+
+In a web app, that's two requests: one for the offer, one to run the choice.
+
+```java
+@GetMapping("/api/matches/{id}/follow/offer")       // the pop-up: why, and the choices
+Offer offer(@PathVariable long id) {
+    return steward.offer(LIVE_MATCH, refreshes, settings);
+}
+
+@PostMapping("/api/matches/{id}/follow")            // the person chose: run it
+Match follow(@PathVariable long id, @RequestParam long units) {
+    return steward.run(LIVE_MATCH, units, settings, () -> followMatch(id, units)).result();
+}
+```
 
 ### Know how many more fit
 
@@ -768,6 +810,7 @@ class ScoresAllowance implements Allowance {
     public Charges charges()       { return Charges.NOT_FOR_ERRORS; }    // default ALWAYS: errors are free here
     public Pace pace()             { return Pace.perMinute(10); }        // default NONE: a speed limit too
     public Duration recheckAfter() { return Duration.ofMinutes(15); }    // default
+    public double askAbove()       { return 0.1; }                       // default: ask before 10% of what's left
     public long usageCost()        { return 0; }                         // default: GET /usage is free
 
     public boolean usedUp(int status, Long retryAfterSeconds) {         // default: a 429 with a long Retry-After
@@ -799,6 +842,7 @@ What each one does:
 | `pace()` | a rate limit too ([Rate limits](#rate-limits)) | none |
 | `usage()` | how to ask the API's own count, if it has a usage endpoint ([Where "left" comes from](#where-left-comes-from)) | none |
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
+| `askAbove()` | ask the person before work costing more than this share of what's left ([Ask before spending](#ask-before-spending)) | 0.1 (10%) |
 | `usageCost()` | what one usage check costs, counted each time | 0 |
 | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
@@ -820,6 +864,7 @@ steward:
       charges: not-for-errors  # or always, not-for-empty, only-with-data
       pace: 10/minute          # or 2/second
       recheck-after: 15m
+      ask-above: 0.1           # 0: ask the person every time
 ```
 
 Instead of `headers`, an API's own header names: `left-header`, `limit-header`, `used-header`, `cost-header`. The

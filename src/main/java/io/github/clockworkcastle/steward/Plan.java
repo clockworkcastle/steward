@@ -1,5 +1,8 @@
 package io.github.clockworkcastle.steward;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * A plan of actions on one resource, added up against what's left: e.g. a day's refreshes and feeds before they run.
  * All-or-nothing actions count at their most, step-by-step ones at their likely cost (learnt once there are runs);
@@ -11,7 +14,12 @@ public final class Plan {
     public record Total(long cost, long available, boolean fits, long afterTheReset, long optional, String text) {
     }
 
+    /** One action in the plan, as added: run it with these units and settings (after the reset, if so). */
+    public record Item(Action action, long units, String settings, boolean afterTheReset) {
+    }
+
     private final Steward steward;
+    private final List<Item> items = new ArrayList<>();
     private final String resource;
     private long now, later, optional;
 
@@ -28,6 +36,7 @@ public final class Plan {
     /** An action with so many units, under these settings (as the app names them, e.g. "every 2 min"). */
     public Plan add(Action action, long units, String settings) {
         long cost = cost(action, units, settings);
+        items.add(new Item(action, units, settings, false));
         now += cost;
         if (action.priority() == Priority.OPTIONAL) {
             optional += cost;
@@ -38,7 +47,18 @@ public final class Plan {
     /** An action that will run after the reset: it counts against the next period. */
     public Plan afterTheReset(Action action, long units, String settings) {
         later += cost(action, units, settings);
+        items.add(new Item(action, units, settings, true));
         return this;
+    }
+
+    /** The plan's actions, in the order added. */
+    public List<Item> items() {
+        return List.copyOf(items);
+    }
+
+    /** Whether to ask the person before running the plan, why, and their choices (Offer). It holds nothing. */
+    public Offer offer() {
+        return Offer.of(steward, this, resource);
     }
 
     /** The plan added up against what's left now less the reserve (and the next period, for items after the reset). */

@@ -46,7 +46,8 @@ class ConfiguredAllowancesTest {
                 .withProperty("steward.allowances.odds-api.cost-header", "x-requests-last")
                 .withProperty("steward.allowances.odds-api.charges", "not-for-errors")
                 .withProperty("steward.allowances.odds-api.pace", "10/minute")
-                .withProperty("steward.allowances.odds-api.recheck-after", "5m");
+                .withProperty("steward.allowances.odds-api.recheck-after", "5m")
+                .withProperty("steward.allowances.odds-api.ask-above", "0");
 
         List<Allowance> all = ConfiguredAllowance.from(env);
 
@@ -62,6 +63,7 @@ class ConfiguredAllowancesTest {
         assertThat(odds.charges()).isEqualTo(Charges.NOT_FOR_ERRORS);
         assertThat(odds.pace()).isEqualTo(Pace.perMinute(10));
         assertThat(odds.recheckAfter()).isEqualTo(Duration.ofMinutes(5));
+        assertThat(odds.askAbove()).isZero();                                   // ask the person every time
     }
 
     @Test

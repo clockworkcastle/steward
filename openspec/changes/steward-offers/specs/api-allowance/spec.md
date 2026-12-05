@@ -32,7 +32,8 @@ Checked by: `OfferTest`
 
 #### Scenario: What fits
 - **WHEN** 320 calls are left, optional work stops at 300, and last season's results are up to 40 pages at 1 call each
-- **THEN** the choices are "20 pages · 20 calls" and "Not now: starts again at 00:00 UTC", and all 40 isn't offered
+- **THEN** it asks, saying "up to 40 calls needed, 20 left for optional work", the choices are "20 of the 40 · 20 calls" and
+  "Not now: starts again at 00:00 UTC", and all 40 isn't offered
 
 #### Scenario: Only the important parts
 - **WHEN** 320 calls are left and a plan has fixtures (5 calls), following a match (about 132) and last season's results (40, optional)

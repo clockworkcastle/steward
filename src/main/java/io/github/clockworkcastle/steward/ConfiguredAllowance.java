@@ -80,6 +80,8 @@ final class ConfiguredAllowance implements Allowance {
     public Period period() { return p.period(); }
     public long reserve() { return p.reserve() != null ? p.reserve() : Allowance.super.reserve(); }
     public double optionalFloor() { return p.optionalFloor() != null ? p.optionalFloor() : Allowance.super.optionalFloor(); }
+    @Override
+    public double askAbove() { return p.askAbove() != null ? p.askAbove() : Allowance.super.askAbove(); }
     public Headers headers() { return headers; }
     public Pace pace() { return pace; }
     public Charges charges() { return p.charges() != null ? p.charges() : Allowance.super.charges(); }

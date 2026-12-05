@@ -1,0 +1,138 @@
+package io.github.clockworkcastle.steward;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Before work that costs: whether to ask the person first, why, and their choices, each with its cost and whether it
+ * fits. Made by steward.offer(action, units, settings) or plan.offer(). Drawing the question is the app's job; an offer
+ * holds nothing, so the chosen work is checked again when it runs.
+ * <pre>
+ * Offer offer = steward.offer(LIVE_MATCH, 60, "refresh 120 s");
+ * offer.ask();       // true
+ * offer.why();       // "about 132 calls is 15% of the 902 left"
+ * offer.choices();   // "about 132 calls · 902 left", "Not now: starts again at 00:00 UTC"
+ * </pre>
+ * It asks when the work doesn't fit at its priority, when it would cross a priority's line (spend the reserve, or take
+ * what's left below where optional work stops), or when it costs more than the allowance's askAbove() share of what's
+ * left. Otherwise ask() is false and the one choice is all of it.
+ */
+public record Offer(boolean ask, String why, List<Choice> choices) {
+
+    /** All of it; what fits (an "up to" or step-by-step action); only the important parts (a plan); not now. */
+    public enum Kind {
+        ALL, WHAT_FITS, IMPORTANT_ONLY, NOT_NOW
+    }
+
+    /**
+     * One choice: how many units (an action's) or which items (a plan's) to run, what that costs, whether it fits now,
+     * and its line, number first.
+     */
+    public record Choice(Kind kind, long units, long cost, boolean fits, String text, List<Plan.Item> items) {
+    }
+
+    public Offer {
+        choices = List.copyOf(choices);
+    }
+
+    /** The choice of this kind, or null if it isn't offered. */
+    public Choice choice(Kind kind) {
+        return choices.stream().filter(c -> c.kind() == kind).findFirst().orElse(null);
+    }
+
+    static Offer of(Steward steward, Action action, long units, String settings) {
+        String resource = action.resource();
+        steward.recheckIfOld(resource);
+        synchronized (steward) {
+            Steward.Now n = steward.now(resource);
+            Steward.Estimate all = steward.estimate(action, units, settings);
+            String amount = prefix(all.text()) + all.cost() + " " + n.unit();
+            List<Choice> choices = new ArrayList<>();
+            if (all.fits()) {
+                choices.add(new Choice(Kind.ALL, units, all.cost(), true, all.text(), List.of()));
+            } else if (action.upTo() || action.mode() == Action.Mode.STEP_BY_STEP) {
+                long fit = mostThatFit(steward, action, units, settings, all.left());
+                if (fit > 0) {
+                    long cost = steward.planned(action, fit, settings);
+                    choices.add(new Choice(Kind.WHAT_FITS, fit, cost, true,
+                            fit + " of the " + units + " · " + cost + " " + n.unit(), List.of()));
+                }
+            }
+            choices.add(notNow(n, steward.allowance(resource).period()));
+            String why = why(steward, n, action.priority(), all.fits(), all.cost(), all.left(), amount, resource);
+            return new Offer(why != null, why, why != null ? choices : choices.subList(0, 1));
+        }
+    }
+
+    static Offer of(Steward steward, Plan plan, String resource) {
+        steward.recheckIfOld(resource);
+        synchronized (steward) {
+            Steward.Now n = steward.now(resource);
+            Plan.Total total = plan.total();
+            List<Choice> choices = new ArrayList<>();
+            if (total.fits()) {
+                choices.add(new Choice(Kind.ALL, 0, total.cost(), true, total.text(), plan.items()));
+            } else if (total.optional() > 0 && total.cost() - total.optional() <= total.available()) {
+                long cost = total.cost() - total.optional();
+                List<Plan.Item> important = plan.items().stream().filter(i -> i.action().priority() != Priority.OPTIONAL).toList();
+                choices.add(new Choice(Kind.IMPORTANT_ONLY, 0, cost, true,
+                        "Only the important parts: " + cost + " " + n.unit(), important));
+            }
+            choices.add(notNow(n, steward.allowance(resource).period()));
+            String why = total.fits()
+                    ? why(steward, n, Priority.NORMAL, true, total.cost(), total.available(), total.cost() + " " + n.unit(), resource)
+                    : total.text();
+            return new Offer(why != null, why, why != null ? choices : choices.subList(0, 1));
+        }
+    }
+
+    /** Why to ask, or null not to: it doesn't fit, it crosses a priority's line, or it's a big share of what's left. */
+    private static String why(Steward steward, Steward.Now n, Priority priority, boolean fits, long cost, long can,
+                              String amount, String resource) {
+        if (!fits) {
+            return amount + " needed, " + can + " left" + (priority == Priority.OPTIONAL ? " for optional work" : "");
+        }
+        if (priority == Priority.ESSENTIAL && cost > n.left() - n.reserve()) {
+            return amount + " would use some of the " + n.reserve() + " kept spare";
+        }
+        long optionalCan = steward.available(resource, Priority.OPTIONAL);
+        if (priority != Priority.OPTIONAL && optionalCan > 0 && cost > optionalCan) {
+            long line = n.left() - optionalCan;
+            return amount + " would leave " + (n.left() - cost) + ", below the " + line + " optional work stops at";
+        }
+        if (cost > steward.allowance(resource).askAbove() * can) {
+            return amount + " is " + Math.round(cost * 100.0 / can) + "% of the " + can + " left";
+        }
+        return null;
+    }
+
+    /** The most units whose cost fits in what's left (0 if none): costs only grow with units. */
+    private static long mostThatFit(Steward steward, Action action, long units, String settings, long can) {
+        long low = 0, high = units - 1;
+        while (low < high) {
+            long mid = (low + high + 1) / 2;
+            if (steward.planned(action, mid, settings) <= can) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return low;
+    }
+
+    /** Not now, with when the limit starts again: "00:00 UTC" for a day's, "1 Jan 00:00 UTC" for a month's. */
+    private static Choice notNow(Steward.Now n, Allowance.Period period) {
+        Instant reset = n.resetsAt();
+        String when = reset == null ? null
+                : DateTimeFormatter.ofPattern(period == Allowance.Period.DAY ? "HH:mm" : "d MMM HH:mm").withZone(ZoneOffset.UTC).format(reset) + " UTC";
+        return new Choice(Kind.NOT_NOW, 0, 0, true, when == null ? "Not now" : "Not now: starts again at " + when, List.of());
+    }
+
+    /** "about " or "up to " from an estimate's line, or nothing. */
+    private static String prefix(String text) {
+        return text.startsWith("about ") ? "about " : text.startsWith("up to ") ? "up to " : "";
+    }
+}

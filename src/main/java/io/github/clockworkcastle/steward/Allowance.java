@@ -76,6 +76,14 @@ public interface Allowance {
         return Duration.ofMinutes(15);
     }
 
+    /**
+     * Before work, ask the person first when it costs more than this share of what's left at its priority (default
+     * 0.1: 10%; 0 asks every time). It's also asked when the work doesn't fit, or would cross a priority's line (Offer).
+     */
+    default double askAbove() {
+        return 0.1;
+    }
+
     /** What one usage check costs, counted each time it's asked (default 0: most usage endpoints are free). */
     default long usageCost() {
         return 0;

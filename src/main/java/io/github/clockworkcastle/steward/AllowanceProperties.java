@@ -15,9 +15,11 @@ import java.time.Duration;
  *       reserve: 50
  *       headers: x-ratelimit     # or ietf, ietf-structured, none; or left-header, limit-header, used-header, cost-header
  *       pace: 10/minute          # or 2/second
+ *       ask-above: 0.1           # ask the person before work costing more than 10% of what's left (0: always)
  * </pre>
  */
 public record AllowanceProperties(String label, String unit, Long limit, Allowance.Period period, Long reserve,
                                   Double optionalFloor, String headers, String leftHeader, String limitHeader,
-                                  String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter) {
+                                  String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
+                                  Double askAbove) {
 }

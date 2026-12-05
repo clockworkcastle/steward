@@ -363,19 +363,13 @@ public class Steward {
         }
     }
 
-    /**
-     * What a run of an action is likely to cost: the average of its last 10 runs under these settings once there are
-     * 3, else its declared cost for these units.
-     */
+    /** What a run is likely to cost: the average of its last 10 runs under these settings once there are 3, else declared. */
     public synchronized long likely(Action action, long units, String settings) {
         allowance(action.resource());
         return learnt.likely(action, units, settings);
     }
 
-    /**
-     * The most a run of an action has cost lately: the highest of its last 10 runs under these settings once there are
-     * 3, else its declared cost for these units. For a cautious check ("does a busy one fit?").
-     */
+    /** The most a run has cost lately (the highest of its last 10 once there are 3, else declared): "does a busy one fit?" */
     public synchronized long most(Action action, long units, String settings) {
         allowance(action.resource());
         return learnt.most(action, units, settings);
@@ -422,6 +416,14 @@ public class Steward {
         return new Room(times, each, can, about + times + " more (" + each + " " + n.unit() + " each, " + can + " left)");
     }
 
+    /**
+     * Before work that costs: whether to ask the person first, why, and their choices (Offer). It holds nothing: the
+     * chosen work is checked again when it runs.
+     */
+    public Offer offer(Action action, long units, String settings) {
+        return Offer.of(this, action, units, settings);
+    }
+
     /** A plan of actions on this API, to add up before they run. */
     public Plan plan(String resource) {
         recheckIfOld(resource);
@@ -466,7 +468,7 @@ public class Steward {
     }
 
     /** Asks the usage check first, outside the lock, when the API's own number is older than the re-check time. */
-    private void recheckIfOld(String resource) {
+    void recheckIfOld(String resource) {
         Allowance a = allowance(resource);
         Instant heard;
         synchronized (this) {
@@ -571,7 +573,7 @@ public class Steward {
 
     // ---------------------------------------------------------------- inside
 
-    private Allowance allowance(String resource) {
+    Allowance allowance(String resource) {
         Allowance a = allowances.get(resource);
         if (a == null) {
             throw new IllegalArgumentException("No allowance declared for " + resource);

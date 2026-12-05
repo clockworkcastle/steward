@@ -36,7 +36,8 @@ estimated (asks too often for 5-call jobs).
 **Choices.** `ALL` only when it fits. `WHAT_FITS` only for an "up to" or step-by-step action, when some but not all
 units fit: the most units whose cost fits (by the declared cost per unit, or the learnt one). `IMPORTANT_ONLY` only
 for a plan with optional items, when the rest fits. `NOT_NOW` always, with the reset: "Not now: starts again at
-00:00 UTC". Texts are number-first like `estimate`'s.
+00:00 UTC". Texts are number-first like `estimate`'s; "what fits" says "20 of the 40 · 20 calls" (Steward doesn't know the app's word
+for a unit; the app has `units()` for its own).
 
 **Nothing reserved.** An offer is a snapshot; the chosen run goes through `run`/`check` as any other and can still be
 refused, with its reason. *Instead of:* a token that holds the calls (holds them for someone who may never click;
