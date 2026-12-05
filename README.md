@@ -27,7 +27,7 @@ For example:
 
 **On every call, by itself.** A call is one request to the API.
 
-| | |
+| When | Steward |
 |---|---|
 | Before it's sent | checks there's enough left at its priority; if not, refuses it and says why |
 | After the answer | takes the API's own count from it |
@@ -35,7 +35,7 @@ For example:
 
 **For your app's jobs, when you ask.** A job is work made of several calls: fetching fixtures, following a match.
 
-| | |
+| When | Steward |
 |---|---|
 | Before it starts | estimates its cost and whether it fits ("about 132 calls, 6 more fit today"), or adds several up ("309 calls · fits · 593 to spare") |
 | Before costly work | says whether to ask the person first, and offers what fits if the whole job won't |
