@@ -14,20 +14,22 @@ Steward is a lightweight Java library for managing the usage of strictly limited
 
 #### Use cases
 
-- **Stay within a free API tier**, often 1,000 or fewer requests a day.
-- **Keep a free database plan** within its limit on reads and writes.
-- **Cap AI token usage** at a monthly allowance, or a budget you set.
-- **Stop a billed service** before you start paying, or before it gets too expensive.
+- Stay within a free API tier, often 1,000 or fewer requests a day.
+- Keep a free database plan within its limit on reads and writes.
+- Cap AI token usage at a monthly allowance, or a budget you set.
+- Stop a billed service before you start paying, or before it gets too expensive.
 
 #### Features
 
-- **[Priorities](#keep-calls-for-important-work):** less important work stops first when a limit runs low.
-- **[In sync](#where-left-comes-from):** what's left, taken from the resource's own answers, so it matches the provider.
-- **[Estimates](#show-the-cost-before-spending):** what work will cost before it runs, and whether it fits.
-- **[Ask first](#ask-before-spending):** when to check with the person, and a smaller job if the whole won't fit.
-- **[Learnt costs](#learn-what-work-really-costs):** estimates improve from real runs.
-- **[Spare capacity](#fetch-only-when-its-worth-it):** lets background work use what would otherwise go unused.
-- **[Caching](#fetch-only-when-its-worth-it):** works with your cache; an answer from it uses none of the limit.
+| Feature | What it does |
+|---|---|
+| [Priorities](#keep-calls-for-important-work) | Less important work stops first when a limit runs low |
+| [In sync](#where-left-comes-from) | What's left matches the provider's own count |
+| [Estimates](#show-the-cost-before-spending) | What work will cost before it runs, and if it fits |
+| [Ask first](#ask-before-spending) | Checks with the person; offers a smaller job |
+| [Learnt costs](#learn-what-work-really-costs) | Estimates improve from real runs |
+| [Spare capacity](#fetch-only-when-its-worth-it) | Background work uses what would go unused |
+| [Caching](#fetch-only-when-its-worth-it) | A cached answer uses none of the limit |
 
 ### What it isn't
 
