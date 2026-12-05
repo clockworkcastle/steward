@@ -40,13 +40,13 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 ### How it works
 
-On every call, by itself (a call is one request to the API):
+On every call, Steward:
 
-| When | Steward |
-|---|---|
-| Before it's sent | checks there's enough left at its priority; if not, refuses it and says why |
-| After the answer | takes the API's own count from it |
-| When the limit runs low | stops less important work first: **optional** work at 30% left (configurable), **normal** work at the reserve; **essential** work may spend everything |
+1. **Checks** there's enough left at the call's priority. If not, it refuses the call and says why: nothing is sent.
+2. **Counts** it, taking the resource's own count from the answer.
+
+When a limit runs low, less important work stops first: optional work at 30% left (configurable), then normal work at
+the reserve. Essential work may spend everything.
 
 One call, from your code to the API and back:
 
