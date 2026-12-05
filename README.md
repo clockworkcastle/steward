@@ -10,9 +10,7 @@
 
 ### What it is
 
-Steward is a lightweight Java library for managing the usage of strictly limited resources.
-
-Use it to:
+Steward is a lightweight Java library for managing the usage of strictly limited resources. Use it to:
 
 - Stay within a free API tier, often restricted to a small number of requests a day or a month.
 - Keep a free database plan within its limit on reads and writes.
@@ -21,9 +19,7 @@ Use it to:
 
 ### What it isn't
 
-Steward isn't a gateway or a rate limiter.
-
-Don't use it to:
+Steward isn't a gateway or a rate limiter. Don't use it to:
 
 - Protect your own API from too many requests. Use a gateway, such as Spring Cloud Gateway.
 - Cap how fast your code calls something, per second or minute. Use a rate limiter, such as
