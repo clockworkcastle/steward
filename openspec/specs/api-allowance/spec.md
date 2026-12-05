@@ -139,7 +139,7 @@ Checked by: `PaceTest`
 
 #### Scenario: Too long to wait
 - **WHEN** an API allows 1 call a minute, waiting at most 10 s, and the second call comes 15 s after the first
-- **THEN** it's refused: "Too fast: 1 calls a minute, the next can go in 45 s"
+- **THEN** it's refused: "Too fast: 1 call a minute, the next can go in 45 s"
 
 ### Requirement: Tables made by Steward or the app
 Steward SHALL make its tables at start-up if they aren't there, unless `steward.create-tables` is false (the app's
@@ -204,7 +204,7 @@ Checked by: `ActionsTest`
 
 #### Scenario: Running low part-way
 - **WHEN** a step-by-step feed starts with 3 calls left above the reserve
-- **THEN** it makes 3 calls and stops with "Stopped: 1 calls needed, 0 left (50 kept spare) until it resets"
+- **THEN** it makes 3 calls and stops with "Stopped: 1 call needed, 0 left (50 kept spare) until it resets"
 
 ### Requirement: Measured costs
 What each finished run of an action spent (its guarded calls and spends) SHALL be recorded against its settings,
@@ -258,7 +258,7 @@ Checked by: `SpendsTest`
 
 #### Scenario: Three reads a day
 - **WHEN** a method costing 1 and one costing 2 have been called on an allowance of 3 reads a day
-- **THEN** the next call is refused before it runs: "1 reads needed, 0 left until it resets"
+- **THEN** the next call is refused before it runs: "1 read needed, 0 left until it resets"
 
 ### Requirement: Metrics and an endpoint
 In an app with Micrometer, Steward SHALL publish each allowance's left, spent, limit, available per priority,

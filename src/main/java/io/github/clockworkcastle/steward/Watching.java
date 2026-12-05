@@ -140,7 +140,7 @@ final class Watching {
         if (w.costs.size() >= DRIFT_SEEN && off >= DRIFT_SEEN) {
             long real = Math.round(w.costs.stream().mapToLong(c -> c[1]).average().orElse(0));
             long declared = Math.round(w.costs.stream().mapToLong(c -> c[0]).average().orElse(0));
-            out.add(new Steward.Warning("Possibly calls cost about " + real + " " + a.unit() + " each lately, not " + declared
+            out.add(new Steward.Warning("Possibly calls cost about " + Units.of(real, a.unit()) + " each lately, not " + declared
                     + " as declared.", false));
         }
         w.actionCosts.values().stream().sorted().forEach(text -> out.add(new Steward.Warning(text, false)));

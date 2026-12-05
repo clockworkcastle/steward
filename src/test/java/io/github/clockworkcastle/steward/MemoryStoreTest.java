@@ -38,7 +38,7 @@ class MemoryStoreTest {
         assertThat(steward.available("scores-api", Priority.NORMAL)).isEqualTo(950);       // the rest goes on as before
         assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).containsExactly(UNSURE);
         assertThatThrownBy(() -> steward.check("scores-api", 1, Priority.OPTIONAL))
-                .hasMessage("1 calls needed, 0 left for optional work (it waits for the API's count after a restart) until it resets");
+                .hasMessage("1 call needed, 0 left for optional work (it waits for the API's count after a restart) until it resets");
 
         steward.answered("scores-api", Map.of("X-RateLimit-Remaining", "700")::get, 1);     // the first answer says it
         assertThat(steward.now("scores-api").left()).isEqualTo(700);

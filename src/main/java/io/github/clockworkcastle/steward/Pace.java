@@ -36,6 +36,6 @@ public record Pace(int calls, Duration per, Duration longestWait) {
     public String text() {
         String window = per.equals(Duration.ofSeconds(1)) ? "a second" : per.equals(Duration.ofMinutes(1)) ? "a minute"
                 : "every " + per.toSeconds() + " s";
-        return calls + " calls " + window;
+        return Units.of(calls, "calls") + " " + window;
     }
 }

@@ -49,7 +49,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         synchronized (steward) {
             Steward.Now n = steward.now(resource);
             Steward.Estimate all = steward.estimate(action, units, settings);
-            String amount = prefix(all.text()) + all.cost() + " " + n.unit();
+            String amount = prefix(all.text()) + Units.of(all.cost(), n.unit());
             List<Choice> choices = new ArrayList<>();
             if (all.fits()) {
                 choices.add(new Choice(Kind.ALL, units, all.cost(), true, all.text(), List.of()));
@@ -58,7 +58,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
                 if (fit > 0) {
                     long cost = steward.planned(action, fit, settings);
                     choices.add(new Choice(Kind.WHAT_FITS, fit, cost, true,
-                            fit + " of the " + units + " · " + cost + " " + n.unit(), List.of()));
+                            fit + " of the " + units + " · " + Units.of(cost, n.unit()), List.of()));
                 }
             }
             choices.add(notNow(n, steward.allowance(resource).period()));
@@ -79,11 +79,11 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
                 long cost = total.cost() - total.optional();
                 List<Plan.Item> important = plan.items().stream().filter(i -> i.action().priority() != Priority.OPTIONAL).toList();
                 choices.add(new Choice(Kind.IMPORTANT_ONLY, 0, cost, true,
-                        "Only the important parts: " + cost + " " + n.unit(), important));
+                        "Only the important parts: " + Units.of(cost, n.unit()), important));
             }
             choices.add(notNow(n, steward.allowance(resource).period()));
             String why = total.fits()
-                    ? why(steward, n, Priority.NORMAL, true, total.cost(), total.available(), total.cost() + " " + n.unit(), resource)
+                    ? why(steward, n, Priority.NORMAL, true, total.cost(), total.available(), Units.of(total.cost(), n.unit()), resource)
                     : total.text();
             return new Offer(why != null, why, why != null ? choices : choices.subList(0, 1));
         }

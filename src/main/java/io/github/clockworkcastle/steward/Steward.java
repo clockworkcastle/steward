@@ -199,7 +199,7 @@ public class Steward {
                 case OPTIONAL -> unsure.contains(resource) ? " for optional work (it waits for the API's count after a restart)"
                         : " for optional work (it stops below " + Math.round(allowance(resource).optionalFloor() * 100) + "%)";
             };
-            throw refuse(resource, cost + " " + n.unit() + " needed, " + can + " left" + held + " until it resets");
+            throw refuse(resource, Units.of(cost, n.unit()) + " needed, " + can + " left" + held + " until it resets");
         }
     }
 
@@ -389,7 +389,7 @@ public class Steward {
         Now n = now(action.resource());
         long can = available(action.resource(), action.priority());
         long cost = planned(action, units, settings);
-        String amount = (learnt.learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + cost + " " + n.unit();
+        String amount = (learnt.learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + Units.of(cost, n.unit());
         boolean fits = cost <= can;
         return new Estimate(fits, cost, can, line(amount, fits, can));
     }
@@ -409,11 +409,11 @@ public class Steward {
         long can = available(action.resource(), action.priority());
         long each = planned(action, units, settings);
         if (each <= 0) {
-            return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + can + " " + n.unit() + " left)");
+            return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + Units.of(can, n.unit()) + " left)");
         }
         long times = can / each;
         String about = learnt.learnt(action, settings) ? "about " : action.upTo() ? "at least " : "";
-        return new Room(times, each, can, about + times + " more (" + each + " " + n.unit() + " each, " + can + " left)");
+        return new Room(times, each, can, about + times + " more (" + Units.of(each, n.unit()) + " each, " + can + " left)");
     }
 
     /**
@@ -541,7 +541,7 @@ public class Steward {
         Now n = now(resource);
         long can = available(resource, priority());
         boolean fits = cost <= can;
-        return new Estimate(fits, cost, can, line(cost + " " + n.unit(), fits, can));
+        return new Estimate(fits, cost, can, line(Units.of(cost, n.unit()), fits, can));
     }
 
     /** A cost line, number first: "12 calls · 538 left", or "600 calls needed, 538 left until it resets". */
@@ -566,9 +566,9 @@ public class Steward {
                 && Duration.between(clock.instant(), n.resetsAt()).compareTo(a.period().length().dividedBy(10)) <= 0;
         boolean plenty = n.left() >= n.limit() / 2;
         if (cost > can) {
-            return new Affordable(false, cost + " " + n.unit() + " needed, " + can + " left at this priority", false);
+            return new Affordable(false, Units.of(cost, n.unit()) + " needed, " + can + " left at this priority", false);
         }
-        return new Affordable(true, cost + " " + n.unit() + " · " + can + " left", near && plenty);
+        return new Affordable(true, Units.of(cost, n.unit()) + " · " + can + " left", near && plenty);
     }
 
     // ---------------------------------------------------------------- inside

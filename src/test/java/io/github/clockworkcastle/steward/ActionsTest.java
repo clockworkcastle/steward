@@ -80,7 +80,7 @@ class ActionsTest {
 
         assertThat(ran.finished()).isFalse();
         assertThat(ran.spent()).isEqualTo(3);
-        assertThat(ran.stopped()).isEqualTo("Stopped: 1 calls needed, 0 left (50 kept spare) until it resets");
+        assertThat(ran.stopped()).isEqualTo("Stopped: 1 call needed, 0 left (50 kept spare) until it resets");
         assertThat(steward.likely(FEED, 10, "every 2 min")).isEqualTo(30);                // a stopped run isn't learnt from
     }
 

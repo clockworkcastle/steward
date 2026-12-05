@@ -69,7 +69,7 @@ public final class Plan {
         long canOptional = steward.available(resource, Priority.OPTIONAL);
         boolean optionalFits = optional <= canOptional;
         boolean fits = now <= can && later <= nextPeriod && optionalFits;
-        String text = now + " " + n.unit() + " · " + (now <= can ? "fits · " + (can - now) + " to spare" : (now - can) + " short");
+        String text = Units.of(now, n.unit()) + " · " + (now <= can ? "fits · " + (can - now) + " to spare" : (now - can) + " short");
         if (!optionalFits) {
             text += " · " + optional + " of it optional, " + canOptional + " left for optional work";
         }

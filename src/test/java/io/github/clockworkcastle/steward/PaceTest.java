@@ -51,7 +51,7 @@ class PaceTest {
         clock.now = clock.now.plusSeconds(15);
         assertThatThrownBy(() -> steward.spend("scores-api", 1, () -> "second"))
                 .isInstanceOf(Steward.Refused.class)
-                .hasMessage("Too fast: 1 calls a minute, the next can go in 45 s");
+                .hasMessage("Too fast: 1 call a minute, the next can go in 45 s");
         assertThat(steward.now("scores-api").spent()).isEqualTo(1);                    // the refused one spent nothing
     }
 

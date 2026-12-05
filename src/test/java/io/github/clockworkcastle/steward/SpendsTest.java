@@ -76,7 +76,7 @@ class SpendsTest {
             departures.fullDay("York");                                                // costs 2: none left
             assertThatThrownBy(() -> departures.board("Leeds"))
                     .isInstanceOf(Steward.Refused.class)
-                    .hasMessage("1 reads needed, 0 left until it resets");
+                    .hasMessage("1 read needed, 0 left until it resets");
             assertThat(departures.queries()).isEqualTo(2);                               // refused before it ran
             assertThat(steward.refusals("football-db")).isEqualTo(2);                     // the optional one too
         });
