@@ -39,14 +39,14 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 ### How it works
 
-On every call, Steward:
+On every call:
 
-1. **Checks** there's enough left at the call's priority, asking the usage check first if the resource's count is old.
-   If not, it refuses the call and says why.
-2. **Waits** for a free slot, if the resource also has a speed limit.
-3. **Sends** the request, untouched.
-4. **Counts** it from the answer: the resource's own count, or the declared cost. A call the resource refused isn't
-   counted, and anything that doesn't add up becomes a warning.
+1. **Check** – is there enough left at the call's priority? It asks the usage check first if the resource's count is
+   old, and refuses the call, saying why, if not.
+2. **Wait** – for a free slot, if the resource also has a speed limit.
+3. **Send** – the request, untouched.
+4. **Count** – from the answer: the resource's own count, or the declared cost. A refused call isn't counted, and
+   anything that doesn't add up becomes a warning.
 
 When a limit runs low, less important work stops first: optional work at 30% left (configurable), then normal work at
 the reserve. Essential work may spend everything.
