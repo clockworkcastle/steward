@@ -10,16 +10,23 @@
 
 ### What it is
 
-Steward is a lightweight Java library for managing the usage of strictly limited resources.
+Steward is a lightweight Java library for managing the usage of strictly limited resources. Use it to:
 
-#### Use cases
-
-- Stay within a free API tier, often 1,000 or fewer requests a day.
+- Stay within a free API tier, often a highly restricted number of requests a day or month.
 - Keep a free database plan within its limit on reads and writes.
 - Cap AI token usage at a monthly allowance, or a budget you set.
 - Stop a billed service before you start paying, or before it gets too expensive.
 
-#### Features
+### What it isn't
+
+- **Not a limit on calls coming in to your server:** that's a gateway's job (Spring Cloud Gateway, for one).
+- **Not a speed limit:** for calls a second or a minute, use a rate limiter such as
+  [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for a day's or a month's worth.
+- **Not shared between machines:** one app, one count.
+
+Known gaps in what it does: [Limitations](#limitations).
+
+### Features
 
 - **[Priorities](#keep-calls-for-important-work):** less important work stops first when a limit runs low.
 - **[In sync](#where-left-comes-from):** what's left matches the provider's own count.
@@ -28,17 +35,6 @@ Steward is a lightweight Java library for managing the usage of strictly limited
 - **[Learnt costs](#learn-what-work-really-costs):** estimates improve from real runs.
 - **[Spare capacity](#fetch-only-when-its-worth-it):** background work uses what would otherwise go unused.
 - **[Caching](#fetch-only-when-its-worth-it):** a cached answer uses none of the limit.
-
-### What it isn't
-
-- **Not a limit on calls coming in to your server.** Protecting your own API from too many requests is a gateway's
-  job (Spring Cloud Gateway's request rate limiter, for one).
-- **Not a speed limit.** To cap how fast your code calls something (so many a second or a minute), use a rate
-  limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
-  month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
-- **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
-
-Known gaps in what it does: [Limitations](#limitations).
 
 ### How it works
 
