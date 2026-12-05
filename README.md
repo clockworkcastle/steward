@@ -78,15 +78,15 @@ Every example in these docs is one football app using a made-up **Football Score
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
   works the same.
 
-| Endpoint | Gives | Costs | The app keeps it |
-|---|---|---|---|
-| `GET /fixtures/{league}` | this week's fixtures | 1 call | in a cache, for an hour |
-| `GET /results/{league}?season=&page=` | a season's results, a page at a time | 1 call a page | in its own table: a past season never changes |
-| `GET /teams/{id}/squad` | a team's players | 1 call | in a cache, for a week |
-| `GET /matches/{id}/live` | a live match's score and minute | 1 call | not kept: it's live |
-| `GET /matches/{id}/stats` | a live match's stats | 1 call | not kept |
-| `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each | not kept |
-| `GET /usage` | calls left today | free | Steward reads it |
+| Endpoint | Gives | Costs |
+|---|---|---|
+| `GET /fixtures/{league}` | this week's fixtures | 1 call |
+| `GET /results/{league}?season=&page=` | a season's results, a page at a time | 1 call a page |
+| `GET /teams/{id}/squad` | a team's players | 1 call |
+| `GET /matches/{id}/live` | a live match's score and minute | 1 call |
+| `GET /matches/{id}/stats` | a live match's stats | 1 call |
+| `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
+| `GET /usage` | calls left today | free |
 
 ---
 
