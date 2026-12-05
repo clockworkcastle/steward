@@ -1,6 +1,6 @@
 <h1><img src="docs/logo.svg" alt="Steward" height="96"></h1>
 
-*Keeps the provisions and decides how they're shared out.* Part of [Clockwork Castle](https://github.com/clockworkcastle).
+*In a castle, the steward kept the provisions and decided how they were shared out.* Part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [Set up](#set-up)<br>
 **Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
@@ -10,32 +10,25 @@
 
 ### What it is
 
-Steward is a lightweight Java library that shares out usage limits. It spends each one on what matters most: when
-it runs low, only important work goes on. And before work starts, it adds up what it will cost (a page that makes 5
-API calls, or a whole day's jobs) and says whether it fits.
+A usage limit doesn't know which of your work matters: once it runs out, an API refuses whatever call comes next, or
+keeps going and bills you. Steward is a lightweight Java library that spends your usage limits on what matters most.
+When a limit runs low, only important work goes ahead (a page someone is waiting for, not a background backfill). And
+before work starts, it estimates what it will cost and tells you whether it fits.
 
 For example:
 
 - **API calls:** free tiers can be very restrictive, such as 1,000 calls a day.
-- **Database reads:** a free plan's limit on reads or writes a month.
+- **Database reads:** free plans limit reads or writes a month.
 - **AI tokens:** a monthly allowance, or a spending cap you set yourself.
 - **Billed APIs and services:** a free allowance, then billed per use (Google Maps Platform, for one). Stop before
   the bill starts, or at a budget you choose.
-
-*Why the name?* In a castle, the steward kept the provisions and decided how they were shared out.
-
-### The problem
-
-A usage limit doesn't know which of your work matters. An API answers every call until the allowance runs out, then
-refuses the next one, whatever it is, or keeps going and bills you. So work that could have waited can use up what
-important work needed later. And you only find out what a job cost after it has run.
 
 ### What Steward does
 
 | When | Steward |
 |---|---|
 | Before a call | checks there's enough left at the call's priority; if not, refuses it and says why (nothing is sent) |
-| Running low | stops work by priority: **optional** work at 30% left, **normal** work at the reserve, and **essential** work may spend everything ([Keep calls for important work](#keep-calls-for-important-work)) |
+| Running low | stops work by priority: **optional** work at 30% left (configurable), **normal** work at the reserve, and **essential** work may spend everything |
 | After a call | takes the API's own count from its answer |
 | Before a job | estimates it before anything is sent: "about 132 calls, 6 more fit today" |
 | Before a day's work | adds the jobs up: "309 calls · fits · 593 to spare" |
@@ -71,6 +64,8 @@ sequenceDiagram
   limiter such as [Bucket4j](https://github.com/bucket4j/bucket4j). Steward is for what's left over a day or a
   month (it keeps an API's speed limit too, if it has one: [Rate limits](#rate-limits)).
 - **One app, one count.** It doesn't share one allowance between several copies of your app on different machines.
+
+Known gaps in what it does: [Limitations](#limitations).
 
 The examples use one made-up football API, introduced in [Set up](#set-up).
 
