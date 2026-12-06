@@ -168,13 +168,14 @@ Then [set it up](#set-up): next, declare an [allowance](#allowances) for each AP
 
 ## Set up
 
-Three steps, using the football app from [Example](#example). In a Spring Boot app, adding the jar gives you a
+Four steps, using the football app from [Example](#example). In a Spring Boot app, adding the jar gives you a
 `Steward` bean (with its tables made in your database, or kept in memory if there isn't one): ask for it in a
 constructor, like any other bean.
 
 1. **[Allowances](#allowances)** – tell Steward about each API's limit.
-2. **[HTTP client](#http-client)** – connect it once, and every call is checked and counted.
-3. **[Refused calls](#refused-calls)** – what your app does when there isn't enough left.
+2. **[Usage headers](#usage-headers)** – let Steward read what's left from the API's answers, so its count matches.
+3. **[HTTP client](#http-client)** – connect it once, and every call is checked and counted.
+4. **[Refused calls](#refused-calls)** – what your app does when there isn't enough left.
 
 For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
 Not using Spring? See [Without Spring](#without-spring).
@@ -229,8 +230,6 @@ what's left (`usage()`), and which refusals mean it's used up (`usedUp`):
     }
 ```
 
-Declaring the same name both ways stops the app at start-up.
-
 #### Every option
 
 Only the name, `limit` and `period` are required.
@@ -242,8 +241,8 @@ Only the name, `limit` and `period` are required.
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | required |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | 0 |
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
-| `headers` | `headers()` | where its answers say what's left: `x-ratelimit`, `ietf`, `ietf-structured` ([below](#usage-headers)) | none: Steward counts |
-| `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)` | the API's own header names ([below](#its-own-header-names)) | none |
+| `headers` | `headers()` | where its answers say what's left: `x-ratelimit`, `ietf`, `ietf-structured` ([Usage headers](#usage-headers)) | none: Steward counts |
+| `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)` | the API's own header names ([Usage headers](#its-own-header-names)) | none |
 | `charges` | `charges()` | which answers cost, when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` ([Which answers cost](#which-answers-cost)) | `always` |
 | `pace` | `pace()` | a speed limit too, e.g. `10/minute` ([Rate limits](#rate-limits)) | none |
 | `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
@@ -254,23 +253,42 @@ Only the name, `limit` and `period` are required.
 | – | `usageCost()` | what one usage check costs, counted each time | 0 |
 | – | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
-#### Usage headers
+Declaring the same name both ways stops the app at start-up.
+
+### Usage headers
 
 Many APIs say in every answer how much is left, in its HTTP headers. Steward reads them, so its count matches the
-API's. Check your API's documentation for which it sends:
+API's. Without them, Steward counts each call itself, which can drift from the API's count
+([Where "left" comes from](#where-left-comes-from)).
 
-- **`Headers.X_RATELIMIT`** – `X-RateLimit-Remaining`, `-Limit`, `-Reset`. A convention many APIs follow (GitHub's,
-  for one), not a formal standard.
-- **`Headers.IETF_STRUCTURED`** – `RateLimit: "default";r=15;t=23`, the IETF's draft standard in its current form.
-- **`Headers.IETF`** – `RateLimit-Remaining`, `-Limit`, `-Reset`, the draft's earlier form.
-- **`Headers.left(...)`** – its own names (below).
-- **`Headers.NONE`** (default) – nothing: Steward counts each call itself.
+#### Which headers
+
+Check your API's documentation for which it sends, and set `headers` on its [allowance](#allowances):
+
+| In `application.yaml` | In a class | What the API sends |
+|---|---|---|
+| `x-ratelimit` | `Headers.X_RATELIMIT` | `X-RateLimit-Remaining`, `-Limit`, `-Reset`: a convention many APIs follow (GitHub's, for one), not a formal standard |
+| `ietf-structured` | `Headers.IETF_STRUCTURED` | `RateLimit: "default";r=15;t=23`: the IETF's draft standard in its current form |
+| `ietf` | `Headers.IETF` | `RateLimit-Remaining`, `-Limit`, `-Reset`: the draft's earlier form |
+| `none` (default) | `Headers.NONE` | nothing: Steward counts each call itself |
 
 Name the headers for the **day's or month's** allowance, not a per-minute limit's ([Rate limits](#rate-limits)).
 
 #### Its own header names
 
-Name each one it sends; every part is optional:
+An API with its own names: name each one it sends. Every part is optional:
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      left-header: x-calls-left    # what's left
+      limit-header: x-calls-limit  # the limit
+      used-header: x-calls-used    # or what's used: limit = left + used
+      cost-header: x-call-cost     # what this one call cost
+```
+
+Or in a class, which can also read when it starts again:
 
 ```java
 public Headers headers() {
@@ -767,7 +785,7 @@ doesn't send usage headers.
 
 Steward takes what's left from the best source it has:
 
-- **Usage headers** (the example sends them) – every answer says what's left, and Steward keeps that number, whatever
+- **[Usage headers](#usage-headers)** (the example sends them) – every answer says what's left, and Steward keeps that number, whatever
   the API charged for the call. After each call, Steward's count is the API's.
 - **No headers** – Steward counts each call itself, from the declared cost and `charges()` (below). That's a guess at
   how the API counts, and it can drift ([When the count can drift](#when-the-count-can-drift)).
