@@ -173,13 +173,8 @@ Spring Boot, the jar already gives you a `Steward` bean: ask for it in any const
 
 1. **[Allowances](#allowances)** – how much you may use of each API.
 2. **[Usage headers](#usage-headers)** – read what's left from the API's answers.
-3. **[HTTP client](#http-client)** – connect it once.
+3. **[Clients](#clients)** – connect whatever makes the calls, once.
 4. **[Refused calls](#refused-calls)** – what happens when there isn't enough left.
-
-Then, only if you need them:
-
-- **[Other clients](#other-clients)** – Java's own `HttpClient`, a vendor's SDK, `WebClient`.
-- **[Any method: @Spends](#any-method-spends)** – check and count any Spring bean's method.
 
 Not using Spring? Declare your allowance [as a plain Java class](#as-a-plain-java-class); the rest is the same.
 
@@ -252,7 +247,7 @@ store.createTable();                                              //   new Memor
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
 
-The other steps work the same, with Java's own `HttpClient` ([Other clients](#other-clients)). Without Spring there's
+The other steps work the same, with [Java's own `HttpClient`](#javas-httpclient). Without Spring there's
 no `application.yaml`, `@Spends`, 503 or Actuator endpoint ([Limitations](#limitations)).
 
 #### Options
@@ -341,10 +336,14 @@ steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.r
 An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#as-a-spring-bean)), or
 Steward counts the calls itself.
 
-### HTTP client
+### Clients
 
-Add Steward to your `RestClient` once. It watches the calls **your app makes** (not calls coming in to it): every
-request is checked before it's sent, and every answer is read after.
+Connect whatever makes the calls, once. Steward watches the calls **your app makes** (not calls coming in to it):
+each is checked before it runs, and counted after.
+
+#### RestClient
+
+Add Steward to the client once:
 
 ```java
 RestClient scores = restClientBuilder
@@ -354,8 +353,37 @@ RestClient scores = restClientBuilder
 scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
 ```
 
-Using Java's own `HttpClient`, or another client? See [Other clients](#other-clients). (Steward 0.1 called this
-`StewardGuard`; that name still works until 1.0.)
+(Steward 0.1 called this `StewardGuard`; that name still works until 1.0.)
+
+#### Java's HttpClient
+
+Wrap it once. It's still an `HttpClient`, and every request is checked and counted, `sendAsync` too:
+
+```java
+HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
+```
+
+#### Any other client
+
+A vendor's SDK, `WebClient`, Jersey, OkHttp, or something that isn't an API at all (a database, an AI model): wrap
+each call in `spend`. The cost can come from the answer, such as the rows read:
+
+```java
+Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
+
+List<Result> rows = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // up to 100: the rows read
+```
+
+#### Any method: @Spends
+
+Put `@Spends` on a Spring bean's method, and every call to it is checked and counted. It works on a repository, an
+email sender, an AI client. A call that throws spends nothing.
+
+```java
+@Spends(resource = "scores-api", cost = 1)
+public Fixtures fixtures(String league) { ... }
+```
 
 ### Refused calls
 
@@ -377,34 +405,6 @@ Retry-After: 3600
 Content-Type: application/problem+json
 
 {"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 left (50 kept spare) until it resets"}
-```
-
-### Other clients
-
-Anything that isn't a `RestClient`:
-
-- **Java's own `HttpClient`** (`java.net.http`) – wrap it once. It's still an `HttpClient`, and every request is
-  checked and counted, `sendAsync` too.
-- **Any other client** (a vendor's SDK, `WebClient`, Jersey, OkHttp) – wrap each call in `spend`.
-- **Not an API** (a database, an AI model) – `spend` too. The cost can come from the answer, such as the rows read.
-
-```java
-HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
-scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
-
-Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // GET /fixtures/PL: checked, run, counted
-
-List<Result> rows = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // up to 100: the rows read
-```
-
-### Any method: @Spends
-
-Put `@Spends` on a Spring bean's method, and every call to it is checked and counted, as the HTTP client is. It works
-on a repository, an email sender, an AI client. A call that throws spends nothing.
-
-```java
-@Spends(resource = "scores-api", cost = 1)
-public Fixtures fixtures(String league) { ... }
 ```
 
 ## Usage
