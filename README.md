@@ -326,7 +326,7 @@ up.
 
 #### Not In A Header
 
-Some APIs say what's left in the answer's body instead. The interceptor can't see the body, so pass the numbers on
+Some APIs say what's left in the response body instead. The interceptor can't see the body, so pass the numbers on
 yourself; Steward treats them exactly like headers:
 
 ```java
