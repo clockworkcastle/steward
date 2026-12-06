@@ -28,6 +28,29 @@
   not); `breakdown.answer(steward)` gives the action's priority, the unit, how many are due, their order and the due
   ones' cost. No calls, nothing held. Spring apps' `Breakdown` beans are on `/actuator/steward/{resource}/{action}`.
 
+## 0.3.1 (5 December 2026)
+
+- **What Fits for a plan:** a plan's parts in order, optional ones last, each cut down where it can be.
+
+## 0.3.0 (5 December 2026)
+
+- **Ask first:** `steward.offer(...)` and `plan.offer(...)` say whether to ask the person before spending, why, and
+  the choices (a smaller job if the whole won't fit).
+- "1 call needed", not "1 calls": a number is written with its unit.
+
+## 0.2.0 (4 December 2026)
+
+- **Any Java app:** Spring's dependencies are optional; `JdbcAllowanceStore` on plain JDBC; `AllowanceHttpClient`
+  wraps the JDK's `HttpClient`.
+- **`AllowanceInterceptor`** for Spring's `RestClient`. It was called `StewardGuard` in 0.1; that name still works
+  until 1.0.
+- **Allowances in `application.yaml`**, as well as classes.
+- **Re-checked when old:** the usage check is asked again once the API's number is older than `recheckAfter()`, and
+  a check's own cost is counted.
+- **The API's refusals put the count right**, and a jump in the API's count is reported as a warning.
+- **A refused call answers 503** by itself in a Spring web app, with a Problem Detail and `Retry-After`.
+- **`@Spends`** takes a resource, a cost and its own priority.
+
 ## 0.1.0 (4 December 2026)
 
 The first release. Steward manages an app's limited resources and priorities: API calls, database reads, AI tokens

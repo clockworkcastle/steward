@@ -364,8 +364,6 @@ RestClient scores = restClientBuilder
 scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
 ```
 
-(Steward 0.1 called this `StewardGuard`; that name still works until 1.0.)
-
 #### Java's HttpClient
 
 Wrap it once. It's still an `HttpClient`, and every request is checked and counted, `sendAsync` too:
