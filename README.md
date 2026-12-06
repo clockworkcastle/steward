@@ -946,11 +946,15 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanc
 steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ```
 
-## Configuration
+## Reference
+
+What to look up: every option, every warning, what Steward doesn't do, and projects that use it.
+
+### Configuration
 
 Every option in one place: each allowance's, as a class or in `application.yaml`, then the app's.
 
-### Each allowance
+#### Each allowance
 
 An allowance is a class of yours (a bean, in a Spring app) that implements `Allowance` and overrides what it needs.
 Only `resource`, `limit` and `period` are required; the rest have defaults. Here's the Football Scores API with every
@@ -1017,7 +1021,7 @@ What each one does:
 | `perUser()` | pooled: each person's ceiling and its period, e.g. 50 a day | none |
 | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
-### In application.yaml
+#### In application.yaml
 
 A simple allowance needs no class. Under `steward.allowances`, by its name; here's the one above, every option shown:
 
@@ -1045,7 +1049,7 @@ Instead of `headers`, an API's own header names: `left-header`, `limit-header`, 
 usage check and `usedUp` need code, so an allowance with them is a bean. A name declared both ways stops the app at
 start-up.
 
-### The app
+#### The app
 
 In a Spring Boot app's `application.yaml`:
 
@@ -1056,7 +1060,7 @@ In a Spring Boot app's `application.yaml`:
 | `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
 | `steward.pooled.user-from-principal` | run each web request as its signed-in user (pooled allowances) | `false` |
 
-## Warnings
+### Warnings
 
 Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
 sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
@@ -1085,7 +1089,7 @@ API said.
 | "At this rate it runs out around 24 Dec, 7 days before it resets." | spending faster than the allowance lasts (once a tenth of the period has gone) | spend less, or a bigger plan |
 | "Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for." | the allowance keeps running out (3 or more of the last 7 periods) | a plan of about that size, or less work; it counts what was refused, so it may be a little low |
 
-## Limitations
+### Limitations
 
 Where Steward falls short, and what to do about it:
 
@@ -1104,7 +1108,7 @@ Where Steward falls short, and what to do about it:
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
-## Example projects
+### Example projects
 
 Real projects that use Steward:
 
