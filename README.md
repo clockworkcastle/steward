@@ -169,7 +169,8 @@ Then [set it up](#set-up): next, declare an [allowance](#allowances) for each AP
 ## Set up
 
 After [installing](#install), set up these four steps, and every call your app makes is checked and counted. In
-Spring Boot, the jar already gives you a `Steward` bean: ask for it in any constructor. The examples use the football app from [Example](#example).
+Spring Boot, the jar already gives you a `Steward` bean: ask for it in any constructor. The examples here use the
+[Football App Example](#example).
 
 1. **[Allowances](#allowances)** – how much you may use of each API.
 2. **[Usage headers](#usage-headers)** – read what's left from the API's answers.
