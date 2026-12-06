@@ -39,7 +39,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
   started work keeping its credits.
 - **[Learnt Costs](#learnt-costs)** – estimates improve from real runs.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
-- **[Caching](#caching)** – a cached answer uses none of the limit.
+- **[Caching](#caching)** – a cached response uses none of the limit.
 
 ### How It Works
 
@@ -49,7 +49,7 @@ On every call:
    old, and refuses the call, saying why, if not.
 2. **Wait** – for a free slot, if the resource also has a speed limit.
 3. **Send** – the request, untouched.
-4. **Count** – from the answer: the resource's own count, or the declared cost. A refused call isn't counted, and
+4. **Count** – from the response: the resource's own count, or the declared cost. A refused call isn't counted, and
    anything that doesn't add up becomes a warning.
 
 When a limit runs low, less important work stops first: optional work at 30% left (configurable), then normal work at
@@ -66,9 +66,9 @@ sequenceDiagram
     S->>S: enough left at this priority?
     alt yes
         S->>API: the request
-        API-->>S: the answer + X-RateLimit-Remaining: 587
+        API-->>S: the response + X-RateLimit-Remaining: 587
         S->>S: keep 587 (the API's own count)
-        S-->>App: the answer
+        S-->>App: the response
     else no
         S-->>App: Steward.Refused: "1 call needed, 0 left until it resets"
     end
@@ -93,7 +93,7 @@ flowchart LR
     Store[("Your database<br/>Steward's tables")]
     Ops["Metrics and<br/>/actuator/steward"]
     Work --> Guard --> API
-    API -- "the answer and its own count" --> Guard
+    API -- "the response and its own count" --> Guard
     Guard --> Allow
     Work --> Before
     Before --> Screens
@@ -106,8 +106,8 @@ flowchart LR
     Watch --> Ops
 ```
 
-- **Guard** – every call through your HTTP client (or `@Spends`, or `spend`) is checked before it's sent and counted
-  from the answer ([Set Up](#set-up)).
+- **Guard** – every call through a connected client (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
+  before it's sent and counted from the response ([Clients](#clients)).
 - **Allowances** – what each API gives, what's kept spare, which work stops first, and in a pooled allowance each
   person's share ([Priorities](#priorities), [Pooled Allowances](#pooled-allowances)).
 - **Before work** – what it will cost, whether it fits, what to offer the person, and which calls it's made of
@@ -121,7 +121,7 @@ flowchart LR
 Every example in these docs is one football app calling an external API: a made-up **Football Scores API**, free for
 1,000 calls a day.
 
-- **Its answers** carry `X-RateLimit-*` headers saying what's left.
+- **Its responses** carry `X-RateLimit-*` headers saying what's left.
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
   works the same.
 
@@ -195,7 +195,7 @@ steward:
       limit: 1000                # a day: the fallback until the API says its own
       period: day                # starts again at midnight UTC
       reserve: 50                # only essential work may spend these
-      headers: x-ratelimit       # where its answers say what's left
+      headers: x-ratelimit       # where its responses say what's left
 ```
 
 #### As A Spring Bean
@@ -210,7 +210,7 @@ class ScoresAllowance implements Allowance {
     public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its answers say what's left
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's left
 }
 ```
 
@@ -226,7 +226,7 @@ class ScoresAllowance implements Allowance {
     public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its answers say what's left
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's left
 }
 
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
@@ -239,7 +239,7 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint ([Limitations](#limit
 
 <!-- /tabs -->
 
-`headers` is where the API's answers say what's left, so Steward's count matches the API's. Check which your API
+`headers` is where the API's responses say what's left, so Steward's count matches the API's. Check which your API
 sends in [Usage Headers](#usage-headers).
 
 #### Options
@@ -253,9 +253,9 @@ Only the name, `limit` and `period` are required.
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | required |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | 0 |
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
-| `headers` | `headers()` | where its answers say what's left: `x-ratelimit`, `ietf`, `ietf-structured` ([Usage Headers](#usage-headers)) | none: Steward counts |
+| `headers` | `headers()` | where its responses say what's left: `x-ratelimit`, `ietf`, `ietf-structured` ([Usage Headers](#usage-headers)) | none: Steward counts |
 | `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)` | the API's own header names ([Usage Headers](#its-own-header-names)) | none |
-| `charges` | `charges()` | which answers cost, when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` ([Which Answers Cost](#which-answers-cost)) | `always` |
+| `charges` | `charges()` | which responses cost, when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` ([Which Responses Cost](#which-responses-cost)) | `always` |
 | `pace` | `pace()` | a speed limit too, e.g. `10/minute` ([Rate Limits](#rate-limits)) | none |
 | `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
 | `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's left ([Ask First](#ask-first)) | 0.1 (10%) |
@@ -263,12 +263,12 @@ Only the name, `limit` and `period` are required.
 | `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | none |
 | – | `usage()` | how to ask the API's own count ([Where "Left" Comes From](#where-left-comes-from)) | none |
 | – | `usageCost()` | what one usage check costs, counted each time | 0 |
-| – | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
+| – | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
 
 ### Usage Headers
 
-Many APIs say in every answer how much is left, in its HTTP headers. Steward reads them, so its count matches the
+Many APIs say in every response how much is left, in its HTTP headers. Steward reads them, so its count matches the
 API's. Without them, Steward counts each call itself, which can drift from the API's count
 ([Where "Left" Comes From](#where-left-comes-from)).
 
@@ -334,7 +334,7 @@ Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtur
 steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
-An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#options)), or
+An API that says nothing in its responses can still have a usage endpoint ([`usage()`](#options)), or
 Steward counts the calls itself.
 
 ### Clients
@@ -368,7 +368,7 @@ scores.send(request, BodyHandlers.ofString());                            // che
 #### Any Other Client
 
 A vendor's SDK, `WebClient`, Jersey, OkHttp, or something that isn't an API at all (a database, an AI model): wrap
-each call in `spend`. The cost can come from the answer, such as the rows read:
+each call in `spend`. The cost can come from the response, such as the rows read:
 
 ```java
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
@@ -395,7 +395,7 @@ sent. Its message says why, and `retryAfter()` says when it could go (the reset,
 1 call needed, 0 left (50 kept spare) until it resets
 ```
 
-- **In a web request** – nothing to write. Steward answers `503 Service Unavailable`, with the reason as a Problem
+- **In a web request** – nothing to write. Steward responds with `503 Service Unavailable`, with the reason as a Problem
   Detail (RFC 9457) and a `Retry-After`, so the page can show it. A handler of your own for `Steward.Refused` (or
   `IllegalStateException`) wins.
 - **In a background job** – catch it, and log it or try again after `retryAfter()`.
@@ -655,13 +655,13 @@ if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset 
 
 ### Caching
 
-The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it answers never reaches
+The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it serves never reaches
 Steward or the API, so it costs nothing.
 
 ```mermaid
 flowchart LR
     A[Your code] --> C{"In your cache?"}
-    C -->|yes| R[The saved answer: no call]
+    C -->|yes| R[The saved response: no call]
     C -->|no| S{"Steward: enough left?"}
     S -->|yes| API[The API: counted] --> K[Saved in the cache]
     S -->|no| X[Refused, with the reason]
@@ -675,7 +675,7 @@ Where to keep what you fetch is your app's choice; Steward works with any of the
 | `@Cacheable` with Redis ([Spring Boot's caching docs](https://docs.spring.io/spring-boot/reference/io/caching.html)) | Yes | the same, shared by several copies of the app |
 | Your own database tables | Yes | past seasons' results: they never change |
 
-With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved answer:
+With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved response:
 
 ```java
 @Cacheable("fixtures")
@@ -769,9 +769,9 @@ doesn't send usage headers.
 
 Steward takes what's left from the best source it has:
 
-- **[Usage Headers](#usage-headers)** (the example sends them) – every answer says what's left, and Steward keeps that number, whatever
+- **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's left, and Steward keeps that number, whatever
   the API charged for the call. After each call, Steward's count is the API's.
-- **No headers** – Steward counts each call itself, from the declared cost and `charges()` (below). That's a guess at
+- **No headers** – Steward counts each call itself, from the declared cost and `charges()` ([Which Responses Cost](#which-responses-cost)). That's a guess at
   how the API counts, and it can drift ([When The Count Can Drift](#when-the-count-can-drift)).
 - **The usage check** (`usage()`, the example's `GET /usage`) – puts it right.
 
@@ -792,28 +792,28 @@ Steward asks the usage check:
 - **Before a decision** (a call, an estimate, how many more fit, spare capacity, a plan) – once the API's own number
   is older than `recheckAfter()`: 15 minutes by default.
 
-It never asks for a plain read (`now`, `all`, `available`), or while answers keep bringing the API's number. If the
+It never asks for a plain read (`now`, `all`, `available`), or while responses keep bringing the API's number. If the
 API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage check
 is free.
 
 The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
 check. Buy a bigger plan, and Steward follows the API.
 
-### Which Answers Cost
+### Which Responses Cost
 
-If the API says what a call cost (in its headers), Steward uses that. If not, every answer counts as the declared
-cost, unless you say which answers are free:
+If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as the declared
+cost, unless you say which responses are free:
 
 ```java
 public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 ```
 
-- **`ALWAYS`** (default) – every answer costs.
+- **`ALWAYS`** (default) – every response costs.
 - **`NOT_FOR_ERRORS`** – errors (4xx, 5xx) are free.
-- **`NOT_FOR_EMPTY`** – empty answers (204, or no body) are free.
-- **`ONLY_WITH_DATA`** – errors and empty answers are free.
+- **`NOT_FOR_EMPTY`** – empty responses (204, or no body) are free.
+- **`ONLY_WITH_DATA`** – errors and empty responses are free.
 
-When only your app can tell, count from the answer:
+When only your app can tell, count from the response:
 
 ```java
 steward.spend("scores-api", 1, () -> client.results(team), r -> r.isEmpty() ? 0 : 1);
@@ -823,11 +823,11 @@ A `429 Too Many Requests` never counts: the call was refused, not used.
 
 ### When The Count Can Drift
 
-Steward's count is only as good as what it can see. Where the number comes from after each answer:
+Steward's count is only as good as what it can see. Where the number comes from after each response:
 
 ```mermaid
 flowchart TD
-    A[An answer comes back] --> B{Usage headers?}
+    A[A response comes back] --> B{Usage headers?}
     B -->|yes| C["Keep the API's number<br/>(in sync)"]
     B -->|no| D["Count it ourselves:<br/>declared cost and charges()"]
     D --> E["A guess at how the API counts<br/>(can drift)"]
@@ -839,11 +839,11 @@ What can put it out of step, and what puts it right:
 
 | What happens | API sends usage headers | API sends none |
 |---|---|---|
-| The API doesn't charge for some answers (empty, errors, a free endpoint) | in sync: its header says so | drifts, unless `charges()` matches the API's rules |
-| A call made without Steward (no interceptor on that client) | put right by the next counted answer | put right by the next usage check |
-| Another app uses the same key | put right by the next answer, with a warning | put right by the next usage check |
+| The API doesn't charge for some responses (empty, errors, a free endpoint) | in sync: its header says so | drifts, unless `charges()` matches the API's rules |
+| A call made without Steward (no interceptor on that client) | put right by the next counted response | put right by the next usage check |
+| Another app uses the same key | put right by the next response, with a warning | put right by the next usage check |
 | The day or month starts again | in sync | Steward starts again at the declared period |
-| A restart, count kept in memory | the next answer, or the usage check at start-up | the usage check at start-up |
+| A restart, count kept in memory | the next response, or the usage check at start-up | the usage check at start-up |
 
 An API with neither usage headers nor a usage check can only be counted by Steward. Give it the right `charges()`,
 and keep its key to this app.
@@ -857,7 +857,7 @@ doesn't count the refused call, and puts its count right straight away:
 2. **Else from the usage check** – if there is one.
 3. **Else by sending nothing** – until the refusal's `Retry-After`, or the reset.
 
-Which answers mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
+Which responses mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
 minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says it differently names it:
 
 ```java
@@ -866,7 +866,7 @@ public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401
 
 ### A Jump In The Count
 
-When the API's count falls well beyond what Steward counted since its last answer (more than 10, or 5% of the
+When the API's count falls well beyond what Steward counted since its last response (more than 10, or 5% of the
 limit), Steward warns and logs it:
 
 ```
@@ -904,7 +904,8 @@ Where Steward keeps its count of what's been spent:
 - **[In Memory](#in-memory)** – nothing to set up, but a restart forgets.
 - **[Somewhere Else](#somewhere-else)** – Redis, a file, another service.
 
-In a Spring Boot app, pick with `steward.store` (`database` or `memory`). Without Spring, pass the store to `new Steward(...)`.
+In a Spring Boot app, pick with `steward.store` (`database` or `memory`). Without Spring, pass the store to `new Steward(...)`
+([As A Plain Java Class](#as-a-plain-java-class)).
 
 ### In Your Database
 
@@ -933,7 +934,7 @@ steward:
 
 A restart forgets what was spent, so:
 
-- **Steward catches up** from the API's next answer, or at start-up if the API has a usage check.
+- **Steward catches up** from the API's next response, or at start-up if the API has a usage check.
 - **Until then, optional work waits.** Normal and essential work go on.
 
 An API that says nothing about what's left is safest in the database.
@@ -1047,7 +1048,7 @@ API said.
 | "Possibly something else is using this key: …" | another program shares the key | give each program its own key |
 | "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
 | "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers | name the day's or month's headers |
-| "Not checked since the restart: …" | kept in memory, waiting for the API's count | nothing: it clears on the next answer |
+| "Not checked since the restart: …" | kept in memory, waiting for the API's count | nothing: it clears on the next response |
 | "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
 | "The API refused a call as its allowance is used up: nothing is sent until …" | the API said no ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | nothing: it clears at that time |
 | "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
@@ -1059,13 +1060,13 @@ API said.
 Where Steward falls short, and what to do about it:
 
 - **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
-  sends nothing, so no answer comes back with the new numbers. It catches up when the period resets, or sooner if the
+  sends nothing, so no response comes back with the new numbers. It catches up when the period resets, or sooner if the
   API has a usage check (asked again once its number is 15 minutes old).
 - **An API that never says its limit** – in its headers or a usage check. Then the limit you declare is all Steward
   knows. Don't hard-code it: put it in `application.yaml` (`steward.allowances.<name>.limit`) or let your app's
   settings change it, so a user who upgrades can say so.
 - **Several apps on one key** – each keeps its own count. With usage headers they stay close to the API's count,
-  since every answer brings it; without them, each only counts its own calls. Priorities apply within one app, not
+  since every response brings it; without them, each only counts its own calls. Priorities apply within one app, not
   across them. Give each app its own key where the API allows.
 - **Spring Boot gets the most** – in other Java apps, allowances are declared in code, a client other than Java's
   `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint
