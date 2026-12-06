@@ -185,3 +185,9 @@ question Steward could answer: only what's due when calls are tight, ahead of ti
 at the reset (as `useItOrLoseIt()` already spots), and perhaps running such refreshes itself. Steward stays a budget
 library: the cache still sits in front of it.
 
+
+## Warnings say "response" (small, not started)
+
+The docs now say "response" for what an API sends back. Two warnings still say "answer": "No usage headers read in
+the last 20 answers" and "…since its last answer" (`Watching`). Change their wording to match, with the tests that
+check them and the Warnings table in the README.
