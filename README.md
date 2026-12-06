@@ -178,7 +178,8 @@ Spring Boot, the jar already gives you a `Steward` bean: ask for it in any const
 
 An allowance is how much you may use of one API (or anything with a limit: database reads, AI tokens), such as 1,000
 calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
-or as a plain Java class. All three have the same [options](#options), except two that only a class can have.
+or as a plain Java class. All three have the same [options](#options), except the two that need code (asking
+the API what's left, and which refusals mean it's used up): only the Spring bean and the plain class can have those.
 
 <!-- tabs: on the docs site, these three are tabs -->
 
