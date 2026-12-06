@@ -775,10 +775,11 @@ steward:
   store: database
 ```
 
-Steward makes its two tables itself at start-up, if they aren't there:
+Steward makes its tables itself at start-up, if they aren't there:
 
 - **`steward_allowance`** – one row per allowance.
 - **`steward_run`** – what each run of an action cost, for learnt costs.
+- **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
 
 They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
@@ -913,6 +914,8 @@ class ScoresAllowance implements Allowance {
     public Duration recheckAfter() { return Duration.ofMinutes(15); }    // default
     public double askAbove()       { return 0.1; }                       // default: ask before 10% of what's left
     public long usageCost()        { return 0; }                         // default: GET /usage is free
+    public Mode mode()             { return Mode.INDIVIDUAL; }           // default: this app's own key (POOLED: shared)
+    public PerUser perUser()       { return null; }                      // default: none (pooled: e.g. new PerUser(50, Period.DAY))
 
     public boolean usedUp(int status, Long retryAfterSeconds) {         // default: a 429 with a long Retry-After
         return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
@@ -945,6 +948,8 @@ What each one does:
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
 | `askAbove()` | ask the person before work costing more than this share of what's left ([Ask first](#ask-first)) | 0.1 (10%) |
 | `usageCost()` | what one usage check costs, counted each time | 0 |
+| `mode()` | `INDIVIDUAL` (one person's or app's key) or `POOLED` (one key for everyone: [Pooled allowances](#pooled-allowances)) | `INDIVIDUAL` |
+| `perUser()` | pooled: each person's ceiling and its period, e.g. 50 a day | none |
 | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When the API refuses a call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
 ### In application.yaml
@@ -966,6 +971,9 @@ steward:
       pace: 10/minute          # or 2/second
       recheck-after: 15m
       ask-above: 0.1           # 0: ask the person every time
+      mode: individual         # or pooled
+      per-user-limit: 50       # pooled only: each person's ceiling...
+      per-user-period: day     # ...and how often it starts again (default: the allowance's period)
 ```
 
 Instead of `headers`, an API's own header names: `left-header`, `limit-header`, `used-header`, `cost-header`. The
@@ -981,6 +989,7 @@ In a Spring Boot app's `application.yaml`:
 | `steward.store` | `database` or `memory` ([Storage](#storage)) | the database, if there is one |
 | `steward.create-tables` | `false`: your own migrations make its tables | `true` |
 | `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
+| `steward.pooled.user-from-principal` | run each web request as its signed-in user (pooled allowances) | `false` |
 
 ## Warnings
 
