@@ -168,8 +168,8 @@ Then [set it up](#set-up): next, declare an [allowance](#allowances) for each AP
 
 ## Set up
 
-Four steps, and every call your app makes is checked and counted. In Spring Boot, the jar already gives you a
-`Steward` bean: ask for it in any constructor. The examples use the football app from [Example](#example).
+After [installing](#install), set up these four steps, and every call your app makes is checked and counted. In
+Spring Boot, the jar already gives you a `Steward` bean: ask for it in any constructor. The examples use the football app from [Example](#example).
 
 1. **[Allowances](#allowances)** – how much you may use of each API.
 2. **[Usage headers](#usage-headers)** – read what's left from the API's answers.
@@ -186,8 +186,7 @@ Then, only if you need them:
 ### Allowances
 
 An allowance is how much you may use of one API, such as 1,000 calls a day, and Steward checks every call against it.
-Declare one for each API straight after [installing](#install): in `application.yaml`, as a Spring bean or as a plain
-Java class. All three have the same [options](#options), except two that only a class can have.
+Declare one for each API: in `application.yaml`, as a Spring bean or as a plain Java class. All three have the same [options](#options), except two that only a class can have.
 
 #### In application.yaml
 
