@@ -168,17 +168,20 @@ Then [set it up](#set-up): next, declare an [allowance](#allowances) for each AP
 
 ## Set up
 
-Four steps, using the football app from [Example](#example). In a Spring Boot app, adding the jar gives you a
-`Steward` bean (with its tables made in your database, or kept in memory if there isn't one): ask for it in a
-constructor, like any other bean.
+Four steps, and every call your app makes is checked and counted. In Spring Boot, the jar already gives you a
+`Steward` bean: ask for it in any constructor. The examples use the football app from [Example](#example).
 
-1. **[Allowances](#allowances)** – tell Steward about each API's limit.
-2. **[Usage headers](#usage-headers)** – let Steward read what's left from the API's answers, so its count matches.
-3. **[HTTP client](#http-client)** – connect it once, and every call is checked and counted.
-4. **[Refused calls](#refused-calls)** – what your app does when there isn't enough left.
+1. **[Allowances](#allowances)** – how much you may use of each API.
+2. **[Usage headers](#usage-headers)** – read what's left from the API's answers.
+3. **[HTTP client](#http-client)** – connect it once.
+4. **[Refused calls](#refused-calls)** – what happens when there isn't enough left.
 
-For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
-Not using Spring? See [Without Spring](#without-spring).
+Then, only if you need them:
+
+- **[Other clients](#other-clients)** – Java's own `HttpClient`, a vendor's SDK, `WebClient`.
+- **[Any method: @Spends](#any-method-spends)** – check and count any Spring bean's method.
+- **[Databases, AI tokens and more](#databases-ai-tokens-and-more)** – anything with a limit, not just an API.
+- **[Without Spring](#without-spring)** – the same steps, wired by hand.
 
 ### Allowances
 
