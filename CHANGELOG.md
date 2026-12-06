@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (6 December 2026)
+
+- **What work calls (`Breakdown`):** an app lists the calls one declared action would make, each due or not (and why
+  not); `breakdown.answer(steward)` gives the action's priority, the unit, how many are due, their order and the due
+  ones' cost. No calls, nothing held. Spring apps' `Breakdown` beans are on `/actuator/steward/{resource}/{action}`.
+
 ## 0.1.0 (4 December 2026)
 
 The first release. Steward manages an app's limited resources and priorities: API calls, database reads, AI tokens

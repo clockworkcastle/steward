@@ -116,8 +116,8 @@ public class StewardAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        StewardEndpoint stewardEndpoint(Steward steward) {
-            return new StewardEndpoint(steward);
+        StewardEndpoint stewardEndpoint(Steward steward, ObjectProvider<Breakdown> breakdowns) {
+            return new StewardEndpoint(steward, breakdowns.orderedStream().toList());
         }
     }
 

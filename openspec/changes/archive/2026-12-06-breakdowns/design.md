@@ -13,8 +13,10 @@ Steward knows actions only when they're passed to it (`offer`, `run`, `plan`); i
 ## Decisions
 
 - **`public interface Breakdown { Action action(); List<Call> calls(); record Call(String label, String why, String
-  group, boolean due) {} static Breakdown of(Action, Supplier<List<Call>>) }`**: the action itself, so Steward knows
+  group, boolean due, String notDueBecause) {} static Breakdown of(Action, Supplier<List<Call>>) }`**: the action itself, so Steward knows
   its API, priority and cost without a registry.
+- **`default Answer answer(Steward)`** on `Breakdown`, not a `Steward` method: `Steward.java` is at 599 lines (the
+  family's 600-line rule).
 - **`Breakdown.Answer(String api, String action, Priority priority, String unit, int due, int total, String cost,
   List<Item> calls)`**, `Item(Integer order, String label, String why, String group, boolean due)`. `cost` from
   `Units`, the same words as an offer's line ("up to" for a ranged action).

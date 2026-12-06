@@ -33,6 +33,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Usage tracking](#usage-tracking)** – what's spent and left, in sync with the provider's own count.
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask first](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
+- **[What work calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
 - **[Learnt costs](#learnt-costs)** – estimates improve from real runs.
 - **[Spare capacity](#spare-capacity)** – background work uses what would otherwise go unused.
 - **[Caching](#caching)** – a cached answer uses none of the limit.
@@ -95,7 +96,7 @@ Every example in these docs is one football app calling an external API: a made-
 
 Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
 
-1. **Clone** – this repo, and check out the `v0.3.1` tag.
+1. **Clone** – this repo, and check out the `v0.4.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -108,7 +109,7 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    <dependency>
      <groupId>io.github.clockworkcastle</groupId>
      <artifactId>steward</artifactId>
-     <version>0.3.1</version>
+     <version>0.4.0</version>
    </dependency>
    ```
 
@@ -459,6 +460,34 @@ Match follow(@PathVariable long id, @RequestParam long units) {
 }
 ```
 
+### What work calls
+
+When a person wants to see what makes up a cost ("42 calls per squads refresh"), list the calls your work would make.
+Only your app knows them; Steward answers the rest: the action's priority, the unit, how many are due, their order and
+what the due ones cost. Showing it is your app's job.
+
+```java
+Breakdown squads = Breakdown.of(SQUADS, () -> teams.playingSoon().stream()
+        .map(t -> new Breakdown.Call(t.name() + " · squad", "players and their season stats", t.nextGameDay(),
+                t.squadIsOld(), t.squadIsOld() ? null : "saved after their last game"))
+        .toList());
+
+Breakdown.Answer a = squads.answer(steward);
+a.priority();   // NORMAL
+a.due();        // 2 (of a.total(): 3)
+a.cost();       // "up to 2 calls"
+a.calls();      // Brentford · squad (not due: saved after their last game), 1. Peterborough · squad, 2. Oxford · squad
+```
+
+- **In order** – list the calls in the order your work makes them. The due ones are numbered from 1 in that order,
+  which is the order What Fits cuts them in.
+- **Due or not** – a call that isn't due (what's saved is still current) is listed but not counted; say why with its
+  last argument, or leave it null.
+- **Nothing spent** – answering makes no calls and holds nothing.
+
+Declared as a Spring bean, a breakdown is also on the [Actuator endpoint](#actuator-endpoint) at
+`/actuator/steward/{resource}/{action}`.
+
 ### Runs
 
 Run work through Steward, so every call inside counts towards it and its real cost is learnt.
@@ -778,8 +807,9 @@ sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindT
 
 ### Actuator endpoint
 
-In an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, and `/actuator/steward/{resource}`
-one. It's read-only, and like any Actuator endpoint it's only served once you expose it:
+In an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, `/actuator/steward/{resource}`
+one, and `/actuator/steward/{resource}/{action}` the calls of an action your app declared a `Breakdown` bean for
+([What work calls](#what-work-calls); 404 when there's none). It's read-only, and like any Actuator endpoint it's only served once you expose it:
 
 ```yaml
 management:

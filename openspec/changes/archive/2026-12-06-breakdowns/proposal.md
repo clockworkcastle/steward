@@ -12,7 +12,7 @@ order What Fits cuts them in, how many are due) is the same for every app. Quart
 - **`Breakdown`**: an app's list of the calls one declared `Action` would make, in the order the work makes them
   (What Fits' order), each with a label, what it's for, an optional group and whether it's due now. A plain interface
   (or `Breakdown.of(action, supplier)`), declared as a Spring bean or passed in by hand.
-- **`steward.breakdown(Breakdown)`** answers `Breakdown.Answer`: the API, the action's name and priority, the unit
+- **`breakdown.answer(steward)`** (on `Breakdown`: `Steward.java` is at its 600-line limit) answers `Breakdown.Answer`: the API, the action's name and priority, the unit
   ("calls", "credits"), how many are due of how many, and each call with its place among the due ones (1, 2, ...;
   none when not due), plus a cost line for the due ones ("2 calls", "up to 3 calls" for a ranged action). No calls.
 - **Endpoint:** `GET /actuator/steward/{api}/{action}` answers the breakdown of a declared `Breakdown` bean (404
@@ -38,6 +38,6 @@ order What Fits cuts them in, how many are due) is the same for every app. Quart
 
 ## Impact
 
-- New `Breakdown.java`; `Steward.breakdown`; `StewardEndpoint` gains the two-selector read and takes the
+- New `Breakdown.java` (with `answer(steward)`); `StewardEndpoint` gains the two-selector read and takes the
   `Breakdown` beans (`StewardAutoConfiguration`). No new dependencies, nothing on the plain-Java path needs Spring.
 - README section, spec, `docs` changelog, pom 0.4.0, tag `v0.4.0`.
