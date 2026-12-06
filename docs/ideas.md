@@ -50,23 +50,38 @@ against. A setting per allowance would pick the mode.
 steward:
   allowances:
     goal-api:
-      mode: own-key        # each person runs the app with their own key (what Steward does today)
+      mode: individual     # each person runs the app with their own key (what Steward does today)
 ---
 steward:
   allowances:
     goal-api:
-      mode: shared         # one system key for everyone (a hosted app)
+      mode: pooled         # one system key for everyone (a hosted app)
+      per-user-limit: 1000 # a day; optional, pooled only: a ceiling, not a ration
       shares:
         rule: fair         # fixed | fair | tiers
-        per-user: 1000     # a day: a ceiling, not a ration
         borrow: true       # over your share while the pool has plenty
         shared-work: pool  # scheduled fetches charged to the pool
 ```
 
-- **Own key** (local apps, bring your own key): Steward protects one person's small allowance. Normal for apps people
+- **Individual** (local apps, bring your own key): Steward protects one person's small allowance. Normal for apps people
   download and run; each person is the vendor's customer, and the vendor's free terms are kept.
-- **Shared key** (hosted apps): one paid plan (usually a commercial one: free plans tend to forbid serving one key's
+- **Pooled** (hosted apps; "pooled" as in a pooled data plan: one allowance everyone draws from): one paid plan (usually a commercial one: free plans tend to forbid serving one key's
   data to many people) for everyone. Affordable because data the same for everyone is fetched once and read by all.
+
+### What Steward answers, what the UI shows
+
+Steward gives values; the app's template (Quartermaster) picks the words and colours.
+
+- **The mode:** `INDIVIDUAL` or `POOLED` in each allowance's usage answer (shown e.g. as "Mode: Individual" / "Mode:
+  Pooled", with an ⓘ line: "Individual: this API key is yours alone." / "Pooled: one key shared by everyone, with your
+  share shown separately.").
+- **Both numbers in pooled mode:** the pool's (limit, spent, left, reset) and, with a per-user limit, the user's share.
+- **Available to you:** what the user can actually do now = the smaller of what's left of their share and what the
+  pool can still give (after shared work and reservations). A per-user limit is a ceiling; it can't hand out what the
+  pool doesn't have (10 left of your share, 6 free in the pool: 6). The UI shows this number, never the share alone
+  and never its own arithmetic.
+- **The usage level** (Low / Medium / High, see below): for the pool in the owner's view, for the user's share in
+  theirs.
 
 ### How a shared key works in practice
 
