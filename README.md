@@ -164,8 +164,6 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 
 3. **Add** – it to your app, as above.
 
-Then [set it up](#set-up): next, declare an [allowance](#allowances) for each API.
-
 ## Set up
 
 After [installing](#install), set up these four steps, and every call your app makes is checked and counted. In
