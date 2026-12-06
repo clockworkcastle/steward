@@ -245,7 +245,7 @@ sends in [Usage Headers](#usage-headers).
 
 | In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
 |---|---|---|---|---|
-| (its name) | `resource()` | its name, used everywhere else | yes | – |
+| `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | no | the name; "calls" |
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
@@ -419,9 +419,9 @@ What the client and `spend` take.
 
 | In code | What it sets | Required | Default |
 |---|---|---|---|
-| `resource` (`"scores-api"`) | which allowance the calls spend | yes | – |
-| `cost` (`1`) | what each call costs, until the API says | yes | – |
-| `spend(..., cost)` (`List::size`, the tokens used) | the cost worked out from the response | no | the given cost |
+| `resource` | which allowance the calls spend (such as `"scores-api"`) | yes | – |
+| `cost` | what each call costs, until the API says (such as `1`) | yes | – |
+| `spend(resource, most, call, cost)` | the cost worked out from the response (such as `List::size`, the tokens used) | no | the given cost |
 
 #### Annotations
 
@@ -977,7 +977,7 @@ beside Steward.
 
 | In `application.yaml` | In a class | What it sets | Required | Default |
 |---|---|---|---|---|
-| `pace` (`10/minute`, `2/second`) | `pace()` (`Pace.perMinute(10)`) | a speed limit as well as the total | no | none |
+| `pace` | `pace()` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
 | – | `.waitingAtMost(Duration)` | the longest a call waits for a free slot | no | a minute |
 
 ## Storage
