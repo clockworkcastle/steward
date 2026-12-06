@@ -3,7 +3,7 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [Set up](#set-up)<br>
-**Guide:** [Using Steward](#using-steward) · [How calls are counted](#how-calls-are-counted) ·
+**Guide:** [Usage](#usage) · [How calls are counted](#how-calls-are-counted) ·
 [Rate limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **Reference:** [Configuration](#configuration) · [Warnings](#warnings) · [Limitations](#limitations) ·
 [Example projects](#example-projects)
@@ -335,7 +335,7 @@ HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward,
 ```
 
 Your allowance is the same class as in step 1, without `@Component`, and everything in
-[Using Steward](#using-steward) works the same. Only Spring Boot apps get:
+[Usage](#usage) works the same. Only Spring Boot apps get:
 
 - **Allowances in `application.yaml`**
 - **`@Spends`**
@@ -344,7 +344,7 @@ Your allowance is the same class as in step 1, without `@Component`, and everyth
 
 Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
-## Using Steward
+## Usage
 
 One part per feature, in the order of the list on the first page. The numbers are the football app part way
 through a day: 952 of its 1,000 calls left, 50 of them kept spare.
