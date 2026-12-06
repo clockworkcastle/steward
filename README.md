@@ -158,12 +158,32 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    </dependency>
    ```
 
-Then:
+### With Spring Boot
 
-- **Spring Boot 4** – you have a `Steward` bean, set up for you.
-- **Any other Java app** (plain Java, Dropwizard, Quarkus) – create it in a few lines: [Without Spring](#without-spring).
-  Steward's Spring dependencies are optional, so you get none of them.
-- **[Quartermaster](https://github.com/clockworkcastle/quartermaster)** – Steward is already included.
+Spring Boot 4 apps get a `Steward` bean, set up for you: go on to [Set up](#set-up).
+
+### Without Spring
+
+In plain Java, Dropwizard, Quarkus or any other Java app, Steward's Spring dependencies are optional, so you get none of
+them. Create the `Steward` yourself and keep it for the app's life:
+
+```java
+JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // any DataSource, or new MemoryAllowanceStore()
+saved.createTable();                                              // its tables, if they aren't there
+Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
+
+HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
+```
+
+Your allowance is the same class as in [Declare an allowance](#declare-an-allowance), without `@Component`, and
+everything in [Usage](#usage) works the same. Only Spring Boot apps get:
+
+- **Allowances in `application.yaml`**
+- **`@Spends`**
+- **The 503** for a refused call
+- **The Actuator endpoint**
+
+Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Set up
 
@@ -320,29 +340,6 @@ List<Result> results = steward.spend("football-db", 100, () -> repo.results(team
 
 The cost can come from the answer, as here: at most 100 is checked before it runs, and the rows read are counted.
 Priorities, actions, learnt costs and caching all work the same as for an API.
-
-### Without Spring
-
-In plain Java, Dropwizard, Quarkus or any other Java app, create the `Steward` yourself and keep it for the app's
-life:
-
-```java
-JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // any DataSource, or new MemoryAllowanceStore()
-saved.createTable();                                              // its two tables, if they aren't there
-Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
-
-HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
-```
-
-Your allowance is the same class as in step 1, without `@Component`, and everything in
-[Usage](#usage) works the same. Only Spring Boot apps get:
-
-- **Allowances in `application.yaml`**
-- **`@Spends`**
-- **The 503** for a refused call
-- **The Actuator endpoint**
-
-Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Usage
 
