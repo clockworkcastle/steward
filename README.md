@@ -394,9 +394,9 @@ email sender, an AI client. A call that throws spends nothing.
 public Fixtures fixtures(String league) { ... }
 ```
 
-#### Options
+#### Arguments
 
-The client, `spend` and `@Spends` take them in code.
+What the client, `spend` and `@Spends` take, in code.
 
 | In `application.yaml` | In code | What it sets | Default |
 |---|---|---|---|
@@ -1095,7 +1095,7 @@ management:
         include: steward
 ```
 
-### Options
+### Recommended Values
 
 | In `application.yaml` | In a class | What it sets | Default |
 |---|---|---|---|
@@ -1127,7 +1127,7 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 
 <!-- /tabs -->
 
-### Options
+### Recommended Values
 
 | In `application.yaml` | Without Spring | What it sets | Default |
 |---|---|---|---|
