@@ -30,7 +30,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 ### Features
 
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
-- **[Usage tracking](#usage-tracking)** – what's spent and left, in sync with the provider's own count.
+- **[Resource usage tracking](#resource-usage-tracking)** – what's spent and left, in sync with the provider's own count.
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask first](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What work calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
@@ -379,7 +379,7 @@ At 0 Steward stops, even for essential work. It doesn't send calls and wait for 
 APIs don't refuse past their free amount: they bill for it (Google Maps Platform, for one). The reserve and the 30%
 are set per allowance (`reserve()`, `optionalFloor()`: [Configuration](#configuration)).
 
-### Usage tracking
+### Resource usage tracking
 
 What's been spent, what's left and when it starts again: for a settings page, a status bar or a usage box.
 
