@@ -350,8 +350,6 @@ Connect whatever makes the calls, once. Steward watches the calls **your app mak
 each is checked before it runs, and counted after. In Spring Boot, `steward` below is the bean the jar gives you: ask
 for it in a constructor.
 
-Pick the tab for what makes your calls:
-
 <!-- tabs: on the docs site, these are tabs -->
 
 #### RestClient
