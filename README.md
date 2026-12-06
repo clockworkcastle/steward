@@ -182,12 +182,9 @@ Not using Spring? See [Without Spring](#without-spring).
 
 ### Allowances
 
-The first thing to do after [installing](#install). An allowance is how much you may use of one API: how many calls
-(or credits, tokens, rows read) and how often that starts again, such as 1,000 calls a day. Steward checks every call
-against it before it's sent, and counts it after.
-
-Declare one for each API you call, in `application.yaml`, as a Spring bean or as a plain Java class. All three give
-the same allowance, with the same [options](#options), except two that need code, so only a class has them.
+An allowance is how much you may use of one API, such as 1,000 calls a day, and Steward checks every call against it.
+Declare one for each API straight after [installing](#install): in `application.yaml`, as a Spring bean or as a plain
+Java class. All three have the same [options](#options), except two that only a class can have.
 
 #### In application.yaml
 
