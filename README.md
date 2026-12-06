@@ -166,14 +166,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 
 ## Set Up
 
-After [installing](#install), set up these four steps, and every call your app makes is checked and counted. In
+After [installing](#install), set up these three steps, and every call your app makes is checked and counted. In
 Spring Boot, the jar already gives you a `Steward` bean: ask for it in any constructor. The examples here use the
 [Football App Example](#example).
 
-1. **[Allowances](#allowances)** – how much you may use of each API.
-2. **[Usage Headers](#usage-headers)** – read what's left from the API's answers.
-3. **[Clients](#clients)** – connect whatever makes the calls, once.
-4. **[Refused Calls](#refused-calls)** – what happens when there isn't enough left.
+1. **[Allowances](#allowances)** – how much you may use of each API, and its [usage headers](#usage-headers).
+2. **[Clients](#clients)** – connect whatever makes the calls, once.
+3. **[Refused Calls](#refused-calls)** – what happens when there isn't enough left.
 
 ### Allowances
 
