@@ -182,8 +182,9 @@ Not using Spring? See [Without Spring](#without-spring).
 
 ### Allowances
 
-One per API: its name, its limit and how often the limit starts again. Declare it in `application.yaml` or as a
-class; both give the same allowance, with the same [options](#every-option).
+One per API: its name, its limit and how often the limit starts again. Declare it in `application.yaml`, as a
+Spring bean or as a plain Java class. Each gives the same allowance, with the same [options](#every-option), except two
+that need code, so only a class has them.
 
 #### In application.yaml
 
@@ -200,9 +201,9 @@ steward:
       headers: x-ratelimit       # where its answers say what's left
 ```
 
-#### As a class
+#### As a Spring bean
 
-The same allowance as a bean that implements `Allowance`, overriding what it needs:
+The same allowance as a class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
 
 ```java
 @Component
@@ -216,8 +217,8 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
-Use a class when you're [not using Spring](#without-spring), or for the two options that need code: asking the API
-what's left (`usage()`), and which refusals mean it's used up (`usedUp`):
+A class can also have the two options that need code: asking the API what's left (`usage()`), and which refusals
+mean it's used up (`usedUp`):
 
 ```java
     public Count usage() {                                     // GET /usage: what the API says is left
@@ -230,11 +231,26 @@ what's left (`usage()`), and which refusals mean it's used up (`usedUp`):
     }
 ```
 
+#### As a plain Java class
+
+[Without Spring](#without-spring), it's the same class without `@Component`. Pass it to Steward when you create it:
+
+```java
+class ScoresAllowance implements Allowance {
+    public String resource() { return "scores-api"; }
+    public long limit()      { return 1000; }
+    public Period period()   { return Period.DAY; }
+    // ...the rest as above
+}
+
+Steward steward = new Steward(List.of(new ScoresAllowance()), store);
+```
+
 #### Every option
 
 Only the name, `limit` and `period` are required.
 
-| In `application.yaml` | In a class | What it sets | Default |
+| In `application.yaml` | In a class (bean or plain) | What it sets | Default |
 |---|---|---|---|
 | (its name) | `resource()` | its name, used everywhere else | required |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API", "calls" or "credits" | the name; "calls" |
@@ -313,7 +329,7 @@ Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtur
 steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
-An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#as-a-class)), or
+An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#as-a-spring-bean)), or
 Steward counts the calls itself.
 
 ### HTTP client
