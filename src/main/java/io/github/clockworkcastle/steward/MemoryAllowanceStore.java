@@ -18,6 +18,7 @@ public class MemoryAllowanceStore implements AllowanceStore {
 
     private final Map<String, Row> rows = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> runs = new ConcurrentHashMap<>();
+    private final Map<String, ShareRow> shares = new ConcurrentHashMap<>();
 
     @Override
     public Optional<Row> read(String resource) {
@@ -49,6 +50,16 @@ public class MemoryAllowanceStore implements AllowanceStore {
         synchronized (latest) {
             return latest.stream().limit(count).toList();
         }
+    }
+
+    @Override
+    public Optional<ShareRow> readShare(String resource, String who) {
+        return Optional.ofNullable(shares.get(resource + "\n" + who));
+    }
+
+    @Override
+    public void writeShare(String resource, String who, ShareRow row) {
+        shares.put(resource + "\n" + who, row);
     }
 
     @Override

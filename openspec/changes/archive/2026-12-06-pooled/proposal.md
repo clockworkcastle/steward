@@ -20,7 +20,7 @@ usage level and the owner's warnings are 0.6, pacing and fair share later.
   period, in a new table.
 - **Available to you:** inside `as`, everything that asks what's available (checks, offers, What Fits, estimates,
   room, breakdowns) uses the smaller of what's left of that person's limit and what the pool can give at the work's
-  priority. A limit never gives out what the pool doesn't have. `steward.now(resource, user)` adds the person's
+  priority. A limit never gives out what the pool doesn't have. `steward.share(resource, user)` gives the person's
   share: limit, spent, left, reset and available to them.
 - **Refusals say which ran out:** "Your share: 50 of 50 used today, resets 00:00" or the pool's usual line.
 - **Reservations:** an action marked `.reserved()` holds its likely cost while it runs (a followed game), so other

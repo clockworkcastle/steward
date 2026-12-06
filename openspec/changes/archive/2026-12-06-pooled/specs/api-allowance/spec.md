@@ -4,7 +4,7 @@
 An allowance SHALL be `INDIVIDUAL` (the default, as before) or `POOLED`, from `Allowance.mode()` or
 `steward.allowances.<name>.mode`, and its usage answer SHALL say which.
 
-Checked by: no test yet
+Checked by: `PooledTest`
 
 #### Scenario: Default
 - **WHEN** an allowance declares no mode
@@ -18,7 +18,7 @@ Checked by: no test yet
 Inside `Steward.as(user, work)`, every guarded call SHALL count towards the pool and towards that user; outside any
 `as`, a call SHALL count towards the pool only.
 
-Checked by: no test yet
+Checked by: `PooledTest`
 
 #### Scenario: Shared work
 - **WHEN** a scheduled refresh spends 60 calls outside any `as`, then Anna spends 5 inside `as("anna")`
@@ -29,11 +29,11 @@ A pooled allowance MAY have a per-user limit with its own period. Inside `as(use
 smaller of what's left of the user's limit and what the pool can give at the work's priority; a refusal SHALL say
 whether the user's share or the pool ran out.
 
-Checked by: no test yet
+Checked by: `PooledTest`
 
 #### Scenario: The share runs out
 - **WHEN** Ben has a limit of 50 a day, has spent 50, and the pool has 60,000 left
-- **THEN** his next call is refused: "Your share: 50 of 50 used today, resets 00:00"
+- **THEN** his next call is refused: "Your share: 50 of 50 calls used today, resets 00:00 UTC"
 
 #### Scenario: The pool runs out first
 - **WHEN** Anna has 10 left of her 50 and the pool can give 6
@@ -43,7 +43,7 @@ Checked by: no test yet
 An action marked `.reserved()` SHALL hold its likely cost while it runs; other work SHALL NOT be able to spend what's
 held, the run SHALL spend from its hold, and what's left of it SHALL be released when the run ends.
 
-Checked by: no test yet
+Checked by: `HoldsTest`
 
 #### Scenario: Two games, credits for one
 - **WHEN** 100 credits are available, game 1 (reserved, likely 100) is running, and game 2 asks for 100

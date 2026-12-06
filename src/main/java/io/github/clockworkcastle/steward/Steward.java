@@ -25,12 +25,16 @@ public class Steward {
 
     /** An allowance now, with any warnings about it. */
     public record Now(String resource, String label, String unit, long limit, long spent, long left, long reserve,
-                      Instant resetsAt, Instant checkedAt, boolean fromApi, List<Warning> warnings) {
+                      Instant resetsAt, Instant checkedAt, boolean fromApi, List<Warning> warnings, Allowance.Mode mode) {
 
         /** What normal calls may still spend: left less the reserve (never below 0). */
         public long available() {
             return Math.max(0, left - reserve);
         }
+    }
+
+    /** One person's share of a pooled allowance: their ceiling, spent, left, its reset, and what's available to them now. */
+    public record Share(String user, long limit, long spent, long left, Instant resetsAt, long available) {
     }
 
     /** Something Steward noticed: certain when the API said it, else possible (inferred from a repeated pattern). */
@@ -85,6 +89,7 @@ public class Steward {
 
     private static final ScopedValue<Priority> PRIORITY = ScopedValue.newInstance();
     private static final ScopedValue<Run> RUN = ScopedValue.newInstance();
+    private static final ScopedValue<String> USER = ScopedValue.newInstance();
     
     /** An action running now, on an API: what it's spent so far (guarded calls and spends inside it add to it). */
     private record Run(String resource, AtomicLong spent) {
@@ -102,6 +107,9 @@ public class Steward {
     private final Pacer pacer;
     private final Rechecks rechecks;
     private final Learnt learnt;
+    private final Estimates estimates;
+    private final Shares shares;
+    private final Holds holds = new Holds();
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
     public Steward(List<Allowance> allowances, AllowanceStore saved) {
@@ -114,6 +122,9 @@ public class Steward {
             if (this.allowances.putIfAbsent(a.resource(), a) != null) {
                 throw new IllegalArgumentException("Two allowances are named " + a.resource());
             }
+            if (a.perUser() != null && a.mode() != Allowance.Mode.POOLED) {
+                throw new IllegalArgumentException(a.resource() + " has a per-user limit but isn't pooled (Allowance.mode)");
+            }
             if (!(a.optionalFloor() >= 0 && a.optionalFloor() <= 1)) {
                 throw new IllegalArgumentException(a.resource() + "'s optionalFloor is a share, from 0 to 1 (0.3 is 30%), not "
                         + a.optionalFloor());
@@ -124,6 +135,8 @@ public class Steward {
         this.pacer = new Pacer(clock);
         this.rechecks = new Rechecks(this, clock);
         this.learnt = new Learnt(saved);
+        this.estimates = new Estimates(this, learnt, clock);
+        this.shares = new Shares(saved, clock);
         if (!saved.keepsAcrossRestarts()) {
             unsure.addAll(this.allowances.keySet());
         }
@@ -139,6 +152,20 @@ public class Steward {
     /** The priority work is running at now (NORMAL outside Steward.at). */
     public static Priority priority() {
         return PRIORITY.isBound() ? PRIORITY.get() : Priority.NORMAL;
+    }
+
+    /**
+     * Runs work for a person (a pooled allowance's per-user limit): calls inside count towards the pool and them, and
+     * what's available inside is the smaller of what's left of their limit and what the pool can give. Work outside
+     * any {@code as} (scheduled fetches, data everyone reads) is the pool's only. Pass an id, never personal data.
+     */
+    public static <T> T as(String user, Supplier<T> work) {
+        return ScopedValue.where(USER, user).call(work::get);
+    }
+
+    /** Who work is running for now (null outside Steward.as). */
+    public static String user() {
+        return USER.isBound() ? USER.get() : null;
     }
 
     /** Which answers an API charges for (its allowance's Charges). */
@@ -159,7 +186,14 @@ public class Steward {
             case OPTIONAL -> unsure.contains(resource) ? n.left()
                     : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(resource).optionalFloor()));
         };
-        return Math.max(0, n.left() - floor);
+        long pool = Math.max(0, n.left() - floor - holds.heldByOthers(resource, RUN.isBound() ? RUN.get() : null));
+        Allowance a = allowance(resource);
+        return user() != null && Shares.limited(a) ? Math.min(pool, shares.left(a, user())) : pool;
+    }
+
+    /** A person's share of a pooled allowance now (IllegalArgumentException if it has no per-user limit). */
+    public synchronized Share share(String resource, String user) {
+        return ScopedValue.where(USER, (String) null).call(() -> shares.share(allowance(resource), user, available(resource, priority())));
     }
 
     // ---------------------------------------------------------------- the allowance now
@@ -174,7 +208,7 @@ public class Steward {
         Allowance a = allowance(resource);
         AllowanceStore.Row r = current(a);
         return new Now(resource, a.label(), a.unit(), limitOf(a, r), r.spent(), leftOf(a, r), a.reserve(), r.resetsAt(), r.checkedAt(),
-                r.left() != null && r.checkedAt() != null, watching.warnings(a, unsure.contains(resource), rechecks.failed(resource), clock.instant()));
+                r.left() != null && r.checkedAt() != null, watching.warnings(a, unsure.contains(resource), rechecks.failed(resource), clock.instant()), a.mode());
     }
 
     // ---------------------------------------------------------------- spending
@@ -199,6 +233,10 @@ public class Steward {
                 case OPTIONAL -> unsure.contains(resource) ? " for optional work (it waits for the API's count after a restart)"
                         : " for optional work (it stops below " + Math.round(allowance(resource).optionalFloor() * 100) + "%)";
             };
+            Allowance a = allowance(resource);
+            if (user() != null && Shares.limited(a) && shares.left(a, user()) < cost && shares.left(a, user()) == can) {
+                throw refuse(resource, shares.refusal(a, user()));      // their share ran out, not the pool
+            }
             throw refuse(resource, Units.of(cost, n.unit()) + " needed, " + can + " left" + held + " until it resets");
         }
     }
@@ -347,6 +385,9 @@ public class Steward {
         if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
             check(action.resource(), action.cost().total(units), action.priority());
         }
+        if (action.holds()) {
+            holds.hold(run, action.resource(), likely(action, units, settings), run.spent()::get);   // released below
+        }
         try {
             T result = ScopedValue.where(PRIORITY, action.priority()).where(RUN, run).call(work::get);
             synchronized (this) {
@@ -360,6 +401,8 @@ public class Steward {
                 throw low;
             }
             return new Ran<>(null, run.spent().get(), "Stopped: " + low.getMessage());
+        } finally {
+            holds.release(run);
         }
     }
 
@@ -382,16 +425,7 @@ public class Steward {
      */
     public Estimate estimate(Action action, long units, String settings) {
         recheckIfOld(action.resource());
-        return estimateNow(action, units, settings);
-    }
-
-    private synchronized Estimate estimateNow(Action action, long units, String settings) {
-        Now n = now(action.resource());
-        long can = available(action.resource(), action.priority());
-        long cost = planned(action, units, settings);
-        String amount = (learnt.learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + Units.of(cost, n.unit());
-        boolean fits = cost <= can;
-        return new Estimate(fits, cost, can, line(amount, fits, can));
+        return estimates.estimate(action, units, settings);
     }
 
     /**
@@ -401,19 +435,7 @@ public class Steward {
      */
     public Room room(Action action, long units, String settings) {
         recheckIfOld(action.resource());
-        return roomNow(action, units, settings);
-    }
-
-    private synchronized Room roomNow(Action action, long units, String settings) {
-        Now n = now(action.resource());
-        long can = available(action.resource(), action.priority());
-        long each = planned(action, units, settings);
-        if (each <= 0) {
-            return new Room(Long.MAX_VALUE, 0, can, "costs nothing (" + Units.of(can, n.unit()) + " left)");
-        }
-        long times = can / each;
-        String about = learnt.learnt(action, settings) ? "about " : action.upTo() ? "at least " : "";
-        return new Room(times, each, can, about + times + " more (" + Units.of(each, n.unit()) + " each, " + can + " left)");
+        return estimates.room(action, units, settings);
     }
 
     /**
@@ -435,10 +457,14 @@ public class Steward {
         return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.cost().total(units) : likely(action, units, settings);
     }
 
-    /** Adds a spend to the action running now, if it's on this API. */
-    private static void counted(String resource, long cost) {
+    /** Adds a spend to the action running now, if it's on this API, and to the person it's for (Steward.as). */
+    private void counted(String resource, long cost) {
         if (RUN.isBound() && RUN.get().resource().equals(resource)) {
             RUN.get().spent().addAndGet(cost);
+        }
+        Allowance a = allowance(resource);
+        if (user() != null && Shares.limited(a)) {
+            shares.add(a, user(), cost);
         }
     }
 
@@ -453,18 +479,12 @@ public class Steward {
      * or the reset. Not synchronised: the usage check may call the API.
      */
     public void refusedByApi(String resource, Function<String, String> header, Long retryAfterSeconds) {
-        Allowance a = allowance(resource);
-        if (Headers.number(Headers.value(header, a.headers().left())) != null) {
-            rateLimited(resource, header);                 // its own count: taken as it is
-            return;
-        }
-        if (rechecks.askNow(a)) {
-            return;                                        // the usage check said
-        }
-        synchronized (this) {
-            watching.of(resource).usedUpUntil = retryAfterSeconds != null ? clock.instant().plusSeconds(retryAfterSeconds)
-                    : current(a).resetsAt();
-        }
+        rechecks.refusedByApi(allowance(resource), header, retryAfterSeconds);
+    }
+
+    /** Sends nothing on this API until then (the API refused a call as used up; null: until the reset). */
+    synchronized void usedUpUntil(Allowance a, Instant until) {
+        watching.of(a.resource()).usedUpUntil = until != null ? until : current(a).resetsAt();
     }
 
     /** Asks the usage check first, outside the lock, when the API's own number is older than the re-check time. */
@@ -531,22 +551,13 @@ public class Steward {
 
     /** An answer's usage: what it spent and the allowance now. */
     public Usage usage(String resource, long spent) {
-        Now n = now(resource);
-        return new Usage(spent, n.left(), n.resetsAt());
+        return estimates.usage(resource, spent);
     }
 
     /** Whether an action costing this fits now at the current priority, and its cost line (number first). */
     public Estimate estimate(String resource, long cost) {
         recheckIfOld(resource);
-        Now n = now(resource);
-        long can = available(resource, priority());
-        boolean fits = cost <= can;
-        return new Estimate(fits, cost, can, line(Units.of(cost, n.unit()), fits, can));
-    }
-
-    /** A cost line, number first: "12 calls · 538 left", or "600 calls needed, 538 left until it resets". */
-    private static String line(String amount, boolean fits, long can) {
-        return fits ? amount + " · " + can + " left" : amount + " needed, " + can + " left until it resets";
+        return estimates.estimate(resource, cost);
     }
 
     /**
@@ -555,20 +566,7 @@ public class Steward {
      */
     public Affordable affordable(String resource, long cost, Priority priority) {
         recheckIfOld(resource);
-        return affordableNow(resource, cost, priority);
-    }
-
-    private synchronized Affordable affordableNow(String resource, long cost, Priority priority) {
-        Now n = now(resource);
-        long can = available(resource, priority);
-        Allowance a = allowance(resource);
-        boolean near = n.resetsAt() != null
-                && Duration.between(clock.instant(), n.resetsAt()).compareTo(a.period().length().dividedBy(10)) <= 0;
-        boolean plenty = n.left() >= n.limit() / 2;
-        if (cost > can) {
-            return new Affordable(false, Units.of(cost, n.unit()) + " needed, " + can + " left at this priority", false);
-        }
-        return new Affordable(true, Units.of(cost, n.unit()) + " · " + can + " left", near && plenty);
+        return estimates.affordable(resource, cost, priority);
     }
 
     // ---------------------------------------------------------------- inside

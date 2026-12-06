@@ -24,6 +24,19 @@ public interface AllowanceStore {
     /** What the latest runs of an action under these settings cost, newest first: at most {@code count}. */
     List<Long> recentRuns(String resource, String action, String settings, int count);
 
+    /** One person's spend on a pooled allowance this period (Steward.as). */
+    record ShareRow(long spent, Instant resetsAt) {
+    }
+
+    /** A person's share as last saved (default: none: a store that doesn't keep shares keeps them in memory only). */
+    default Optional<ShareRow> readShare(String resource, String who) {
+        return Optional.empty();
+    }
+
+    /** Saves a person's share (default: not kept). */
+    default void writeShare(String resource, String who, ShareRow row) {
+    }
+
     /** Whether what's spent survives a restart (memory: no, so Steward is careful until the API says its count). */
     default boolean keepsAcrossRestarts() {
         return true;

@@ -109,6 +109,20 @@ public class StewardAutoConfiguration {
         }
     }
 
+    /** Who each request's calls are for, from the signed-in user (pooled allowances): off unless switched on. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnClass(name = "jakarta.servlet.Filter")
+    @ConditionalOnProperty(name = "steward.pooled.user-from-principal", havingValue = "true")
+    static class Users {
+
+        @Bean
+        @ConditionalOnMissingBean
+        StewardUserFilter stewardUserFilter() {
+            return new StewardUserFilter();
+        }
+    }
+
     /** /actuator/steward, in an app with Spring Boot Actuator (the app decides whether to expose it). */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")

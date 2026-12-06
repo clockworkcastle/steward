@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 (6 December 2026)
+
+- **Pooled allowances:** `Allowance.mode()` (`INDIVIDUAL`, the default, or `POOLED`), an optional per-user limit
+  (`perUser()`, or `mode`, `per-user-limit`, `per-user-period` in config), `Steward.as(user, work)`, and
+  `steward.share(resource, user)` (spent, left, and what's available to them: never more than the pool can give).
+  Refusals say whether their share or the pool ran out. Spring web apps can run each request as its signed-in user
+  (`steward.pooled.user-from-principal`). New table `steward_share`.
+- **Reservations:** `Action.reserved()`: a run holds its likely cost while it runs; other work can't spend it.
+- **Changed:** `Steward.Now` has a new last component, `mode`; `Action` has a new last component, `holds`;
+  `AllowanceProperties` has `mode`, `perUserLimit`, `perUserPeriod`. Code that builds these records itself needs the
+  new values (0.x: the API may still change before 1.0.0).
+
 ## 0.4.0 (6 December 2026)
 
 - **What work calls (`Breakdown`):** an app lists the calls one declared action would make, each due or not (and why

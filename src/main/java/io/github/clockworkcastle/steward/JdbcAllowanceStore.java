@@ -82,6 +82,20 @@ public class JdbcAllowanceStore implements AllowanceStore {
                 rs -> rs.getLong(1), api, action, settings, count);
     }
 
+    @Override
+    public Optional<ShareRow> readShare(String api, String who) {
+        return query("SELECT spent, resets_at FROM steward_share WHERE api = ? AND who = ?",
+                rs -> new ShareRow(rs.getLong(1), time(rs.getString(2))), api, who).stream().findFirst();
+    }
+
+    @Override
+    public void writeShare(String api, String who, ShareRow r) {
+        int changed = update("UPDATE steward_share SET spent = ?, resets_at = ? WHERE api = ? AND who = ?", r.spent(), text(r.resetsAt()), api, who);
+        if (changed == 0) {
+            update("INSERT INTO steward_share (api, who, spent, resets_at) VALUES (?, ?, ?, ?)", api, who, r.spent(), text(r.resetsAt()));
+        }
+    }
+
     private interface Mapper<T> {
         T map(ResultSet rs) throws SQLException;
     }

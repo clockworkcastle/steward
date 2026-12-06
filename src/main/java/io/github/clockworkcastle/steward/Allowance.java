@@ -98,6 +98,31 @@ public interface Allowance {
         return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
     }
 
+    /**
+     * Whose allowance it is: INDIVIDUAL (the default: one person's or one app's, as before 0.5) or POOLED (one
+     * allowance everyone draws from: a hosted app's one key). Who each call is for: Steward.as.
+     */
+    default Mode mode() {
+        return Mode.INDIVIDUAL;
+    }
+
+    /** A pooled allowance's ceiling per person and its own period, e.g. 50 a day (null: none). Not a ration: the pool wins. */
+    default PerUser perUser() {
+        return null;
+    }
+
+    /** Whose allowance it is. */
+    enum Mode {
+        /** One person's or one app's own key. */
+        INDIVIDUAL,
+        /** One allowance shared by everyone, with an optional ceiling per person. */
+        POOLED
+    }
+
+    /** At most {@code limit} per person each {@code period} (a ceiling, never more than the pool can give). */
+    record PerUser(long limit, Period period) {
+    }
+
     /** What an API says about its allowance (null: it doesn't say that). */
     record Count(Long left, Long limit, Instant resetsAt) {
     }

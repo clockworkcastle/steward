@@ -43,6 +43,10 @@ any declared action"), so every call is accounted for.
 
 ## Two ways an app uses a key: its own, or shared
 
+**Done in 0.5:** the modes (Individual / Pooled), `Steward.as`, the per-user limit as a ceiling, "available to you"
+(`steward.share`) and reservations (`Action.reserved()`). Still ideas: fair share, tiers, borrowing, pacing, charging
+shared fetches explicitly, and the owner's warnings and usage level (0.6).
+
 Steward does the same jobs either way (plan, break down, protect, count); what changes is whose allowance it works
 against. A setting per allowance would pick the mode.
 

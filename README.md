@@ -34,6 +34,8 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask first](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What work calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
+- **[Pooled allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
+  started work keeping its credits.
 - **[Learnt costs](#learnt-costs)** – estimates improve from real runs.
 - **[Spare capacity](#spare-capacity)** – background work uses what would otherwise go unused.
 - **[Caching](#caching)** – a cached answer uses none of the limit.
@@ -96,7 +98,7 @@ Every example in these docs is one football app calling an external API: a made-
 
 Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
 
-1. **Clone** – this repo, and check out the `v0.4.0` tag.
+1. **Clone** – this repo, and check out the `v0.5.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -109,7 +111,7 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    <dependency>
      <groupId>io.github.clockworkcastle</groupId>
      <artifactId>steward</artifactId>
-     <version>0.4.0</version>
+     <version>0.5.0</version>
    </dependency>
    ```
 
@@ -587,6 +589,47 @@ public List<Result> results(String league, String season) {
     repo.save(league, season, fetched);
     return fetched;
 }
+```
+
+### Pooled allowances
+
+When one paid key serves everyone (a hosted app), mark its allowance pooled, give each person a ceiling if you want
+one, and run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's.
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      limit: 100000
+      period: month
+      mode: pooled             # default: individual (one person's or one app's own key)
+      per-user-limit: 50       # optional: each person's ceiling...
+      per-user-period: day     # ...a day
+```
+
+```java
+Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
+
+Steward.Share s = steward.share("scores-api", "user-42");
+s.left();        // 10 (of their 50 today)
+s.available();   // 6: the pool can only give 6 now, so that's what they can do
+```
+
+- **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
+  so every check, offer, What Fits and breakdown) is the smaller of what's left of their limit and what the pool can
+  give.
+- **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
+- **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
+  signed-in user (the principal's name). Pass an id, never personal data: it's kept in `steward_share`.
+- **Only need "N a day each"?** That's a table and a check; you may not need Steward for it. Pooled allowances earn
+  their place for keeping the pool in step with the API, priorities across people, and every answer being per person.
+
+Work that mustn't stop half way can hold its likely cost while it runs, so other work can't take it:
+
+```java
+static final Action GAME = Action.of("odds-api", "followed game", Cost.each(1)).stepByStep().reserved();
+
+steward.run(GAME, windows, settings, () -> follow(match));   // holds its likely cost; what's unspent is released at the end
 ```
 
 ## How calls are counted

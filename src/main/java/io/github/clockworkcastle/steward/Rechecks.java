@@ -81,4 +81,20 @@ final class Rechecks {
     private State state(Allowance a) {
         return states.computeIfAbsent(a.resource(), k -> new State());
     }
+
+    /**
+     * The API refused a call because the allowance is used up: nothing was spent, and the count is put right from its
+     * headers if it has them, else from the usage check if there is one, else by sending nothing until the Retry-After
+     * or the reset. Not under Steward's lock: the usage check may call the API.
+     */
+    void refusedByApi(Allowance a, java.util.function.Function<String, String> header, Long retryAfterSeconds) {
+        if (Headers.number(Headers.value(header, a.headers().left())) != null) {
+            steward.rateLimited(a.resource(), header);       // its own count: taken as it is
+            return;
+        }
+        if (askNow(a)) {
+            return;                                          // the usage check said
+        }
+        steward.usedUpUntil(a, retryAfterSeconds != null ? clock.instant().plusSeconds(retryAfterSeconds) : null);
+    }
 }

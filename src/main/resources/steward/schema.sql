@@ -20,3 +20,12 @@ CREATE TABLE IF NOT EXISTS steward_run (
 );
 
 CREATE INDEX IF NOT EXISTS steward_run_by_action ON steward_run (api, action, settings, ran_at);
+
+-- Each person's spend on a pooled allowance this period (0.5: Steward.as). who: the app's id for them, never personal data.
+CREATE TABLE IF NOT EXISTS steward_share (
+    api       TEXT NOT NULL,
+    who       TEXT NOT NULL,
+    spent     INTEGER NOT NULL DEFAULT 0,
+    resets_at TEXT,               -- ISO-8601 UTC: when this person's share starts again
+    PRIMARY KEY (api, who)
+);

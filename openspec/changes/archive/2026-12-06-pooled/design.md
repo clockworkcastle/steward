@@ -14,8 +14,8 @@ level and owner warnings (later), any UI.
 
 ## Decisions
 
-- **Make room first:** move the read-only answers (`estimate`, `room`, `affordable`, `usage`) into a small
-  `Answers`-style helper `Steward` delegates to, freeing ~80 lines for the hooks. Behaviour unchanged (existing tests).
+- **Make room first:** move the read-only answers (`estimate`, `room`, `affordable`, `usage`) into `Estimates`, and
+  "the API refused as used up" into `Rechecks`, which `Steward` delegates to. Behaviour unchanged (existing tests).
 - **`Allowance.Mode { INDIVIDUAL, POOLED }`**, `default Mode mode()`; **`record PerUser(long limit, Period period)`**,
   `default PerUser perUser()` (null: none); `AllowanceProperties` gains `mode`, `perUserLimit`, `perUserPeriod`.
   A per-user limit on an individual allowance is a startup error.
@@ -31,9 +31,9 @@ level and owner warnings (later), any UI.
   user's share when `USER` is bound. Because offers, plans, What Fits, estimates, room and breakdowns all go through
   `available`, they become per user with no changes of their own. Refusals name the share when it's the share that
   ran out.
-- **`steward.now(resource, user)`** → `Now` plus `Share(String user, long limit, long spent, long left, Instant
+- **`steward.share(resource, user)`** → `Share(String user, long limit, long spent, long left, Instant
   resetsAt, long available)`; `Now` gains `Mode mode`.
-- **`Holds`** (new class): `Action.reserved()` sets a flag; `run` registers a hold of `likely(action, units,
+- **`Holds`** (new class): `Action.reserved()` sets `holds`; `run` registers a hold of `likely(action, units,
   settings)` (or the declared cost before 3 runs); the run's own spend comes off its hold first; other work's
   `available` subtracts every other run's remaining hold; the hold is released in `finally`. Reservations are in
   memory (a restart ends the runs anyway).
@@ -46,5 +46,5 @@ level and owner warnings (later), any UI.
   top, so a hold can't make the pool look bigger than the API says.
 - **A user id in the database:** `steward_share.who` holds whatever the app passes; the README says to pass an id,
   not personal data, and the table is cleared each period.
-- **Concurrency:** check-and-spend for a user goes through the same `synchronized` paths as the pool, so two requests
-  can't both pass with one call left of a share.
+- **Concurrency:** a person's share is checked and counted as the pool is (check, call, record): calls already in
+  flight can take a share a little over its ceiling, as they can the pool today.

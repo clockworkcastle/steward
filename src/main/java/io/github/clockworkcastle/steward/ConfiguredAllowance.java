@@ -30,6 +30,9 @@ final class ConfiguredAllowance implements Allowance {
         if (p.limit() == null || p.period() == null) {
             throw new IllegalStateException("steward.allowances." + resource + " needs a limit and a period (day or month)");
         }
+        if (p.perUserLimit() != null && p.mode() != Mode.POOLED) {
+            throw new IllegalStateException("steward.allowances." + resource + ".per-user-limit needs mode: pooled");
+        }
         this.headers = headers(resource, p);
         this.pace = pace(resource, p.pace());
     }
@@ -85,5 +88,9 @@ final class ConfiguredAllowance implements Allowance {
     public Headers headers() { return headers; }
     public Pace pace() { return pace; }
     public Charges charges() { return p.charges() != null ? p.charges() : Allowance.super.charges(); }
+    public Mode mode() { return p.mode() != null ? p.mode() : Allowance.super.mode(); }
+    public PerUser perUser() {
+        return p.perUserLimit() == null ? null : new PerUser(p.perUserLimit(), p.perUserPeriod() != null ? p.perUserPeriod() : p.period());
+    }
     public Duration recheckAfter() { return p.recheckAfter() != null ? p.recheckAfter() : Allowance.super.recheckAfter(); }
 }
