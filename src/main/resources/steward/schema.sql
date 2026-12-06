@@ -29,3 +29,12 @@ CREATE TABLE IF NOT EXISTS steward_share (
     resets_at TEXT,               -- ISO-8601 UTC: when this person's share starts again
     PRIMARY KEY (api, who)
 );
+
+-- Each period as it ended (0.6): for "it keeps running out" and how much would cover it. The last 31 per API are kept.
+CREATE TABLE IF NOT EXISTS steward_period (
+    api        TEXT NOT NULL,
+    starts_at  TEXT NOT NULL,     -- ISO-8601 UTC: when the period started
+    spent      INTEGER NOT NULL,  -- what it spent
+    refused    INTEGER NOT NULL,  -- what was asked for but refused
+    ran_out_at TEXT               -- when it first ran out (null: it didn't)
+);

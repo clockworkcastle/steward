@@ -96,6 +96,20 @@ public class JdbcAllowanceStore implements AllowanceStore {
         }
     }
 
+    @Override
+    public void recordPeriod(String api, PeriodRow p) {
+        update("INSERT INTO steward_period (api, starts_at, spent, refused, ran_out_at) VALUES (?, ?, ?, ?, ?)",
+                api, text(p.starts()), p.spent(), p.refused(), text(p.ranOutAt()));
+        update("DELETE FROM steward_period WHERE api = ? AND starts_at NOT IN "
+                + "(SELECT starts_at FROM steward_period WHERE api = ? ORDER BY starts_at DESC LIMIT " + History.KEPT + ")", api, api);
+    }
+
+    @Override
+    public List<PeriodRow> recentPeriods(String api, int count) {
+        return query("SELECT starts_at, spent, refused, ran_out_at FROM steward_period WHERE api = ? ORDER BY starts_at DESC LIMIT ?",
+                rs -> new PeriodRow(time(rs.getString(1)), rs.getLong(2), rs.getLong(3), time(rs.getString(4))), api, count);
+    }
+
     private interface Mapper<T> {
         T map(ResultSet rs) throws SQLException;
     }

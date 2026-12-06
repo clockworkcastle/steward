@@ -19,6 +19,7 @@ public class MemoryAllowanceStore implements AllowanceStore {
     private final Map<String, Row> rows = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> runs = new ConcurrentHashMap<>();
     private final Map<String, ShareRow> shares = new ConcurrentHashMap<>();
+    private final Map<String, Deque<PeriodRow>> periods = new ConcurrentHashMap<>();
 
     @Override
     public Optional<Row> read(String resource) {
@@ -60,6 +61,28 @@ public class MemoryAllowanceStore implements AllowanceStore {
     @Override
     public void writeShare(String resource, String who, ShareRow row) {
         shares.put(resource + "\n" + who, row);
+    }
+
+    @Override
+    public void recordPeriod(String resource, PeriodRow row) {
+        Deque<PeriodRow> latest = periods.computeIfAbsent(resource, k -> new ArrayDeque<>());
+        synchronized (latest) {
+            latest.addFirst(row);
+            while (latest.size() > History.KEPT) {
+                latest.removeLast();
+            }
+        }
+    }
+
+    @Override
+    public List<PeriodRow> recentPeriods(String resource, int count) {
+        Deque<PeriodRow> latest = periods.get(resource);
+        if (latest == null) {
+            return List.of();
+        }
+        synchronized (latest) {
+            return latest.stream().limit(count).toList();
+        }
     }
 
     @Override

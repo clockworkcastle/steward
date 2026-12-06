@@ -96,11 +96,11 @@ public class Steward {
     }
 
     private final Map<String, Allowance> allowances = new LinkedHashMap<>();
-    private final AllowanceStore saved;
-    private final Clock clock;
-    private final Watching watching = new Watching();
+    final AllowanceStore saved;
+    final Clock clock;
+    final Watching watching = new Watching();
     /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
-    private final Set<String> unsure = ConcurrentHashMap.newKeySet();
+    final Set<String> unsure = ConcurrentHashMap.newKeySet();
     /** Calls refused per API since the start (for metrics). */
     private final Map<String, AtomicLong> refusalCounts = new ConcurrentHashMap<>();
 
@@ -110,6 +110,8 @@ public class Steward {
     private final Estimates estimates;
     private final Shares shares;
     private final Holds holds = new Holds();
+    private final Levels levels = new Levels(this);
+    private final History history;
 
     /** These allowances, kept here (the app's Allowance beans, through StewardAutoConfiguration). */
     public Steward(List<Allowance> allowances, AllowanceStore saved) {
@@ -137,6 +139,7 @@ public class Steward {
         this.learnt = new Learnt(saved);
         this.estimates = new Estimates(this, learnt, clock);
         this.shares = new Shares(saved, clock);
+        this.history = new History(saved);
         if (!saved.keepsAcrossRestarts()) {
             unsure.addAll(this.allowances.keySet());
         }
@@ -208,7 +211,8 @@ public class Steward {
         Allowance a = allowance(resource);
         AllowanceStore.Row r = current(a);
         return new Now(resource, a.label(), a.unit(), limitOf(a, r), r.spent(), leftOf(a, r), a.reserve(), r.resetsAt(), r.checkedAt(),
-                r.left() != null && r.checkedAt() != null, watching.warnings(a, unsure.contains(resource), rechecks.failed(resource), clock.instant()), a.mode());
+                r.left() != null && r.checkedAt() != null, history.withRunningOut(a, levels.withForecast(a, r, clock.instant(),
+                watching.warnings(a, unsure.contains(resource), rechecks.failed(resource), clock.instant()))), a.mode());
     }
 
     // ---------------------------------------------------------------- spending
@@ -237,6 +241,7 @@ public class Steward {
             if (user() != null && Shares.limited(a) && shares.left(a, user()) < cost && shares.left(a, user()) == can) {
                 throw refuse(resource, shares.refusal(a, user()));      // their share ran out, not the pool
             }
+            history.refused(resource, cost, priority, clock.instant());
             throw refuse(resource, Units.of(cost, n.unit()) + " needed, " + can + " left" + held + " until it resets");
         }
     }
@@ -301,42 +306,8 @@ public class Steward {
      * less after, else the declared cost) and what's left, and notes anything that doesn't add up. The guard calls this
      * for every answer, errors included.
      */
-    public synchronized void answered(String resource, Function<String, String> header, long declared) {
-        Allowance a = allowance(resource);
-        Headers h = a.headers();
-        Long left = Headers.number(Headers.value(header, h.left())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
-        Long used = Headers.number(Headers.value(header, h.used()));
-        if (limit == null && left != null && used != null) {
-            limit = left + used;                           // an API that says what's left and used, not its limit
-        }
-        Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), clock.instant());
-        watching.noteReset(a.resource(), reset, clock.instant());
-        AllowanceStore.Row before = current(a);
-        Watching.Watch w = watching.of(resource);
-        boolean heard = left != null || limit != null || cost != null || reset != null;
-        w.answersWithoutHeaders = h.any() && !heard ? w.answersWithoutHeaders + 1 : 0;
-        long expectedBefore = leftOf(a, before);
-        long real = cost != null ? cost : left != null && before.left() != null ? Math.max(0, before.left() - left) : declared;
-        if (left != null && before.left() != null && watching.jumped(a, w, before.left(), before.limit(), left, limit, cost != null ? cost : declared)) {
-            real = cost != null ? cost : declared;         // the rest wasn't this call
-        }
-        if (left != null) {
-            w.countedSince = 0;
-        }
-        Watching.remember(w.costs, new long[] {declared, real});
-        if (left != null && before.left() != null) {
-            Watching.remember(w.drops, new long[] {expectedBefore - real, left});
-        }
-        if (limit != null) {
-            w.saidLimit = limit;
-        }
-        if (left != null) {
-            unsure.remove(resource);
-        }
-        saved.write(resource, new AllowanceStore.Row(limit != null ? limit : before.limit(),
-                left != null ? left : before.left() == null ? null : Math.max(0, before.left() - real),
-                reset != null ? reset : before.resetsAt(), heard ? clock.instant() : before.checkedAt(), before.spent() + real));
-        counted(resource, real);
+    public void answered(String resource, Function<String, String> header, long declared) {
+        Answers.answered(this, allowance(resource), header, declared);
     }
 
     /**
@@ -446,6 +417,25 @@ public class Steward {
         return Offer.of(this, action, units, settings);
     }
 
+    /**
+     * How heavy work costing {@code each} is on this allowance: how many runs a period covers, against the app's bands
+     * (inside Steward.as on a pooled allowance with a per-user limit: the person's limit).
+     */
+    public synchronized Level level(String resource, long each, Level.Bands bands) {
+        return levels.level(resource, each, bands);
+    }
+
+    /** The same for an action's run, at its likely cost. */
+    public synchronized Level level(Action action, long units, String settings, Level.Bands bands) {
+        return levels.level(action.resource(), likely(action, units, settings), bands);
+    }
+
+    /** At the rate spent so far this period: when it would run out (null: it lasts, or too early to tell). */
+    public synchronized Forecast forecast(String resource) {
+        Allowance a = allowance(resource);
+        return levels.forecast(a, current(a), clock.instant());
+    }
+
     /** A plan of actions on this API, to add up before they run. */
     public Plan plan(String resource) {
         recheckIfOld(resource);
@@ -458,7 +448,7 @@ public class Steward {
     }
 
     /** Adds a spend to the action running now, if it's on this API, and to the person it's for (Steward.as). */
-    private void counted(String resource, long cost) {
+    void counted(String resource, long cost) {
         if (RUN.isBound() && RUN.get().resource().equals(resource)) {
             RUN.get().spent().addAndGet(cost);
         }
@@ -512,12 +502,12 @@ public class Steward {
     }
 
     /** The limit: the API's when it has said it, else the declared one (the fallback). */
-    private static long limitOf(Allowance a, AllowanceStore.Row r) {
+    static long limitOf(Allowance a, AllowanceStore.Row r) {
         return r.limit() != null ? r.limit() : a.limit();
     }
 
     /** What's left: the API's number when it has said it (less what's been spent since), else the limit less what's spent. */
-    private static long leftOf(Allowance a, AllowanceStore.Row r) {
+    static long leftOf(Allowance a, AllowanceStore.Row r) {
         return r.left() != null ? r.left() : Math.max(0, limitOf(a, r) - r.spent());
     }
 
@@ -580,12 +570,13 @@ public class Steward {
     }
 
     /** The saved row, started again if its period is over (or a new one if there's none). */
-    private AllowanceStore.Row current(Allowance a) {
+    AllowanceStore.Row current(Allowance a) {
         Instant now = clock.instant();
         AllowanceStore.Row r = saved.read(a.resource()).orElse(null);
         if (r == null || r.resetsAt() == null || !now.isBefore(r.resetsAt())) {
             if (r != null && r.resetsAt() != null) {
                 unsure.remove(a.resource());               // a new period: nothing's been spent in it
+                history.closed(a, r);
             }
             r = new AllowanceStore.Row(r == null ? null : r.limit(), null, a.period().next(now),
                     r == null ? null : r.checkedAt(), 0);

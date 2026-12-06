@@ -5,7 +5,7 @@ Given a run's cost and the app's bands (runs per period: low at or above one num
 Steward SHALL answer LOW, MEDIUM or HIGH, how many runs a period's allowance covers, and a line saying so. A run that
 costs nothing SHALL be LOW.
 
-Checked by: no test yet
+Checked by: `LevelsTest`
 
 #### Scenario: High
 - **WHEN** The Odds API gives 500 credits a month, a followed match costs 23, and the bands are 60 and 25
@@ -19,11 +19,11 @@ Checked by: no test yet
 When at least a tenth of the period has gone and what's left would run out before the reset at the rate spent so far,
 the allowance's warnings SHALL include a forecast saying when, marked not certain.
 
-Checked by: no test yet
+Checked by: `ForecastTest`
 
 #### Scenario: Heading for empty
 - **WHEN** a 1,000-a-month allowance has spent 600 by the 10th of a 30-day month
-- **THEN** a warning says it runs out around the 17th, before it resets
+- **THEN** a warning says "At this rate it runs out around 17 Nov, 13 days before it resets."
 
 #### Scenario: Lasting
 - **WHEN** it has spent 200 by the 10th
@@ -34,7 +34,7 @@ At the end of each period Steward SHALL record what was spent, what was refused 
 out in 3 or more of the last 7 periods, the warnings SHALL say how often, about when, and how much a period would cover
 what was asked for.
 
-Checked by: no test yet
+Checked by: `HistoryTest`
 
 #### Scenario: Four of seven days
 - **WHEN** a 1,000-a-day allowance ran out around 18:10 on 4 of the last 7 days, with 1,000 spent and about 350 refused

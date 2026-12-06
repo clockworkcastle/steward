@@ -44,8 +44,8 @@ any declared action"), so every call is accounted for.
 ## Two ways an app uses a key: its own, or shared
 
 **Done in 0.5:** the modes (Individual / Pooled), `Steward.as`, the per-user limit as a ceiling, "available to you"
-(`steward.share`) and reservations (`Action.reserved()`). Still ideas: fair share, tiers, borrowing, pacing, charging
-shared fetches explicitly, and the owner's warnings and usage level (0.6).
+(`steward.share`) and reservations (`Action.reserved()`). Still ideas: fair share, tiers, borrowing, pacing and charging
+shared fetches explicitly. The owner's warnings and the usage level are 0.6.
 
 Steward does the same jobs either way (plan, break down, protect, count); what changes is whose allowance it works
 against. A setting per allowance would pick the mode.
@@ -157,6 +157,8 @@ evidence and a number to buy. Shared mode is worth building when an app runs on 
 Steward user needs it.
 
 ## How much it uses: a usage level
+
+**Done in 0.6** (`steward.level`, with the forecast and the "keeps running out" warning).
 
 Apps judge "Low / Medium / High usage" themselves (how many of a piece of work the allowance covers at these settings,
 against thresholds). Steward could answer it: "HIGH: about 21 matches a month at 23 credits each". Data only; the

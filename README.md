@@ -34,6 +34,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask first](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What work calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
+- **[Usage level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping its credits.
 - **[Learnt costs](#learnt-costs)** – estimates improve from real runs.
@@ -98,7 +99,7 @@ Every example in these docs is one football app calling an external API: a made-
 
 Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
 
-1. **Clone** – this repo, and check out the `v0.5.0` tag.
+1. **Clone** – this repo, and check out the `v0.6.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -111,7 +112,7 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    <dependency>
      <groupId>io.github.clockworkcastle</groupId>
      <artifactId>steward</artifactId>
-     <version>0.5.0</version>
+     <version>0.6.0</version>
    </dependency>
    ```
 
@@ -591,6 +592,27 @@ public List<Result> results(String league, String season) {
 }
 ```
 
+### Usage level
+
+To show a person how heavy their settings are on an allowance ("High Usage"), give Steward what one run costs and your
+own bands, in runs per period. Steward answers the level and a line; the words and colours are yours.
+
+```java
+Level l = steward.level("odds-api", 23, Level.Bands.of(60, 25));   // a followed match: 23 credits
+l.kind();    // HIGH (60 or more a month is LOW, 25 or more MEDIUM, fewer HIGH)
+l.times();   // 21
+l.text();    // "about 21 a month at 23 credits each"
+
+steward.level(FOLLOWED_MATCH, refreshes, settings, Level.Bands.of(10, 5));   // at a run's likely cost
+```
+
+- **A run that costs nothing** is LOW.
+- **Inside `Steward.as`** on a pooled allowance with a per-user limit, it's the person's limit that's covered.
+
+To know whether an allowance will last the period, `steward.forecast("odds-api")` gives when it would run out at the
+rate spent so far (`runsOutAt`, null when it lasts or it's too early to tell) and what the period would spend in all.
+The same shows as a [warning](#warnings) once it's heading for empty.
+
 ### Pooled allowances
 
 When one paid key serves everyone (a hosted app), mark its allowance pooled, give each person a ceiling if you want
@@ -780,6 +802,7 @@ Steward makes its tables itself at start-up, if they aren't there:
 - **`steward_allowance`** – one row per allowance.
 - **`steward_run`** – what each run of an action cost, for learnt costs.
 - **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
+- **`steward_period`** – each period as it ended (spent, refused, when it ran out), for the "keeps running out" warning.
 
 They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
@@ -1017,6 +1040,8 @@ API said.
 | "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
 | "The API refused a call as its allowance is used up: nothing is sent until …" | the API said no ([When the API refuses a call](#when-the-api-refuses-a-call)) | nothing: it clears at that time |
 | "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
+| "At this rate it runs out around 24 Dec, 7 days before it resets." | spending faster than the allowance lasts (once a tenth of the period has gone) | spend less, or a bigger plan |
+| "Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for." | the allowance keeps running out (3 or more of the last 7 periods) | a plan of about that size, or less work; it counts what was refused, so it may be a little low |
 
 ## Limitations
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (6 December 2026)
+
+- **Usage level:** `steward.level(resource, each, Level.Bands.of(low, medium))` (or for an action at its likely cost):
+  `LOW`, `MEDIUM` or `HIGH`, how many runs a period covers, and a line ("about 21 a month at 23 credits each").
+- **Forecast:** `steward.forecast(resource)`, and a warning once a tenth of the period has gone and it's heading for
+  empty: "At this rate it runs out around 24 Dec, 7 days before it resets."
+- **Keeps running out:** each period is recorded as it ends (new table `steward_period`); when it ran out in 3 or more
+  of the last 7, a warning says how often, about when, and how much a period would cover what was asked for.
+- `AllowanceStore` gains `recordPeriod` / `recentPeriods` (default: not kept).
+
 ## 0.5.0 (6 December 2026)
 
 - **Pooled allowances:** `Allowance.mode()` (`INDIVIDUAL`, the default, or `POOLED`), an optional per-user limit

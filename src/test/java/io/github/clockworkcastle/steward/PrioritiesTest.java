@@ -128,8 +128,8 @@ class PrioritiesTest {
         for (int i = 1; i <= 3; i++) {                                               // each call: 1, but the count falls 11
             s.answered("credits-api", headers("x-requests-remaining", String.valueOf(400 - 11 * i), "x-requests-last", "1")::get, 1);
         }
-        assertThat(s.now("credits-api").warnings()).extracting(Steward.Warning::text)
-                .containsExactly("Possibly something else is using this key: the API's count fell 30 more than our calls lately.");
+        assertThat(s.now("credits-api").warnings()).extracting(Steward.Warning::text)   // (and, at that rate, it runs out early: 0.6)
+                .contains("Possibly something else is using this key: the API's count fell 30 more than our calls lately.");
     }
 
     @Test

@@ -31,6 +31,6 @@ class MetricsTest {
         assertThat(registry.get("steward.available").tags("resource", "scores-api", "priority", "normal").gauge().value()).isEqualTo(50);
         assertThat(registry.get("steward.available").tags("resource", "scores-api", "priority", "essential").gauge().value()).isEqualTo(100);
         assertThat(registry.get("steward.refused").tag("resource", "scores-api").functionCounter().count()).isEqualTo(1);
-        assertThat(registry.get("steward.warnings").tag("resource", "scores-api").gauge().value()).isEqualTo(1);   // in memory, not checked yet
+        assertThat(registry.get("steward.warnings").tag("resource", "scores-api").gauge().value()).isEqualTo(2);   // in memory, not checked yet; and 900 by 10:00 runs out early (0.6)
     }
 }

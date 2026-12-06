@@ -37,6 +37,19 @@ public interface AllowanceStore {
     default void writeShare(String resource, String who, ShareRow row) {
     }
 
+    /** A period as it ended (0.6): when it started, what was spent, what was refused, when it first ran out (null: it didn't). */
+    record PeriodRow(Instant starts, long spent, long refused, Instant ranOutAt) {
+    }
+
+    /** Records a period as it ended (default: not kept). */
+    default void recordPeriod(String resource, PeriodRow row) {
+    }
+
+    /** The latest periods, newest first: at most {@code count} (default: none kept). */
+    default List<PeriodRow> recentPeriods(String resource, int count) {
+        return List.of();
+    }
+
     /** Whether what's spent survives a restart (memory: no, so Steward is careful until the API says its count). */
     default boolean keepsAcrossRestarts() {
         return true;
