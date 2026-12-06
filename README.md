@@ -74,6 +74,48 @@ sequenceDiagram
     end
 ```
 
+The whole picture: what's in Steward around that call, and where each part shows up.
+
+```mermaid
+flowchart LR
+    subgraph App["Your app"]
+        Work["Your work<br/>actions and runs"]
+        Screens["Your screens<br/>costs, offers, usage"]
+    end
+    subgraph S["Steward"]
+        Guard["Guard<br/>every call checked and counted"]
+        Allow["Allowances<br/>limit, reserve, priorities, shares"]
+        Before["Before work<br/>estimates, offers, What Fits, breakdowns"]
+        After["After work<br/>learnt costs, history"]
+        Watch["Watching<br/>warnings, forecast, usage level"]
+    end
+    API["The API"]
+    Store[("Your database<br/>Steward's tables")]
+    Ops["Metrics and<br/>/actuator/steward"]
+    Work --> Guard --> API
+    API -- "the answer and its own count" --> Guard
+    Guard --> Allow
+    Work --> Before
+    Before --> Screens
+    Guard --> After
+    Allow --- Store
+    After --- Store
+    Allow --> Watch
+    After --> Watch
+    Watch --> Screens
+    Watch --> Ops
+```
+
+- **Guard** – every call through your HTTP client (or `@Spends`, or `spend`) is checked before it's sent and counted
+  from the answer ([Set up](#set-up)).
+- **Allowances** – what each API gives, what's kept spare, which work stops first, and in a pooled allowance each
+  person's share ([Priorities](#priorities), [Pooled allowances](#pooled-allowances)).
+- **Before work** – what it will cost, whether it fits, what to offer the person, and which calls it's made of
+  ([Estimates](#estimates), [Ask first](#ask-first), [What work calls](#what-work-calls)).
+- **After work** – what runs really cost, and each period as it ended ([Learnt costs](#learnt-costs)).
+- **Watching** – what doesn't add up, whether it'll last, and how heavy your settings are ([Warnings](#warnings),
+  [Usage level](#usage-level)), for your screens, your metrics and Actuator ([Monitoring](#monitoring)).
+
 ### Example
 
 Every example in these docs is one football app calling an external API: a made-up **Football Scores API**, free for
@@ -304,7 +346,7 @@ Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Using Steward
 
-One section per feature, in the order of the list on the first page. The numbers are the football app part way
+One part per feature, in the order of the list on the first page. The numbers are the football app part way
 through a day: 952 of its 1,000 calls left, 50 of them kept spare.
 
 ### Priorities
