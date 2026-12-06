@@ -240,7 +240,7 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint ([Limitations](#limit
 <!-- /tabs -->
 
 `headers` is where the API's answers say what's left, so Steward's count matches the API's. Check which your API
-sends in [Usage Headers](#usage-headers). Declaring the same name both ways stops the app at start-up.
+sends in [Usage Headers](#usage-headers).
 
 #### Options
 
