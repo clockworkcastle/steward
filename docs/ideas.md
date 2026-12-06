@@ -164,6 +164,20 @@ Apps judge "Low / Medium / High usage" themselves (how many of a piece of work t
 against thresholds). Steward could answer it: "HIGH: about 21 matches a month at 23 credits each". Data only; the
 words and colours stay the app's.
 
+## Freshness: is this due? (on hold, 6 Dec 2026)
+
+Talked through for 0.7 and put on hold until it's clearer. The shape so far: code declares each rule (keep for a time;
+since an event the app reports, e.g. "a game finished", with a wait and a give-up), config tunes only the numbers by
+name, Steward remembers when each thing was fetched and answers due or not with a reason (which breakdowns would use).
+Steward still stores no data: with nothing saved, everything is simply due.
+
+Open questions before it's built:
+
+- Is the config (`results: wait 30m, give-up 3d`) clear enough, or should the numbers stay in code?
+- Which of the betting app's rules are really "freshness" and which are schedules (live refreshes) or triggers (bet
+  windows), and is the line between them obvious to someone new?
+- Does it belong in Steward at all, or with the app's own saved data (Quartermaster's "last refreshed" times)?
+
 ## When to refresh
 
 Whether saved data is stale is the app's (or its cache's) to know; whether refreshing it is worth it now is a budget
