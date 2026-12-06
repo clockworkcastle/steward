@@ -180,14 +180,14 @@ Then, only if you need them:
 
 - **[Other clients](#other-clients)** – Java's own `HttpClient`, a vendor's SDK, `WebClient`.
 - **[Any method: @Spends](#any-method-spends)** – check and count any Spring bean's method.
-- **[Databases, AI tokens and more](#databases-ai-tokens-and-more)** – anything with a limit, not just an API.
 
 Not using Spring? Declare your allowance [as a plain Java class](#as-a-plain-java-class); the rest is the same.
 
 ### Allowances
 
-An allowance is how much you may use of one API, such as 1,000 calls a day, and Steward checks every call against it.
-Declare one for each API: in `application.yaml`, as a Spring bean or as a plain Java class. All three have the same [options](#options), except two that only a class can have.
+An allowance is how much you may use of one API (or anything with a limit: database reads, AI tokens), such as 1,000
+calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
+or as a plain Java class. All three have the same [options](#options), except two that only a class can have.
 
 #### In application.yaml
 
@@ -262,7 +262,7 @@ Only the name, `limit` and `period` are required.
 | In `application.yaml` | In a class (bean or plain) | What it sets | Default |
 |---|---|---|---|
 | (its name) | `resource()` | its name, used everywhere else | required |
-| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API", "calls" or "credits" | the name; "calls" |
+| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | the name; "calls" |
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | required |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | 0 |
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
@@ -386,12 +386,15 @@ Anything that isn't a `RestClient`:
 - **Java's own `HttpClient`** (`java.net.http`) – wrap it once. It's still an `HttpClient`, and every request is
   checked and counted, `sendAsync` too.
 - **Any other client** (a vendor's SDK, `WebClient`, Jersey, OkHttp) – wrap each call in `spend`.
+- **Not an API** (a database, an AI model) – `spend` too. The cost can come from the answer, such as the rows read.
 
 ```java
 HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
 scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
 
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // GET /fixtures/PL: checked, run, counted
+
+List<Result> rows = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // up to 100: the rows read
 ```
 
 ### Any method: @Spends
@@ -403,28 +406,6 @@ on a repository, an email sender, an AI client. A call that throws spends nothin
 @Spends(resource = "scores-api", cost = 1)
 public Fixtures fixtures(String league) { ... }
 ```
-
-### Databases, AI tokens and more
-
-Anything with a limit and a period fits: a free database plan's reads, an AI model's tokens a month, emails a day,
-even money ("£10 a month", in pence). The limit can be the provider's, or one you set yourself on something that has
-none. Here, a free database plan that allows 50,000 row reads a day:
-
-```java
-@Component
-class DatabaseAllowance implements Allowance {
-    public String resource() { return "football-db"; }
-    public String label()  { return "Free database plan"; }
-    public String unit()   { return "reads"; }
-    public long limit()    { return 50_000; }
-    public Period period() { return Period.DAY; }
-}
-
-List<Result> results = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // the rows read
-```
-
-The cost can come from the answer, as here: at most 100 is checked before it runs, and the rows read are counted.
-Priorities, actions, learnt costs and caching all work the same as for an API.
 
 ## Usage
 
