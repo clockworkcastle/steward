@@ -139,7 +139,21 @@ Every example in these docs is one football app calling an external API: a made-
 
 ## Install
 
-Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
+Steward is one jar, and needs only Java 25.
+
+### From Maven Central
+
+Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
+
+```xml
+<dependency>
+  <groupId>io.github.clockworkcastle</groupId>
+  <artifactId>steward</artifactId>
+  <version>0.6.0</version>
+</dependency>
+```
+
+### From source
 
 1. **Clone** – this repo, and check out the `v0.6.0` tag.
 2. **Build** – into your local Maven repository:
@@ -148,24 +162,40 @@ Steward is one jar, and needs only Java 25. It isn't on Maven Central yet:
    mvn install
    ```
 
-3. **Add** – it to your app:
+3. **Add** – it to your app, as above.
 
-   ```xml
-   <dependency>
-     <groupId>io.github.clockworkcastle</groupId>
-     <artifactId>steward</artifactId>
-     <version>0.6.0</version>
-   </dependency>
-   ```
+Then [set it up](#set-up).
 
-### With Spring Boot
+## Set up
 
-Spring Boot 4 apps get a `Steward` bean, set up for you: go on to [Set up](#set-up).
+Four steps, using the football app from [Example](#example):
 
-### Without Spring
+1. **[Create Steward](#create-steward)** – done for you in Spring Boot; a few lines anywhere else.
+2. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
+3. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
+4. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
 
-In plain Java, Dropwizard, Quarkus or any other Java app, Steward's Spring dependencies are optional, so you get none of
-them. Create the `Steward` yourself and keep it for the app's life:
+For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
+Every option is in [Configuration](#configuration).
+
+### Create Steward
+
+**With Spring Boot 4** there's nothing to do: adding the jar gives your app a `Steward` bean, with its tables made in
+your database (or kept in memory if there isn't one). Use it wherever you need it:
+
+```java
+@Service
+class Fixtures {
+    private final Steward steward;
+
+    Fixtures(Steward steward) {
+        this.steward = steward;
+    }
+}
+```
+
+**Without Spring** (plain Java, Dropwizard, Quarkus or any other Java app), Steward's Spring dependencies are
+optional, so you get none of them. Create the `Steward` yourself and keep it for the app's life:
 
 ```java
 JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // any DataSource, or new MemoryAllowanceStore()
@@ -175,7 +205,7 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
 HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
 ```
 
-Your allowance is the same class as in [Declare an allowance](#declare-an-allowance), without `@Component`, and
+Your allowance is the class from [Declare an allowance](#declare-an-allowance), without `@Component`, and
 everything in [Usage](#usage) works the same. Only Spring Boot apps get:
 
 - **Allowances in `application.yaml`**
@@ -184,17 +214,6 @@ everything in [Usage](#usage) works the same. Only Spring Boot apps get:
 - **The Actuator endpoint**
 
 Metrics work with any Micrometer registry ([Metrics](#metrics)).
-
-## Set up
-
-Three steps, using the football app from [Example](#example):
-
-1. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
-2. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
-3. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
-
-For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
-Every option is in [Configuration](#configuration).
 
 ### Declare an allowance
 
@@ -1101,7 +1120,7 @@ Where Steward falls short, and what to do about it:
   across them. Give each app its own key where the API allows.
 - **Spring Boot gets the most** – in other Java apps, allowances are declared in code, a client other than Java's
   `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint
-  ([Without Spring](#without-spring)).
+  ([Without Spring](#create-steward)).
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
