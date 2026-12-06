@@ -180,6 +180,8 @@ An allowance is how much you may use of one API (or anything with a limit: datab
 calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
 or as a plain Java class. All three have the same [options](#options), except two that only a class can have.
 
+<!-- tabs: on the docs site, these three are tabs -->
+
 #### In application.yaml
 
 The simplest way, with no code (Spring Boot only). Under `steward.allowances`, by its name:
@@ -197,7 +199,7 @@ steward:
 
 #### As A Spring Bean
 
-The same allowance as a class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
+A class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
 
 ```java
 @Component
@@ -211,31 +213,19 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
-A class can also have the two options that need code: asking the API what's left (`usage()`), and which refusals
-mean it's used up (`usedUp`):
-
-```java
-    public Count usage() {                                     // GET /usage: what the API says is left
-        Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // a client without the interceptor
-        return new Count(u.left(), u.limit(), u.resetsAt());
-    }
-
-    public boolean usedUp(int status, Long retryAfterSeconds) { // a 429 that means "come back tomorrow"
-        return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
-    }
-```
-
 #### As A Plain Java Class
 
-In plain Java, Dropwizard, Quarkus or any other app without Spring, nothing is made for you. It's the same class
-without `@Component`; create Steward with it once, and keep it for the app's life:
+In plain Java, Dropwizard, Quarkus or any other app without Spring: the same class without `@Component`. Create
+Steward with it once, and keep it for the app's life:
 
 ```java
 class ScoresAllowance implements Allowance {
-    public String resource() { return "scores-api"; }
-    public long limit()      { return 1000; }
-    public Period period()   { return Period.DAY; }
-    // ...the rest as above
+    public String resource() { return "scores-api"; }          // its name, used everywhere else
+    public String label()    { return "Football Scores API"; }
+    public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
+    public Period period()   { return Period.DAY; }            // starts again at midnight UTC
+    public long reserve()    { return 50; }                    // only essential work may spend these
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its answers say what's left
 }
 
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
@@ -245,6 +235,10 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 
 The other steps work the same, with [Java's own `HttpClient`](#javas-httpclient). Without Spring there's
 no `application.yaml`, `@Spends`, 503 or Actuator endpoint ([Limitations](#limitations)).
+
+<!-- /tabs -->
+
+Declaring the same name both ways stops the app at start-up.
 
 #### Options
 
@@ -269,7 +263,18 @@ Only the name, `limit` and `period` are required.
 | – | `usageCost()` | what one usage check costs, counted each time | 0 |
 | – | `usedUp(status, retryAfter)` | which answers mean the API refused a call as used up ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | a 429 with `Retry-After` over a minute |
 
-Declaring the same name both ways stops the app at start-up.
+The two that need code, in a class:
+
+```java
+public Count usage() {                                        // GET /usage: what the API says is left
+    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // a client without the interceptor
+    return new Count(u.left(), u.limit(), u.resetsAt());
+}
+
+public boolean usedUp(int status, Long retryAfterSeconds) {   // a 429 that means "come back tomorrow"
+    return status == 429 && retryAfterSeconds != null && retryAfterSeconds > 60;
+}
+```
 
 ### Usage Headers
 
@@ -329,7 +334,7 @@ Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtur
 steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
-An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#as-a-spring-bean)), or
+An API that says nothing in its answers can still have a usage endpoint ([`usage()`](#options)), or
 Steward counts the calls itself.
 
 ### Clients
