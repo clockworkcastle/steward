@@ -421,12 +421,12 @@ Each needs an [allowance](#allowances) of its own: `football-db` in reads a day,
 
 What the client, `spend` and `@Spends` take, in code.
 
-| In `application.yaml` | In code | What it sets | Default |
-|---|---|---|---|
-| – | `resource` (`"scores-api"`) | which allowance the calls spend | required |
-| – | `cost` (`1`) | what each call costs, until the API says | required; `@Spends`: 1 |
-| – | `spend(..., cost)` (`List::size`, the tokens used) | the cost worked out from the response | the given cost |
-| – | `@Spends(priority = ...)` | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
+| In code | What it sets | Default |
+|---|---|---|
+| `resource` (`"scores-api"`) | which allowance the calls spend | required |
+| `cost` (`1`) | what each call costs, until the API says | required; `@Spends`: 1 |
+| `spend(..., cost)` (`List::size`, the tokens used) | the cost worked out from the response | the given cost |
+| `@Spends(priority = ...)` | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
 
 ### Refused Calls
 
@@ -934,9 +934,9 @@ public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401
 
 #### Options
 
-| In `application.yaml` | In a class | What it sets | Default |
-|---|---|---|---|
-| – | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up | a 429 with `Retry-After` over a minute |
+| In a class | What it sets | Default |
+|---|---|---|
+| `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up | a 429 with `Retry-After` over a minute |
 
 ### A Jump In The Count
 
