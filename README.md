@@ -336,6 +336,14 @@ steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.r
 An API that says nothing in its responses can still have a usage endpoint ([`usage()`](#options)), or
 Steward counts the calls itself.
 
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | `none`: Steward counts |
+| `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | none |
+| – | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format | none |
+
 ### Clients
 
 Connect whatever makes the calls, once. Steward watches the calls **your app makes** (not calls coming in to it):
@@ -385,6 +393,17 @@ email sender, an AI client. A call that throws spends nothing.
 @Spends(resource = "scores-api", cost = 1)
 public Fixtures fixtures(String league) { ... }
 ```
+
+#### Options
+
+The client, `spend` and `@Spends` take them in code.
+
+| In `application.yaml` | In code | What it sets | Default |
+|---|---|---|---|
+| – | `resource` (`"scores-api"`) | which allowance the calls spend | required |
+| – | `cost` (`1`) | what each call costs, until the API says | required; `@Spends`: 1 |
+| – | `spend(..., costOf)` (`List::size`) | the cost worked out from the response | the given cost |
+| – | `@Spends(priority = ...)` | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
 
 ### Refused Calls
 
@@ -441,7 +460,14 @@ flowchart LR
 
 At 0 Steward stops, even for essential work. It doesn't send calls and wait for the API to refuse them, because some
 APIs don't refuse past their free amount: they bill for it (Google Maps Platform, for one). The reserve and the 30%
-are set per allowance (`reserve()`, `optionalFloor()`: [Options](#options)).
+are set per allowance: see Options, below.
+
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `reserve` | `reserve()` | kept spare: only essential work may spend it | 0 |
+| `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | 0.3 (30%) |
 
 ### Allowance Tracking
 
@@ -568,6 +594,12 @@ Match follow(@PathVariable long id, @RequestParam long units) {
     return steward.run(LIVE_MATCH, units, settings, () -> followMatch(id, units)).result();
 }
 ```
+
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's left; 0: every time | 0.1 (10%) |
 
 ### What Work Calls
 
@@ -750,6 +782,14 @@ static final Action GAME = Action.of("odds-api", "followed game", Cost.each(1)).
 steward.run(GAME, windows, settings, () -> follow(match));   // holds its likely cost; what's unspent is released at the end
 ```
 
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `mode` | `mode()` | `individual` or `pooled` | `individual` |
+| `per-user-limit`, `per-user-period` | `perUser()` | each person's ceiling and how often it starts again | none; the allowance's period |
+| `steward.pooled.user-from-principal` | – | run each web request as its signed-in user | `false` |
+
 ## How Calls Are Counted
 
 Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API that
@@ -789,6 +829,15 @@ is free.
 The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
 check. Buy a bigger plan, and Steward follows the API.
 
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | 15 minutes |
+| – | `usage()` | how to ask the API's own count | none |
+| – | `usageCost()` | what one usage check costs, counted each time | 0 |
+| `steward.catch-up-on-start` | – | ask each API's usage check at start-up; `false` in tests | `true` |
+
 ### Which Responses Cost
 
 If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as the declared
@@ -810,6 +859,12 @@ steward.spend("scores-api", 1, () -> client.results(team), r -> r.isEmpty() ? 0 
 ```
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
+
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `charges` | `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | `always` |
 
 ### When The Count Can Drift
 
@@ -854,6 +909,12 @@ minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says 
 public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // The Odds API's way
 ```
 
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| – | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up | a 429 with `Retry-After` over a minute |
+
 ### A Jump In The Count
 
 When the API's count falls well beyond what Steward counted since its last response (more than 10, or 5% of the
@@ -886,6 +947,13 @@ Too fast: 10 calls a minute, the next can go in 40 s
 It's a simple window, for one app. For bursts, several windows or retries, use a rate limiter such as Bucket4j
 beside Steward.
 
+### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `pace` (`10/minute`, `2/second`) | `pace()` (`Pace.perMinute(10)`) | a speed limit as well as the total | none |
+| – | `.waitingAtMost(Duration)` | the longest a call waits for a free slot | a minute |
+
 ## Storage
 
 Where Steward keeps its count of what's been spent:
@@ -896,6 +964,13 @@ Where Steward keeps its count of what's been spent:
 
 Pick one with `steward.store` in `application.yaml`, or, [without Spring](#as-a-plain-java-class), pass it to
 `new Steward(...)`.
+
+#### Options
+
+| In `application.yaml` | Without Spring | What it sets | Default |
+|---|---|---|---|
+| `steward.store` | `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | the database, if there is one |
+| `steward.create-tables` | `store.createTable()` | Steward makes its own tables; `false` if your migrations do | `true` |
 
 ### In Your Database
 
@@ -1020,6 +1095,12 @@ management:
         include: steward
 ```
 
+### Options
+
+| In `application.yaml` | In a class | What it sets | Default |
+|---|---|---|---|
+| `management.endpoints.web.exposure.include: steward` | – | serves the Actuator endpoint | not served |
+
 ## Testing
 
 So your app's tests never call a real API, keep the count in memory and turn the start-up check off.
@@ -1045,6 +1126,13 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ```
 
 <!-- /tabs -->
+
+### Options
+
+| In `application.yaml` | Without Spring | What it sets | Default |
+|---|---|---|---|
+| `steward.store: memory` | `new MemoryAllowanceStore()` | keep the count in memory | the database |
+| `steward.catch-up-on-start: false` | – | don't ask the APIs at start-up | `true` |
 
 ## Reference
 
