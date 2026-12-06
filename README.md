@@ -350,6 +350,10 @@ Connect whatever makes the calls, once. Steward watches the calls **your app mak
 each is checked before it runs, and counted after. In Spring Boot, `steward` below is the bean the jar gives you: ask
 for it in a constructor.
 
+Pick the tab for what makes your calls:
+
+<!-- tabs: on the docs site, these are tabs -->
+
 #### RestClient
 
 Add Steward to the client once:
@@ -373,26 +377,46 @@ HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward,
 scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
 ```
 
-#### Any Other Client
+#### Other Clients
 
-A vendor's SDK, `WebClient`, Jersey, OkHttp, or something that isn't an API at all (a database, an AI model): wrap
-each call in `spend`. The cost can come from the response, such as the rows read:
+A vendor's SDK, `WebClient`, Jersey, OkHttp: wrap each call in `spend`.
 
 ```java
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
-
-List<Result> rows = steward.spend("football-db", 100, () -> repo.results(team), List::size);   // up to 100: the rows read
 ```
 
-#### Any Method: @Spends
+#### Database
 
-Put `@Spends` on a Spring bean's method, and every call to it is checked and counted. It works on a repository, an
-email sender, an AI client. A call that throws spends nothing.
+A free database plan's reads: wrap each query in `spend`, and count the rows it really read.
+
+```java
+List<Result> rows = steward.spend("football-db", 100,                    // up to 100 rows checked first
+        () -> repo.results(team), List::size);                            // then the rows it read are counted
+```
+
+#### AI Model
+
+An AI model's tokens: wrap each call in `spend`, and count the tokens the response says it used (Spring AI here).
+
+```java
+ChatResponse r = steward.spend("ai-tokens", 2_000,                       // up to 2,000 tokens checked first
+        () -> chat.prompt().user(question).call().chatResponse(),
+        res -> res.getMetadata().getUsage().getTotalTokens());           // then the tokens it used are counted
+```
+
+#### @Spends
+
+Or put `@Spends` on a Spring bean's method, and every call to it is checked and counted: a repository, an email
+sender, an AI client. A call that throws spends nothing.
 
 ```java
 @Spends(resource = "scores-api", cost = 1)
 public Fixtures fixtures(String league) { ... }
 ```
+
+<!-- /tabs -->
+
+Each needs an [allowance](#allowances) of its own: `football-db` in reads a day, `ai-tokens` in tokens a month.
 
 #### Arguments
 
@@ -402,7 +426,7 @@ What the client, `spend` and `@Spends` take, in code.
 |---|---|---|---|
 | – | `resource` (`"scores-api"`) | which allowance the calls spend | required |
 | – | `cost` (`1`) | what each call costs, until the API says | required; `@Spends`: 1 |
-| – | `spend(..., costOf)` (`List::size`) | the cost worked out from the response | the given cost |
+| – | `spend(..., cost)` (`List::size`, the tokens used) | the cost worked out from the response | the given cost |
 | – | `@Spends(priority = ...)` | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
 
 ### Refused Calls
