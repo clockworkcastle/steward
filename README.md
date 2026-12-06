@@ -181,7 +181,8 @@ Then, only if you need them:
 - **[Other clients](#other-clients)** – Java's own `HttpClient`, a vendor's SDK, `WebClient`.
 - **[Any method: @Spends](#any-method-spends)** – check and count any Spring bean's method.
 - **[Databases, AI tokens and more](#databases-ai-tokens-and-more)** – anything with a limit, not just an API.
-- **[Without Spring](#without-spring)** – the same steps, wired by hand.
+
+Not using Spring? Declare your allowance [as a plain Java class](#as-a-plain-java-class); the rest is the same.
 
 ### Allowances
 
@@ -235,7 +236,8 @@ mean it's used up (`usedUp`):
 
 #### As a plain Java class
 
-[Without Spring](#without-spring), it's the same class without `@Component`. Pass it to Steward when you create it:
+In plain Java, Dropwizard, Quarkus or any other app without Spring, nothing is made for you. It's the same class
+without `@Component`; create Steward with it once, and keep it for the app's life:
 
 ```java
 class ScoresAllowance implements Allowance {
@@ -245,8 +247,13 @@ class ScoresAllowance implements Allowance {
     // ...the rest as above
 }
 
+JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
+store.createTable();                                              //   new MemoryAllowanceStore()
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
+
+The other steps work the same, with Java's own `HttpClient` ([Other clients](#other-clients)). Without Spring there's
+no `application.yaml`, `@Spends`, 503 or Actuator endpoint ([Limitations](#limitations)).
 
 #### Options
 
@@ -418,29 +425,6 @@ List<Result> results = steward.spend("football-db", 100, () -> repo.results(team
 
 The cost can come from the answer, as here: at most 100 is checked before it runs, and the rows read are counted.
 Priorities, actions, learnt costs and caching all work the same as for an API.
-
-### Without Spring
-
-In plain Java, Dropwizard, Quarkus or any other Java app, Steward's Spring dependencies are optional, so you get none
-of them, and nothing is made for you. The same three steps, wired by hand, once, kept for the app's life:
-
-```java
-JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // where the count is kept: any DataSource,
-saved.createTable();                                              //   or new MemoryAllowanceStore()
-Steward steward = new Steward(List.of(new ScoresAllowance()), saved);   // your allowances, without @Component
-
-HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
-```
-
-A refused call still throws `Steward.Refused`, and everything in [Usage](#usage) works the same. Only Spring Boot apps
-get:
-
-- **Allowances in `application.yaml`**
-- **`@Spends`**
-- **The 503** for a refused call
-- **The Actuator endpoint**
-
-Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Usage
 
@@ -1094,7 +1078,7 @@ Where Steward falls short, and what to do about it:
   across them. Give each app its own key where the API allows.
 - **Spring Boot gets the most** – in other Java apps, allowances are declared in code, a client other than Java's
   `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint
-  ([Without Spring](#without-spring)).
+  ([As a plain Java class](#as-a-plain-java-class)).
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
