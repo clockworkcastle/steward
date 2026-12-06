@@ -164,7 +164,7 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 
 3. **Add** – it to your app, as above.
 
-Then [set it up](#set-up): next, [declare an allowance](#declare-an-allowance) for each API.
+Then [set it up](#set-up): next, declare an [allowance](#allowances) for each API.
 
 ## Set up
 
@@ -172,14 +172,14 @@ Three steps, using the football app from [Example](#example). In a Spring Boot a
 `Steward` bean (with its tables made in your database, or kept in memory if there isn't one): ask for it in a
 constructor, like any other bean.
 
-1. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
-2. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
-3. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
+1. **[Allowances](#allowances)** – tell Steward about each API's limit.
+2. **[HTTP client](#http-client)** – connect it once, and every call is checked and counted.
+3. **[Refused calls](#refused-calls)** – what your app does when there isn't enough left.
 
 For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
 Not using Spring? See [Without Spring](#without-spring). Every option is in [Configuration](#configuration).
 
-### Declare an allowance
+### Allowances
 
 One per API: its name, its limit and how often the limit starts again. Declare it in `application.yaml` or as a
 class, whichever you prefer; both give the same allowance.
@@ -263,7 +263,7 @@ steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.r
 An API that says nothing in its answers can still have a usage endpoint ([Configuration](#configuration)), or
 Steward counts the calls itself.
 
-### Connect your HTTP client
+### HTTP client
 
 Add Steward to your `RestClient` once. It watches the calls **your app makes** (not calls coming in to it): every
 request is checked before it's sent, and every answer is read after.
@@ -279,7 +279,7 @@ scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   
 Using Java's own `HttpClient`, or another client? See [Other clients](#other-clients). (Steward 0.1 called this
 `StewardGuard`; that name still works until 1.0.)
 
-### Handle a refused call
+### Refused calls
 
 A refused call throws `Steward.Refused` (an `IllegalStateException`) where your code made it, before anything is
 sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
