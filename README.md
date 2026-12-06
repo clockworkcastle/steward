@@ -297,7 +297,11 @@ Name the headers for the **day's or month's** allowance, not a per-minute limit'
 
 #### Its Own Header Names
 
-An API with its own names: name each one it sends. Every part is optional:
+An API with its own names: name each one it sends. Every part is optional.
+
+<!-- tabs: on the docs site, these two are tabs -->
+
+##### In application.yaml
 
 ```yaml
 steward:
@@ -309,7 +313,9 @@ steward:
       cost-header: x-call-cost     # what this one call cost
 ```
 
-Or in a class, which can also read when it starts again:
+##### In A Class
+
+A class can also read when it starts again:
 
 ```java
 public Headers headers() {
@@ -321,8 +327,12 @@ public Headers headers() {
 }
 ```
 
-`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`. An API that reports what's left and used, but
-not the limit (The Odds API), names both: the limit is the two added up.
+`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
+
+<!-- /tabs -->
+
+An API that reports what's left and used, but not the limit (The Odds API), names both: the limit is the two added
+up.
 
 #### Not In A Header
 
