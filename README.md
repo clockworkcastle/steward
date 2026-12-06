@@ -379,7 +379,8 @@ scores.send(request, BodyHandlers.ofString());                            // che
 
 #### Other Clients
 
-A vendor's SDK, `WebClient`, Jersey, OkHttp: wrap each call in `spend`.
+A vendor's SDK, Jersey, OkHttp or any other client that waits for its response: wrap each call in `spend`. A
+reactive `WebClient` only with `.block()` inside `spend`: it counts when the call returns.
 
 ```java
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
@@ -1183,6 +1184,10 @@ API said.
 
 Where Steward falls short, and what to do about it:
 
+- **Reactive and streaming calls** – `spend` counts when a call returns, so a reactive `WebClient` (whose `Mono`
+  returns before anything is sent) needs `.block()` inside `spend`, and a streamed AI response's tokens arrive only
+  in its last chunk: pass them on yourself with `steward.said(...)`, or don't stream. There's no reactive
+  interceptor yet.
 - **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
   sends nothing, so no response comes back with the new numbers. It catches up when the period resets, or sooner if the
   API has a usage check (asked again once its number is 15 minutes old).

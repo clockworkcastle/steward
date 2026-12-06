@@ -191,3 +191,15 @@ library: the cache still sits in front of it.
 The docs now say "response" for what an API sends back. Two warnings still say "answer": "No usage headers read in
 the last 20 answers" and "…since its last answer" (`Watching`). Change their wording to match, with the tests that
 check them and the Warnings table in the README.
+
+## Reactive clients and streamed responses (not started)
+
+`spend` counts when a call returns. A reactive `WebClient` returns its `Mono` before anything is sent, so today it
+needs `.block()` inside `spend`, and a streamed AI response's token count arrives only in its last chunk.
+
+- **Reactive:** an `ExchangeFilterFunction` for `WebClient` (the reactive twin of `AllowanceInterceptor`), and a
+  `spend` for `Mono` / `Flux` that checks on subscribe and counts on completion (nothing on error or cancel).
+- **Streaming:** a `spend` for a stream that checks up to a most, then counts from the last chunk (Spring AI's
+  usage arrives there).
+
+Spring WebFlux would be an optional dependency, as Spring Boot is.
