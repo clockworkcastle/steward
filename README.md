@@ -183,7 +183,7 @@ Not using Spring? See [Without Spring](#without-spring).
 ### Allowances
 
 One per API: its name, its limit and how often the limit starts again. Declare it in `application.yaml`, as a
-Spring bean or as a plain Java class. Each gives the same allowance, with the same [options](#every-option), except two
+Spring bean or as a plain Java class. Each gives the same allowance, with the same [options](#options), except two
 that need code, so only a class has them.
 
 #### In application.yaml
@@ -246,7 +246,7 @@ class ScoresAllowance implements Allowance {
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
 
-#### Every option
+#### Options
 
 Only the name, `limit` and `period` are required.
 
@@ -473,7 +473,7 @@ flowchart LR
 
 At 0 Steward stops, even for essential work. It doesn't send calls and wait for the API to refuse them, because some
 APIs don't refuse past their free amount: they bill for it (Google Maps Platform, for one). The reserve and the 30%
-are set per allowance (`reserve()`, `optionalFloor()`: [Every option](#every-option)).
+are set per allowance (`reserve()`, `optionalFloor()`: [Options](#options)).
 
 ### Allowance tracking
 
@@ -1046,7 +1046,7 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ## Reference
 
 What to look up: every warning, what Steward doesn't do, and projects that use it. Every allowance option is in
-[Allowances](#every-option).
+[Allowances](#options).
 
 ### Warnings
 
