@@ -1095,12 +1095,6 @@ management:
         include: steward
 ```
 
-### Recommended Values
-
-| In `application.yaml` | In a class | What it sets | Default |
-|---|---|---|---|
-| `management.endpoints.web.exposure.include: steward` | – | serves the Actuator endpoint | not served |
-
 ## Testing
 
 So your app's tests never call a real API, keep the count in memory and turn the start-up check off.
@@ -1126,13 +1120,6 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ```
 
 <!-- /tabs -->
-
-### Recommended Values
-
-| In `application.yaml` | Without Spring | What it sets | Default |
-|---|---|---|---|
-| `steward.store: memory` | `new MemoryAllowanceStore()` | keep the count in memory | the database |
-| `steward.catch-up-on-start: false` | – | don't ask the APIs at start-up | `true` |
 
 ## Reference
 
