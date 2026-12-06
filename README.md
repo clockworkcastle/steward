@@ -177,8 +177,6 @@ Spring Boot, the jar already gives you a `Steward` bean: ask for it in any const
 3. **[Clients](#clients)** – connect whatever makes the calls, once.
 4. **[Refused calls](#refused-calls)** – what happens when there isn't enough left.
 
-Not using Spring? Declare your allowance [as a plain Java class](#as-a-plain-java-class); the rest is the same.
-
 ### Allowances
 
 An allowance is how much you may use of one API (or anything with a limit: database reads, AI tokens), such as 1,000
