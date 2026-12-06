@@ -181,7 +181,7 @@ calls a day, and Steward checks every call against it. Declare one for each: in 
 or as a plain Java class. All three have the same [options](#options), except the two that need code (asking
 the API what's left, and which refusals mean it's used up): only the Spring bean and the plain class can have those.
 
-<!-- tabs: on the docs site, these three are tabs -->
+<!-- tabs: on the docs site, these are tabs -->
 
 #### In application.yaml
 
@@ -289,7 +289,7 @@ Name the headers for the **day's or month's** allowance, not a per-minute limit'
 
 An API with its own names: name each one it sends. Every part is optional.
 
-<!-- tabs: on the docs site, these two are tabs -->
+<!-- tabs: on the docs site, these are tabs -->
 
 ##### In application.yaml
 
@@ -724,6 +724,10 @@ The same shows as a [warning](#warnings) once it's heading for empty.
 When one paid key serves everyone (a hosted app), mark its allowance pooled, give each person a ceiling if you want
 one, and run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's.
 
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
 ```yaml
 steward:
   allowances:
@@ -734,6 +738,19 @@ steward:
       per-user-limit: 50       # optional: each person's ceiling...
       per-user-period: day     # ...a day
 ```
+
+#### In A Class
+
+```java
+public long limit()      { return 100_000; }
+public Period period()   { return Period.MONTH; }
+public Mode mode()       { return Mode.POOLED; }                  // default: INDIVIDUAL (one person's or app's own key)
+public PerUser perUser() { return new PerUser(50, Period.DAY); }  // optional: each person's ceiling, a day
+```
+
+<!-- /tabs -->
+
+Then run each person's work as theirs:
 
 ```java
 Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
@@ -904,15 +921,29 @@ Where Steward keeps its count of what's been spent:
 - **[In Memory](#in-memory)** – nothing to set up, but a restart forgets.
 - **[Somewhere Else](#somewhere-else)** – Redis, a file, another service.
 
-In a Spring Boot app, pick with `steward.store` (`database` or `memory`). Without Spring, pass the store to `new Steward(...)`
-([As A Plain Java Class](#as-a-plain-java-class)).
+Pick one with `steward.store` in `application.yaml`, or, [without Spring](#as-a-plain-java-class), pass it to
+`new Steward(...)`.
 
 ### In Your Database
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
 
 ```yaml
 steward:
   store: database
 ```
+
+#### Without Spring
+
+```java
+JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // any DataSource
+store.createTable();                                              // its tables, if they aren't there
+Steward steward = new Steward(allowances, store);
+```
+
+<!-- /tabs -->
 
 Steward makes its tables itself at start-up, if they aren't there:
 
@@ -927,10 +958,22 @@ Oracle), make the tables with [your own migrations](#your-own-migrations-flyway-
 
 ### In Memory
 
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
 ```yaml
 steward:
   store: memory
 ```
+
+#### Without Spring
+
+```java
+Steward steward = new Steward(allowances, new MemoryAllowanceStore());
+```
+
+<!-- /tabs -->
 
 A restart forgets what was spent, so:
 
@@ -943,6 +986,7 @@ An API that says nothing about what's left is safest in the database.
 
 Implement `AllowanceStore` (read and write a row per allowance, record and read runs) and make it a bean.
 `MemoryAllowanceStore` is a short example to start from.
+Without Spring, pass it to `new Steward(...)` instead.
 
 ### Your Own Migrations (Flyway, Liquibase)
 
@@ -1005,7 +1049,11 @@ management:
 
 ## Testing
 
-So your app's tests never call a real API, keep the count in memory and turn the start-up check off:
+So your app's tests never call a real API, keep the count in memory and turn the start-up check off.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
 
 ```yaml
 steward:
@@ -1013,13 +1061,17 @@ steward:
   catch-up-on-start: false
 ```
 
-Or build one by hand, with a fixed clock:
+#### By Hand
+
+With a fixed clock, too:
 
 ```java
 Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanceStore(),
         Clock.fixed(tenAm, ZoneOffset.UTC));
 steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
 ```
+
+<!-- /tabs -->
 
 ## Reference
 
