@@ -169,14 +169,14 @@ Then:
 
 Three steps, using the football app from [Example](#example):
 
-1. **[Declare an allowance](#1-declare-an-allowance)** – tell Steward about the API's limit.
-2. **[Connect your HTTP client](#2-connect-your-http-client)** – every call is then checked and counted.
-3. **[Handle a refused call](#3-handle-a-refused-call)** – what your app does when there isn't enough left.
+1. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
+2. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
+3. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
 
 For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
 Every option is in [Configuration](#configuration).
 
-### 1. Declare an allowance
+### Declare an allowance
 
 One per API, as a bean:
 
@@ -236,7 +236,7 @@ steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.r
 An API that says nothing in its answers can still have a usage endpoint ([Configuration](#configuration)), or
 Steward counts the calls itself.
 
-### 2. Connect your HTTP client
+### Connect your HTTP client
 
 Add Steward to your `RestClient` once. It watches the calls **your app makes** (not calls coming in to it): every
 request is checked before it's sent, and every answer is read after.
@@ -252,7 +252,7 @@ scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   
 Using Java's own `HttpClient`, or another client? See [Other clients](#other-clients). (Steward 0.1 called this
 `StewardGuard`; that name still works until 1.0.)
 
-### 3. Handle a refused call
+### Handle a refused call
 
 A refused call throws `Steward.Refused` (an `IllegalStateException`) where your code made it, before anything is
 sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
