@@ -427,13 +427,11 @@ What the client and `spend` take.
 
 #### Annotations
 
-What `@Spends` takes.
-
-| Attribute | What it sets | Default |
+| Annotation | What it sets | Default |
 |---|---|---|
-| `resource` (`"scores-api"`) | which allowance the method's calls spend | required |
-| `cost` (`1`) | what each call costs | 1 |
-| `priority` (`Priority.OPTIONAL`) | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
+| `@Spends(resource = "scores-api")` | which allowance the method's calls spend | required |
+| `@Spends(cost = 1)` | what each call costs | 1 |
+| `@Spends(priority = Priority.OPTIONAL)` | the method's own priority ([Priorities](#priorities)) | the caller's, else `NORMAL` |
 
 ### Refused Calls
 
