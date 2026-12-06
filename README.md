@@ -164,69 +164,20 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 
 3. **Add** – it to your app, as above.
 
-Then [set it up](#set-up).
+Then [set it up](#set-up): next, [declare an allowance](#declare-an-allowance) for each API.
 
 ## Set up
 
-Four steps, using the football app from [Example](#example):
+Three steps, using the football app from [Example](#example). In a Spring Boot app, adding the jar gives you a
+`Steward` bean (with its tables made in your database, or kept in memory if there isn't one): ask for it in a
+constructor, like any other bean.
 
-1. **[Create Steward](#create-steward)** – done for you in Spring Boot; a few lines anywhere else.
-2. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
-3. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
-4. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
+1. **[Declare an allowance](#declare-an-allowance)** – tell Steward about the API's limit.
+2. **[Connect your HTTP client](#connect-your-http-client)** – every call is then checked and counted.
+3. **[Handle a refused call](#handle-a-refused-call)** – what your app does when there isn't enough left.
 
 For anything that isn't a `RestClient` (another client, a database, an AI model), see [Other clients](#other-clients).
-Every option is in [Configuration](#configuration).
-
-### Create Steward
-
-#### With Spring Boot 4
-
-There's nothing to do: adding the jar gives your app a `Steward` bean, with its tables made in
-your database (or kept in memory if there isn't one). Use it wherever you need it:
-
-```java
-@Service
-class Fixtures {
-    private final Steward steward;
-
-    Fixtures(Steward steward) {
-        this.steward = steward;
-    }
-}
-```
-
-To change how it's made, in `application.yaml`:
-
-| Property | What it does | Default |
-|---|---|---|
-| `steward.store` | `database` or `memory` ([Storage](#storage)) | the database, if there is one |
-| `steward.create-tables` | `false`: your own migrations make its tables | `true` |
-| `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
-| `steward.pooled.user-from-principal` | run each web request as its signed-in user (pooled allowances) | `false` |
-
-#### Without Spring
-
-In plain Java, Dropwizard, Quarkus or any other Java app, Steward's Spring dependencies are optional, so you get none
-of them. Create the `Steward` yourself and keep it for the app's life:
-
-```java
-JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // any DataSource, or new MemoryAllowanceStore()
-saved.createTable();                                              // its tables, if they aren't there
-Steward steward = new Steward(List.of(new ScoresAllowance()), saved);
-
-HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
-```
-
-Your allowance is the class from [Declare an allowance](#declare-an-allowance), without `@Component`, and
-everything in [Usage](#usage) works the same. Only Spring Boot apps get:
-
-- **Allowances in `application.yaml`**
-- **`@Spends`**
-- **The 503** for a refused call
-- **The Actuator endpoint**
-
-Metrics work with any Micrometer registry ([Metrics](#metrics)).
+Not using Spring? See [Without Spring](#without-spring). Every option is in [Configuration](#configuration).
 
 ### Declare an allowance
 
@@ -372,6 +323,29 @@ List<Result> results = steward.spend("football-db", 100, () -> repo.results(team
 
 The cost can come from the answer, as here: at most 100 is checked before it runs, and the rows read are counted.
 Priorities, actions, learnt costs and caching all work the same as for an API.
+
+### Without Spring
+
+In plain Java, Dropwizard, Quarkus or any other Java app, Steward's Spring dependencies are optional, so you get none
+of them, and nothing is made for you. The same three steps, wired by hand, once, kept for the app's life:
+
+```java
+JdbcAllowanceStore saved = new JdbcAllowanceStore(dataSource);   // where the count is kept: any DataSource,
+saved.createTable();                                              //   or new MemoryAllowanceStore()
+Steward steward = new Steward(List.of(new ScoresAllowance()), saved);   // your allowances, without @Component
+
+HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+```
+
+A refused call still throws `Steward.Refused`, and everything in [Usage](#usage) works the same. Only Spring Boot apps
+get:
+
+- **Allowances in `application.yaml`**
+- **`@Spends`**
+- **The 503** for a refused call
+- **The Actuator endpoint**
+
+Metrics work with any Micrometer registry ([Metrics](#metrics)).
 
 ## Usage
 
@@ -981,8 +955,7 @@ What to look up: every option, every warning, what Steward doesn't do, and proje
 
 ### Configuration
 
-Every option for an allowance, as a class or in `application.yaml`. The app's own settings (where Steward keeps its
-count, making its tables) are with [Create Steward](#create-steward).
+Every option in one place: each allowance's, as a class or in `application.yaml`, then the app's.
 
 #### Each allowance
 
@@ -1079,6 +1052,17 @@ Instead of `headers`, an API's own header names: `left-header`, `limit-header`, 
 usage check and `usedUp` need code, so an allowance with them is a bean. A name declared both ways stops the app at
 start-up.
 
+#### The app
+
+In `application.yaml`, how the `Steward` bean is made (Spring Boot only):
+
+| Property | What it does | Default |
+|---|---|---|
+| `steward.store` | `database` or `memory` ([Storage](#storage)) | the database, if there is one |
+| `steward.create-tables` | `false`: your own migrations make its tables | `true` |
+| `steward.catch-up-on-start` | ask each API's `usage()` at start-up; `false` in tests | `true` |
+| `steward.pooled.user-from-principal` | run each web request as its signed-in user (pooled allowances) | `false` |
+
 ### Warnings
 
 Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
@@ -1123,7 +1107,7 @@ Where Steward falls short, and what to do about it:
   across them. Give each app its own key where the API allows.
 - **Spring Boot gets the most** – in other Java apps, allowances are declared in code, a client other than Java's
   `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint
-  ([Without Spring](#create-steward)).
+  ([Without Spring](#without-spring)).
 
 For what Steward deliberately doesn't do, see [What it isn't](#what-it-isnt).
 
