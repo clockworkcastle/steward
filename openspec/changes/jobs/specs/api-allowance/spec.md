@@ -2,7 +2,7 @@
 
 ### Requirement: Jobs
 Work SHALL be passed to Steward as a job: an action with how many times (`times(n)`) or a frequency over a span
-(`every(d).over(span)`), optionally `with(values...)` and `costing(Cost)`. An action on its own SHALL count as once.
+(`every(d).over(span)`). An action on its own SHALL count as once.
 `estimate`, `room`, `offer`, `run`, `level` and `plan(...).add` SHALL take a job.
 
 Checked by: `JobsTest`
@@ -18,10 +18,6 @@ Checked by: `JobsTest`
 #### Scenario: Once
 - **WHEN** "daily sync" costs 3 and the app estimates `DAILY_SYNC` on its own
 - **THEN** it reads "3 calls · 902 remaining"
-
-#### Scenario: A setting that changes what one costs
-- **WHEN** the app estimates `REPORT.times(10).with(Detail.FULL).costing(Cost.each(3))`
-- **THEN** it reads "30 calls · 902 remaining"
 
 #### Scenario: Not a job
 - **WHEN** the app passes `times(-1)`, `every(Duration.ZERO)` or `over(Duration.ZERO)`
@@ -41,9 +37,9 @@ Checked by: `JobsTest`
 ## MODIFIED Requirements
 
 ### Requirement: Measured costs
-What each finished run of an action spent SHALL be recorded against its job's key: its frequency, then its `with`
-values in order (or the old settings text). Its likely cost SHALL be the average of its last 10 runs under the same
-key once there are 3, else the declared cost (or the job's `costing`); its most SHALL be the highest of those runs,
+What each finished run of an action spent SHALL be recorded against its job's key: its frequency
+(or the old settings text). Its likely cost SHALL be the average of its last 10 runs under the same
+key once there are 3, else the declared cost; its most SHALL be the highest of those runs,
 else the same. A run that stopped early SHALL NOT be learnt from.
 
 Checked by: `ActionsTest`, `JobsTest`
@@ -51,7 +47,3 @@ Checked by: `ActionsTest`, `JobsTest`
 #### Scenario: Learning what a run costs
 - **WHEN** 3 runs of "live match" every 120 s cost 129, 141 and 126 calls
 - **THEN** its likely cost is 132 and its most 141 every 120 s, and both are the declared cost (120) every 60 s
-
-#### Scenario: Settings kept apart
-- **WHEN** 3 runs of "report" `with(Detail.FULL)` cost 30 each and none have run `with(Detail.SUMMARY)`
-- **THEN** its likely cost is 30 with FULL and the declared cost with SUMMARY
