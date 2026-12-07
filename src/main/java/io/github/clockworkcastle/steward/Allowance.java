@@ -124,7 +124,13 @@ public interface Allowance {
     }
 
     /** What an API says about its allowance (null: it doesn't say that). */
-    record Count(Long left, Long limit, Instant resetsAt) {
+    record Count(Long remaining, Long limit, Instant resetsAt) {
+
+        /** @deprecated use remaining() (until 1.0) */
+        @Deprecated
+        public Long left() {
+            return remaining;
+        }
     }
 
     /** When an allowance starts again (UTC), unless the API says otherwise. */

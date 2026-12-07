@@ -30,7 +30,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 ### Features
 
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
-- **[Allowance Status](#allowance-status)** – what's spent and left, in sync with the provider's own count.
+- **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask First](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
@@ -45,14 +45,14 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 On every call:
 
-1. **Check** – is there enough left at the call's priority? It asks the usage check first if the resource's count is
+1. **Check** – is there enough remaining at the call's priority? It asks the usage check first if the resource's count is
    old, and refuses the call, saying why, if not.
 2. **Wait** – for a free slot, if the resource also has a speed limit.
 3. **Send** – the request, untouched.
 4. **Count** – from the response: the resource's own count, or your estimated cost. A refused call isn't counted, and
    anything that doesn't add up becomes a warning.
 
-When a limit runs low, less important work stops first: optional work at 30% left (configurable), then normal work at
+When a limit runs low, less important work stops first: optional work at 30% remaining (configurable), then normal work at
 the reserve. Essential work may spend everything.
 
 One call, from your code to the API and back:
@@ -63,14 +63,14 @@ sequenceDiagram
     participant S as Steward
     participant API as The API
     App->>S: a call (essential)
-    S->>S: enough left at this priority?
+    S->>S: enough remaining at this priority?
     alt yes
         S->>API: the request
         API-->>S: the response + X-RateLimit-Remaining: 587
         S->>S: keep 587 (the API's own count)
         S-->>App: the response
     else no
-        S-->>App: Steward.Refused: "1 call needed, 0 left until it resets"
+        S-->>App: Steward.Refused: "1 call needed, 0 remaining until it resets"
     end
 ```
 
@@ -121,7 +121,7 @@ flowchart LR
 Every example in these docs is one football app calling an external API: a made-up **Football Scores API**, free for
 1,000 calls a day.
 
-- **Its responses** carry `X-RateLimit-*` headers saying what's left.
+- **Its responses** carry `X-RateLimit-*` headers saying what's remaining.
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
   works the same.
 
@@ -133,7 +133,7 @@ Every example in these docs is one football app calling an external API: a made-
 | `GET /matches/{id}/live` | a live match's score and minute | 1 call |
 | `GET /matches/{id}/stats` | a live match's stats | 1 call |
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
-| `GET /usage` | calls left today | free |
+| `GET /usage` | calls remaining today | free |
 
 ---
 
@@ -149,13 +149,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.7.0</version>
+  <version>0.8.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.7.0` tag.
+1. **Clone** – this repo, and check out the `v0.8.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -171,7 +171,7 @@ examples here use the [Football App Example](#example).
 
 1. **[Allowances](#allowances)** – how much you may use of each API, and its [usage headers](#usage-headers).
 2. **[Clients](#clients)** – connect whatever makes the calls, once.
-3. **[Refused Calls](#refused-calls)** – what happens when there isn't enough left.
+3. **[Refused Calls](#refused-calls)** – what happens when there isn't enough remaining.
 
 ### Allowances
 
@@ -194,7 +194,7 @@ steward:
       limit: 1000                # a day: the fallback until the API says its own
       period: day                # starts again at midnight UTC
       reserve: 50                # only essential work may spend these
-      headers: x-ratelimit       # where its responses say what's left
+      headers: x-ratelimit       # where its responses say what's remaining
 ```
 
 #### As A Spring Bean
@@ -209,7 +209,7 @@ class ScoresAllowance implements Allowance {
     public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's left
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
 }
 ```
 
@@ -225,7 +225,7 @@ class ScoresAllowance implements Allowance {
     public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's left
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
 }
 
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
@@ -238,18 +238,18 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [li
 
 <!-- /tabs -->
 
-`headers` is where the API's responses say what's left, so Steward's count matches the API's. Check which your API
+`headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
 sends in [Usage Headers](#usage-headers).
 
 #### Options
 
 | In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
 |---|---|---|---|---|
-| `ask-above` | `askAbove()` | [ask the person](#ask-first) before work costing more than this share of what's left | no | 0.1 (10%) |
+| `ask-above` | `askAbove()` | [ask the person](#ask-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-| `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's left in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
+| `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | no | the name; "calls" |
-| `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)` | the API's [own header names](#its-own-header-names) | no | none |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
 | `mode` | `mode()` | [`individual`](#individual) (one person's or app's key) or [`pooled`](#pooled) (one key for everyone) | no | `individual` |
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
@@ -260,14 +260,14 @@ sends in [Usage Headers](#usage-headers).
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
 | `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
 | `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-left-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
 | `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
 
 
 ### Usage Headers
 
-Many APIs say in every response how much is left, in its HTTP headers. Steward reads them, so its count matches the
-API's. Without them, Steward counts each call itself, which can [drift](#where-left-comes-from) from the API's
+Many APIs say in every response how much is remaining, in its HTTP headers. Steward reads them, so its count matches the
+API's. Without them, Steward counts each call itself, which can [drift](#where-remaining-comes-from) from the API's
 count.
 
 #### Which Headers
@@ -295,9 +295,9 @@ An API with its own names: name each one it sends. Every part is optional.
 steward:
   allowances:
     scores-api:
-      left-header: x-calls-left    # what's left
+      remaining-header: x-calls-remaining    # what's remaining
       limit-header: x-calls-limit  # the limit
-      used-header: x-calls-used    # or what's used: limit = left + used
+      used-header: x-calls-used    # or what's used: limit = remaining + used
       cost-header: x-call-cost     # what this one call cost
       reset-header: x-calls-reset  # when it starts again ...
       reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
@@ -307,9 +307,9 @@ steward:
 
 ```java
 public Headers headers() {
-    return Headers.left("x-calls-left")                                   // what's left
+    return Headers.remaining("x-calls-remaining")                                   // what's remaining
             .withLimit("x-calls-limit")                                   // the limit
-            .withUsed("x-calls-used")                                     // or what's used: limit = left + used
+            .withUsed("x-calls-used")                                     // or what's used: limit = remaining + used
             .withReset("x-calls-reset", Headers.Reset.EPOCH_SECONDS)      // when it starts again
             .withCost("x-call-cost");                                     // what this one call cost
 }
@@ -319,11 +319,11 @@ public Headers headers() {
 
 <!-- /tabs -->
 
-An API that reports what's left and used, but not the limit, names both: the limit is the two added up.
+An API that reports what's remaining and used, but not the limit, names both: the limit is the two added up.
 
 #### Not In A Header
 
-Some APIs say what's left in the response body instead. The interceptor can't see the body, so pass the numbers on
+Some APIs say what's remaining in the response body instead. The interceptor can't see the body, so pass the numbers on
 yourself; Steward treats them exactly like headers:
 
 ```java
@@ -339,7 +339,7 @@ Steward counts the calls itself.
 | In `application.yaml` | In a class | What it sets | Required | Default |
 |---|---|---|---|---|
 | `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
-| `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
 | `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
 ### Clients
@@ -492,7 +492,7 @@ A refused call throws `Steward.Refused` (an `IllegalStateException`) where your 
 sent. Its message says why, and `retryAfter()` says when it could go (the reset, or the next free slot):
 
 ```
-1 call needed, 0 left (50 kept spare) until it resets
+1 call needed, 0 remaining (50 kept spare) until it resets
 ```
 
 - **In a web request** – nothing to write. Steward responds with `503 Service Unavailable`, with the reason as a Problem
@@ -505,7 +505,7 @@ HTTP/1.1 503 Service Unavailable
 Retry-After: 3600
 Content-Type: application/problem+json
 
-{"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 left (50 kept spare) until it resets"}
+{"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 remaining (50 kept spare) until it resets"}
 ```
 
 ## Modes
@@ -528,12 +528,12 @@ you want one (`per-user-limit: 50` a day), and run each person's work as theirs.
 Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
 
 Steward.Share s = steward.share("scores-api", "user-42");
-s.left();        // 10 (of their 50 today)
+s.remaining();        // 10 (of their 50 today)
 s.available();   // 6: the pool can only give 6 now, so that's what they can do
 ```
 
 - **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
-  so every check, offer, What Fits and breakdown) is the smaller of what's left of their limit and what the pool can
+  so every check, offer, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
   give.
 - **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
 - **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
@@ -551,7 +551,7 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
 
 ## Usage
 
-One part per feature, each the same in either [mode](#modes). The numbers are the football app part way through a day: 952 of its 1,000 calls left, 50 of them kept spare.
+One part per feature, each the same in either [mode](#modes). The numbers are the football app part way through a day: 952 of its 1,000 calls remaining, 50 of them kept spare.
 
 ### Priorities
 
@@ -560,23 +560,23 @@ watching goes on, a backfill of last season's results waits.
 
 ```java
 Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
-Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is left
+Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is remaining
 ```
 
 Every call made inside `Steward.at(...)`, however deep in your code, is checked at that priority. Calls outside it
 are `NORMAL`.
 
-- **`ESSENTIAL`** – goes while anything's left, the reserve too. The live score of the match being watched.
-- **`NORMAL`** (default) – goes while more than the reserve is left. This week's fixtures.
-- **`OPTIONAL`** – goes while more than 30% is left. Last season's results, as a one-off backfill.
+- **`ESSENTIAL`** – goes while anything's remaining, the reserve too. The live score of the match being watched.
+- **`NORMAL`** (default) – goes while more than the reserve is remaining. This week's fixtures.
+- **`OPTIONAL`** – goes while more than 30% is remaining. Last season's results, as a one-off backfill.
 
 With 1,000 a day, 50 kept spare and optional work stopping at 30%, each priority may spend down to its own line:
 
 ```mermaid
 flowchart LR
-    A["1,000 left"] -->|optional work stops at 300| B["300 left"]
-    B -->|normal work stops at 50| C["50 left: the reserve"]
-    C -->|only essential work| D["0 left"]
+    A["1,000 remaining"] -->|optional work stops at 300| B["300 remaining"]
+    B -->|normal work stops at 50| C["50 remaining: the reserve"]
+    C -->|only essential work| D["0 remaining"]
 ```
 
 At 0 Steward stops, even for essential work. It doesn't send calls and wait for the API to refuse them, because some
@@ -590,22 +590,22 @@ are set per allowance: see Options, below.
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
 
-### Allowance Status
+### Balance
 
-What's been spent and what's left. These are plain reads: they never call the API.
+What's been spent and what's remaining. These are plain reads: they never call the API.
 [Where the count comes from](#how-calls-are-counted) and [what each warning means](#warnings) are explained
 elsewhere.
 
 ```java
-Steward.Now now = steward.now("scores-api");
-now.left();        // 952
-now.spent();       // 48
-now.available();   // 902: left less the reserve
-now.resetsAt();    // 2026-12-05T00:00:00Z
-now.fromApi();     // true: "left" is the API's own count, not Steward's
-now.warnings();    // anything that doesn't add up (Warnings)
+Steward.Balance b = steward.balance("scores-api");
+b.remaining();   // 952
+b.spent();       // 48
+b.available();   // 902: remaining less the reserve
+b.resetsAt();    // 2026-12-05T00:00:00Z
+b.fromApi();     // true: "remaining" is the API's own count, not Steward's
+b.warnings();    // anything that doesn't add up (Warnings)
 
-steward.all();     // every allowance, in the order declared
+steward.balances();   // every allowance's, in the order declared
 ```
 
 ### Actions
@@ -655,25 +655,25 @@ What work will cost before it runs, and whether it fits: for a button's label, o
 int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
 String settings = "refresh 120 s";     // what the cost depends on: refreshing every 60 s would cost more
 
-steward.estimate(FIXTURES, 5, null).text();                   // "5 calls · 902 left"
-steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls · 652 left" (optional: above 30%)
-steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 left"
+steward.estimate(FIXTURES, 5, null).text();                   // "5 calls · 902 remaining"
+steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls · 652 remaining" (optional: above 30%)
+steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 remaining"
 ```
 
 - **Units** – how many: here 60 refreshes, spread over the match, not 60 calls at once.
 - **Settings label** – any text naming the settings the cost depends on, or `null`.
 - **"Up to"** – a ranged action, at its most. **"About"** – a [learnt cost](#learnt-costs).
-- **Doesn't fit** – it reads "1000 calls needed, 902 left until it resets", and `estimate(...).fits()` is `false`.
+- **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
 
-For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 left".
+For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
 
 #### How Many More Fit
 
-For a line like "you can watch about 6 more matches today": what's left at the action's priority, divided by what
+For a line like "you can watch about 6 more matches today": what's remaining at the action's priority, divided by what
 one run costs (the learnt cost once there is one).
 
 ```java
-steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 left)"
+steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 remaining)"
 steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
 ```
 
@@ -696,20 +696,20 @@ won't fit. Steward says whether to ask, why, and the choices; showing them is yo
 ```java
 Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
 offer.ask();       // true
-offer.why();       // "about 132 calls is 15% of the 902 left"
-offer.choices();   // "about 132 calls · 902 left"
+offer.why();       // "about 132 calls is 15% of the 902 remaining"
+offer.choices();   // "about 132 calls · 902 remaining"
                    // "Not now: starts again at 00:00 UTC"
 ```
 
 It asks when:
 
 - **It doesn't fit** – at the work's priority.
-- **It crosses a line** – it would spend the reserve, or take what's left below where optional work stops.
-- **It costs a lot** – more than 10% of what's left (`askAbove()`; 0 asks every time).
+- **It crosses a line** – it would spend the reserve, or take what's remaining below where optional work stops.
+- **It costs a lot** – more than 10% of what's remaining (`askAbove()`; 0 asks every time).
 
 Otherwise `ask()` is false, and the one choice is all of it. The choices:
 
-- **`ALL`** – when it fits: "about 132 calls · 902 left".
+- **`ALL`** – when it fits: "about 132 calls · 902 remaining".
 - **`WHAT_FITS`** – when an "up to" or step-by-step action doesn't fit whole: "20 of the 40 · 20 calls". For a plan,
   its parts in order (optional ones last), cutting down the one that can be: "902 calls · squads 302 of the 500".
 - **`IMPORTANT_ONLY`** – when a plan doesn't fit, but does without its optional work (`plan.offer()`): "Only the
@@ -737,7 +737,7 @@ Match follow(@PathVariable long id, @RequestParam long units) {
 
 | In `application.yaml` | In a class | What it sets | Required | Default |
 |---|---|---|---|---|
-| `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's left; 0: every time | no | 0.1 (10%) |
+| `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's remaining; 0: every time | no | 0.1 (10%) |
 
 ### What Work Calls
 
@@ -774,7 +774,7 @@ Run work through Steward, so every call inside counts towards it and its real co
 ```java
 Steward.Ran<Match> ran = steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));
 ran.spent();     // 129
-ran.stopped();   // null, or "Stopped: 1 call needed, 0 left (50 kept spare) until it resets"
+ran.stopped();   // null, or "Stopped: 1 call needed, 0 remaining (50 kept spare) until it resets"
 ```
 
 - **All-or-nothing** – refused before it starts unless its most fits.
@@ -824,11 +824,11 @@ can ask whether now is a good time:
 
 ```java
 Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
-if (a.yes()) loadLastSeason("PL");                // plenty left: go ahead
+if (a.yes()) loadLastSeason("PL");                // plenty remaining: go ahead
 if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
 ```
 
-- **`yes()`** – there's plenty left at that priority.
+- **`yes()`** – there's plenty remaining at that priority.
 - **`useItOrLoseIt()`** – lots is unused and the reset is near: it would go to waste anyway.
 
 ### Caching
@@ -840,7 +840,7 @@ Steward or the API, so it costs nothing.
 flowchart LR
     A[Your code] --> C{"In your cache?"}
     C -->|yes| R[The saved response: no call]
-    C -->|no| S{"Steward: enough left?"}
+    C -->|no| S{"Steward: enough remaining?"}
     S -->|yes| API[The API: counted] --> K[Saved in the cache]
     S -->|no| X[Refused, with the reason]
 ```
@@ -902,11 +902,11 @@ The same shows as a [warning](#warnings) once it's heading for empty.
 Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API that
 doesn't send usage headers.
 
-### Where "Left" Comes From
+### Where "Remaining" Comes From
 
-Steward takes what's left from the best source it has:
+Steward takes what's remaining from the best source it has:
 
-- **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's left, and Steward keeps that number, whatever
+- **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's remaining, and Steward keeps that number, whatever
   the API charged for the call. After each call, Steward's count is the API's.
 - **No headers** – Steward counts each call itself, from your estimated cost and [`charges()`](#which-responses-cost). That's a guess at
   how the API counts, and it can [drift](#when-the-count-can-drift).
@@ -934,8 +934,8 @@ Steward (the check isn't a call):
 
 ```java
 public Count usage() {
-    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // GET /usage: what the API says is left
-    return new Count(u.left(), u.limit(), u.resetsAt());
+    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // GET /usage: what the API says is remaining
+    return new Count(u.remaining(), u.limit(), u.resetsAt());
 }
 ```
 
@@ -1048,7 +1048,7 @@ When the API's count falls well beyond what Steward counted since its last respo
 limit), Steward warns and logs it:
 
 ```
-The API's count fell 100 more than our 1 call since its last answer: is another app using this key?
+The API's count fell 100 more than our 1 call since its last response: is another app using this key?
 ```
 
 The usual cause is the same key in another program: a laptop and a server, a test script, a colleague. Give each its
@@ -1155,7 +1155,7 @@ A restart forgets what was spent, so:
 - **Steward catches up** from the API's next response, or at start-up if the API has a usage check.
 - **Until then, optional work waits.** Normal and essential work go on.
 
-An API that says nothing about what's left is safest in the database.
+An API that says nothing about what's remaining is safest in the database.
 
 ### Somewhere Else
 
@@ -1203,9 +1203,9 @@ To watch the allowances from outside the app: on a dashboard, with alerts, or fr
 Each allowance becomes Micrometer meters tagged with its `resource`, ready for a dashboard and alerts. Spring Boot
 sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindTo(registry)`.
 
-- **`steward.left`, `steward.spent`, `steward.limit`** – this period.
+- **`steward.remaining`, `steward.spent`, `steward.limit`** – this period.
 - **`steward.available`** (tag `priority`) – what work at each priority may still spend.
-- **`steward.refused`** – calls refused: too little left, or too fast.
+- **`steward.refused`** – calls refused: too little remaining, or too fast.
 - **`steward.warnings`** – how many warnings there are now.
 
 ### Actuator Endpoint
@@ -1243,7 +1243,7 @@ With a fixed clock, too:
 ```java
 Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanceStore(),
         Clock.fixed(tenAm, ZoneOffset.UTC));
-steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 left
+steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaining
 ```
 
 <!-- /tabs -->
@@ -1271,12 +1271,12 @@ API said.
 | Warning | Usually means | What to do |
 |---|---|---|
 | "The API says its limit is 500; declared 1000." | the declared limit is wrong | fix `limit()` |
-| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the estimated cost is wrong | fix the cost in the client or action |
+| "Possibly calls cost about 2 calls each lately, not 1 as estimated." | the estimated cost is wrong | fix the cost in the client or action |
 | "Possibly something else is using this key: …" | another program shares the key | give each program its own key |
-| "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
+| "No usage headers read in the last 20 responses: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
 | "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers | name the day's or month's headers |
 | "Not checked since the restart: …" | kept in memory, waiting for the API's count | nothing: it clears on the next response |
-| "The API's count fell 100 more than our 1 call since its last answer: …" | another app used some of the allowance | give each program its own key |
+| "The API's count fell 100 more than our 1 call since its last response: …" | another app used some of the allowance | give each program its own key |
 | "The API refused a call as its allowance is used up: nothing is sent until …" | the [API said no](#when-the-api-refuses-a-call) | nothing: it clears at that time |
 | "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
 | "At this rate it runs out around 24 Dec, 7 days before it resets." | spending faster than the allowance lasts (once a tenth of the period has gone) | spend less, or a bigger plan |
@@ -1290,7 +1290,7 @@ Where Steward falls short, and what to do about it:
   returns before anything is sent) needs `.block()` inside `spend`, and a streamed AI response's tokens arrive only
   in its last chunk: pass them on yourself with `steward.said(...)`, or don't stream. There's no reactive
   interceptor yet.
-- **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 left and
+- **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 remaining and
   sends nothing, so no response comes back with the new numbers. It catches up when the period resets, or sooner if the
   API has a usage check (asked again once its number is 15 minutes old).
 - **An API that never says its limit** – in its headers or a usage check. Then the limit you declare is all Steward

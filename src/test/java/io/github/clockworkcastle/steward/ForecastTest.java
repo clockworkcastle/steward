@@ -17,7 +17,7 @@ class ForecastTest {
     }
 
     static List<String> warnings(Steward s) {
-        return s.now("scores-api").warnings().stream().map(Steward.Warning::text).toList();
+        return s.balance("scores-api").warnings().stream().map(Steward.Warning::text).toList();
     }
 
     @Test
@@ -28,7 +28,7 @@ class ForecastTest {
         assertThat(f.runsOutAt()).isEqualTo(Instant.parse("2026-11-17T16:00:00Z"));
         assertThat(f.projected()).isEqualTo(1800);
         assertThat(warnings(s)).contains("At this rate it runs out around 17 Nov, 13 days before it resets.");
-        assertThat(s.now("scores-api").warnings()).filteredOn(w -> w.text().startsWith("At this rate"))
+        assertThat(s.balance("scores-api").warnings()).filteredOn(w -> w.text().startsWith("At this rate"))
                 .allMatch(w -> !w.certain());
     }
 

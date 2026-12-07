@@ -74,10 +74,10 @@ class RefusedByApiTest {
 
         call(scores);                                                                  // another app used the rest
 
-        assertThat(steward.now("scores-api").spent()).isZero();                        // a refusal isn't counted
+        assertThat(steward.balance("scores-api").spent()).isZero();                        // a refusal isn't counted
         assertThatThrownBy(() -> call(scores)).isInstanceOf(Steward.Refused.class);   // refused by Steward: not sent
         api[0].verify();
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text).contains(
                 "The API refused a call as its allowance is used up: nothing is sent until 2026-12-05T00:00:00Z.");
     }
 
@@ -93,8 +93,8 @@ class RefusedByApiTest {
         call(client);
 
         assertThat(odds.asked).hasValue(1);
-        assertThat(steward.now("odds-api").left()).isZero();                           // the usage check's count
-        assertThat(steward.now("odds-api").spent()).isZero();
+        assertThat(steward.balance("odds-api").remaining()).isZero();                           // the usage check's count
+        assertThat(steward.balance("odds-api").spent()).isZero();
         assertThatThrownBy(() -> call(client)).isInstanceOf(Steward.Refused.class);
         api[0].verify();
     }

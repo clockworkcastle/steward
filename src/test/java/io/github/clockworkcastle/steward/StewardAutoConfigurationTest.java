@@ -38,9 +38,9 @@ class StewardAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(JdbcAllowanceStore.class);
                     Steward steward = context.getBean(Steward.class);
-                    assertThat(steward.all()).extracting(Steward.Now::resource).containsExactly("scores-api");
+                    assertThat(steward.balances()).extracting(Steward.Balance::resource).containsExactly("scores-api");
                     steward.spent("scores-api", 3);                                     // its table was made
-                    assertThat(steward.now("scores-api").spent()).isEqualTo(3);
+                    assertThat(steward.balance("scores-api").spent()).isEqualTo(3);
                 });
     }
 
@@ -51,7 +51,7 @@ class StewardAutoConfigurationTest {
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class);
-                    assertThat(context.getBean(Steward.class).now("usage-api").left()).isEqualTo(400);   // caught up at the start
+                    assertThat(context.getBean(Steward.class).balance("usage-api").remaining()).isEqualTo(400);   // caught up at the start
                 });
     }
 
@@ -88,8 +88,8 @@ class StewardAutoConfigurationTest {
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> {
                     StewardEndpoint endpoint = context.getBean(StewardEndpoint.class);
-                    assertThat(endpoint.allowances()).extracting(Steward.Now::resource).containsExactly("usage-api");
-                    assertThat(endpoint.allowance("usage-api").left()).isEqualTo(400);
+                    assertThat(endpoint.allowances()).extracting(Steward.Balance::resource).containsExactly("usage-api");
+                    assertThat(endpoint.allowance("usage-api").remaining()).isEqualTo(400);
                     assertThat(context).hasSingleBean(StewardMetrics.class);
                 });
     }
@@ -110,7 +110,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.catch-up-on-start=false")
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
-                .run(context -> assertThat(context.getBean(Steward.class).now("usage-api").left()).isEqualTo(500));   // not asked
+                .run(context -> assertThat(context.getBean(Steward.class).balance("usage-api").remaining()).isEqualTo(500));   // not asked
     }
 
     /**
@@ -131,7 +131,7 @@ class StewardAutoConfigurationTest {
                     Steward steward = context.getBean(Steward.class);
                     new TransactionTemplate(context.getBean(DataSourceTransactionManager.class))
                             .executeWithoutResult(tx -> steward.spent("scores-api", 3));   // the transaction holds the one
-                    assertThat(steward.now("scores-api").spent()).isEqualTo(3);
+                    assertThat(steward.balance("scores-api").spent()).isEqualTo(3);
                 });
     }
 

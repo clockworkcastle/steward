@@ -57,8 +57,13 @@ final class ConfiguredAllowance implements Allowance {
     }
 
     private static Headers namedHeaders(String resource, AllowanceProperties p) {
-        if (p.leftHeader() != null) {
-            Headers h = Headers.left(p.leftHeader());
+        if (p.leftHeader() != null && p.remainingHeader() != null) {
+            throw new IllegalStateException("steward.allowances." + resource
+                    + " has both remaining-header and left-header (left-header is its old name): keep remaining-header");
+        }
+        String remaining = p.remainingHeader() != null ? p.remainingHeader() : p.leftHeader();   // left-header: until 1.0
+        if (remaining != null) {
+            Headers h = Headers.remaining(remaining);
             h = p.limitHeader() == null ? h : h.withLimit(p.limitHeader());
             h = p.usedHeader() == null ? h : h.withUsed(p.usedHeader());
             return p.costHeader() == null ? h : h.withCost(p.costHeader());
@@ -132,7 +137,7 @@ final class ConfiguredAllowance implements Allowance {
         }
         if (!headers.any()) {
             throw new IllegalStateException("steward.allowances." + resource
-                    + ".usage-url is read with the allowance's headers: set headers (or left-header) too");
+                    + ".usage-url is read with the allowance's headers: set headers (or remaining-header) too");
         }
         return uri;
     }
@@ -160,9 +165,9 @@ final class ConfiguredAllowance implements Allowance {
             throw new IllegalStateException(resource + "'s usage check answered " + r.statusCode());
         }
         java.util.function.Function<String, String> header = name -> r.headers().firstValue(name).orElse(null);
-        Long left = Headers.number(Headers.value(header, headers.left()));
+        Long left = Headers.number(Headers.value(header, headers.remaining()));
         if (left == null) {
-            throw new IllegalStateException(resource + "'s usage check didn't say what's left");
+            throw new IllegalStateException(resource + "'s usage check didn't say what's remaining");
         }
         Long limit = Headers.number(Headers.value(header, headers.limit()));
         Long used = Headers.number(Headers.value(header, headers.used()));

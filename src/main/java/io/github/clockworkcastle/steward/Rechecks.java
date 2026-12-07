@@ -67,7 +67,7 @@ final class Rechecks {
                 return false;                              // no usage check
             }
             steward.checked(a, c);
-            return c.left() != null;
+            return c.remaining() != null;
         } catch (RuntimeException e) {
             s.failed = true;
             System.getLogger(Steward.class.getName()).log(System.Logger.Level.WARNING,
@@ -88,7 +88,7 @@ final class Rechecks {
      * or the reset. Not under Steward's lock: the usage check may call the API.
      */
     void refusedByApi(Allowance a, java.util.function.Function<String, String> header, Long retryAfterSeconds) {
-        if (Headers.number(Headers.value(header, a.headers().left())) != null) {
+        if (Headers.number(Headers.value(header, a.headers().remaining())) != null) {
             steward.rateLimited(a.resource(), header);       // its own count: taken as it is
             return;
         }

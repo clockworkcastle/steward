@@ -62,10 +62,10 @@ public class JdbcAllowanceStore implements AllowanceStore {
     @Override
     public void write(String api, Row r) {
         int changed = update("UPDATE steward_allowance SET call_limit = ?, remaining = ?, resets_at = ?, checked_at = ?, spent = ? WHERE api = ?",
-                r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent(), api);
+                r.limit(), r.remaining(), text(r.resetsAt()), text(r.checkedAt()), r.spent(), api);
         if (changed == 0) {
             update("INSERT INTO steward_allowance (api, call_limit, remaining, resets_at, checked_at, spent) VALUES (?, ?, ?, ?, ?, ?)",
-                    api, r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent());
+                    api, r.limit(), r.remaining(), text(r.resetsAt()), text(r.checkedAt()), r.spent());
         }
     }
 

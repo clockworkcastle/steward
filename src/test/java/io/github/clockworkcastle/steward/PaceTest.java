@@ -37,7 +37,7 @@ class PaceTest {
 
         assertThat(waited).containsExactly(Duration.ofSeconds(40));
         assertThat(clock.now).isEqualTo(Instant.parse("2026-12-04T10:01:00Z"));
-        assertThat(steward.now("scores-api").spent()).isEqualTo(3);
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(3);
     }
 
     @Test
@@ -52,7 +52,7 @@ class PaceTest {
         assertThatThrownBy(() -> steward.spend("scores-api", 1, () -> "second"))
                 .isInstanceOf(Steward.Refused.class)
                 .hasMessage("Too fast: 1 call a minute, the next can go in 45 s");
-        assertThat(steward.now("scores-api").spent()).isEqualTo(1);                    // the refused one spent nothing
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(1);                    // the refused one spent nothing
     }
 
     @Test
@@ -62,6 +62,6 @@ class PaceTest {
         for (int i = 0; i < 50; i++) {
             steward.spend("scores-api", 1, () -> "ok");
         }
-        assertThat(steward.now("scores-api").spent()).isEqualTo(50);
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(50);
     }
 }

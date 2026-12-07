@@ -47,14 +47,14 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         String resource = action.resource();
         steward.recheckIfOld(resource);
         synchronized (steward) {
-            Steward.Now n = steward.now(resource);
+            Steward.Balance n = steward.balance(resource);
             Steward.Estimate all = steward.estimate(action, units, settings);
             String amount = prefix(all.text()) + Units.of(all.cost(), n.unit());
             List<Choice> choices = new ArrayList<>();
             if (all.fits()) {
                 choices.add(new Choice(Kind.ALL, units, all.cost(), true, all.text(), List.of()));
             } else if (action.upTo() || action.mode() == Action.Mode.STEP_BY_STEP) {
-                long fit = mostThatFit(steward, action, units, settings, all.left());
+                long fit = mostThatFit(steward, action, units, settings, all.remaining());
                 if (fit > 0) {
                     long cost = steward.planned(action, fit, settings);
                     choices.add(new Choice(Kind.WHAT_FITS, fit, cost, true,
@@ -62,7 +62,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
                 }
             }
             choices.add(notNow(n, steward.allowance(resource).period()));
-            String why = why(steward, n, action.priority(), all.fits(), all.cost(), all.left(), amount, resource);
+            String why = why(steward, n, action.priority(), all.fits(), all.cost(), all.remaining(), amount, resource);
             return new Offer(why != null, why, why != null ? choices : choices.subList(0, 1));
         }
     }
@@ -70,7 +70,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     static Offer of(Steward steward, Plan plan, String resource) {
         steward.recheckIfOld(resource);
         synchronized (steward) {
-            Steward.Now n = steward.now(resource);
+            Steward.Balance n = steward.balance(resource);
             Plan.Total total = plan.total();
             List<Choice> choices = new ArrayList<>();
             if (total.fits()) {
@@ -97,21 +97,21 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     }
 
     /** Why to ask, or null not to: it doesn't fit, it crosses a priority's line, or it's a big share of what's left. */
-    private static String why(Steward steward, Steward.Now n, Priority priority, boolean fits, long cost, long can,
+    private static String why(Steward steward, Steward.Balance n, Priority priority, boolean fits, long cost, long can,
                               String amount, String resource) {
         if (!fits) {
-            return amount + " needed, " + can + " left" + (priority == Priority.OPTIONAL ? " for optional work" : "");
+            return amount + " needed, " + can + " remaining" + (priority == Priority.OPTIONAL ? " for optional work" : "");
         }
-        if (priority == Priority.ESSENTIAL && cost > n.left() - n.reserve()) {
+        if (priority == Priority.ESSENTIAL && cost > n.remaining() - n.reserve()) {
             return amount + " would use some of the " + n.reserve() + " kept spare";
         }
         long optionalCan = steward.available(resource, Priority.OPTIONAL);
         if (priority != Priority.OPTIONAL && optionalCan > 0 && cost > optionalCan) {
-            long line = n.left() - optionalCan;
-            return amount + " would leave " + (n.left() - cost) + ", below the " + line + " optional work stops at";
+            long line = n.remaining() - optionalCan;
+            return amount + " would leave " + (n.remaining() - cost) + ", below the " + line + " optional work stops at";
         }
         if (cost > steward.allowance(resource).askAbove() * can) {
-            return amount + " is " + Math.round(cost * 100.0 / can) + "% of the " + can + " left";
+            return amount + " is " + Math.round(cost * 100.0 / can) + "% of the " + can + " remaining";
         }
         return null;
     }
@@ -136,7 +136,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
      * fit is left out and the next tried. Optional parts only spend down to where optional work stops; parts after
      * the reset aren't in it. Null if nothing fits.
      */
-    private static Choice whatFits(Steward steward, Plan plan, Steward.Now n, String resource) {
+    private static Choice whatFits(Steward steward, Plan plan, Steward.Balance n, String resource) {
         long can = steward.available(resource, Priority.NORMAL);
         long canOptional = steward.available(resource, Priority.OPTIONAL);
         List<Plan.Item> now = plan.items().stream().filter(i -> !i.afterTheReset()).toList();
@@ -171,7 +171,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     }
 
     /** Not now, with when the limit starts again: "00:00 UTC" for a day's, "1 Jan 00:00 UTC" for a month's. */
-    private static Choice notNow(Steward.Now n, Allowance.Period period) {
+    private static Choice notNow(Steward.Balance n, Allowance.Period period) {
         Instant reset = n.resetsAt();
         String when = reset == null ? null
                 : DateTimeFormatter.ofPattern(period == Allowance.Period.DAY ? "HH:mm" : "d MMM HH:mm").withZone(ZoneOffset.UTC).format(reset) + " UTC";

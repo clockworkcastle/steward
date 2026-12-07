@@ -11,7 +11,13 @@ import java.util.Optional;
 public interface AllowanceStore {
 
     /** One API's allowance as last known: null where nothing's known yet. */
-    record Row(Long limit, Long left, Instant resetsAt, Instant checkedAt, long spent) {
+    record Row(Long limit, Long remaining, Instant resetsAt, Instant checkedAt, long spent) {
+
+        /** @deprecated use remaining() (until 1.0) */
+        @Deprecated
+        public Long left() {
+            return remaining;
+        }
     }
 
     Optional<Row> read(String resource);

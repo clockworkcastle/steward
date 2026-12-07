@@ -97,7 +97,7 @@ final class Watching {
         }
         long calls = w.countedSince + thisCall;
         String fell = "the API's count fell " + unexplained + " more than our " + calls + " " + unit(a, calls)
-                + " since its last answer: is another app using this key?";
+                + " since its last response: is another app using this key?";
         w.jump = "The API's count fell" + fell.substring("the API's count fell".length());
         System.getLogger(Steward.class.getName()).log(System.Logger.Level.WARNING, a.resource() + ": " + fell);
         return true;
@@ -134,14 +134,14 @@ final class Watching {
         }
         if (w.answersWithoutHeaders >= HEADERS_MISSED) {
             out.add(new Steward.Warning("No usage headers read in the last " + w.answersWithoutHeaders
-                    + " answers: possibly the wrong header names.", false));
+                    + " responses: possibly the wrong header names.", false));
         }
         long off = w.costs.stream().filter(c -> c[0] != c[1]).count();
         if (w.costs.size() >= DRIFT_SEEN && off >= DRIFT_SEEN) {
             long real = Math.round(w.costs.stream().mapToLong(c -> c[1]).average().orElse(0));
             long declared = Math.round(w.costs.stream().mapToLong(c -> c[0]).average().orElse(0));
             out.add(new Steward.Warning("Possibly calls cost about " + Units.of(real, a.unit()) + " each lately, not " + declared
-                    + " as declared.", false));
+                    + " as estimated.", false));
         }
         w.actionCosts.values().stream().sorted().forEach(text -> out.add(new Steward.Warning(text, false)));
         if (w.shortWindows >= DRIFT_SEEN) {

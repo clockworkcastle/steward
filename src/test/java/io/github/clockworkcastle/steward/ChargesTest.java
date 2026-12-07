@@ -47,7 +47,7 @@ class ChargesTest {
             }
         }
         resource.verify();
-        return steward.now("scores-api").spent();
+        return steward.balance("scores-api").spent();
     }
 
     @Test
@@ -66,6 +66,6 @@ class ChargesTest {
         List<String> some = steward.spend("scores-api", 1, () -> List.of("10:04 to Leeds"), scores -> scores.isEmpty() ? 0 : 1);
         assertThat(none).isEmpty();
         assertThat(some).hasSize(1);
-        assertThat(steward.now("scores-api").spent()).isEqualTo(1);
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(1);
     }
 }

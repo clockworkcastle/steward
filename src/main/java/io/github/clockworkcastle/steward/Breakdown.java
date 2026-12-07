@@ -55,7 +55,7 @@ public interface Breakdown {
     /** Steward's answer for this breakdown: no calls made, nothing held. */
     default Answer answer(Steward steward) {
         Action a = action();
-        String unit = steward.now(a.resource()).unit();
+        String unit = steward.balance(a.resource()).unit();
         List<Item> items = new ArrayList<>();
         int due = 0;
         for (Call c : calls()) {

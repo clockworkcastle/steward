@@ -24,6 +24,6 @@ class UnitsTest {
         Steward steward = new Steward(List.of(Fixtures.SCORES), new MemoryAllowanceStore(), Clock.fixed(Fixtures.TEN_AM, ZoneOffset.UTC));
         steward.said("scores-api", 0L, 1000L, null);
 
-        assertThat(steward.estimate("scores-api", 1).text()).isEqualTo("1 call needed, 0 left until it resets");
+        assertThat(steward.estimate("scores-api", 1).text()).isEqualTo("1 call needed, 0 remaining until it resets");
     }
 }

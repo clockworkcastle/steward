@@ -69,15 +69,15 @@ class AllowanceHttpClientTest {
     void anAnswersHeadersSayWhatsLeft() throws Exception {
         scores.send(fixtures(), BodyHandlers.ofString());
 
-        assertThat(steward.now("scores-api").left()).isEqualTo(587);
-        assertThat(steward.now("scores-api").fromApi()).isTrue();
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(587);
+        assertThat(steward.balance("scores-api").fromApi()).isTrue();
     }
 
     @Test
     void sentAsyncToo() {
         scores.sendAsync(fixtures(), BodyHandlers.ofString()).join();
 
-        assertThat(steward.now("scores-api").left()).isEqualTo(587);
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(587);
     }
 
     @Test
@@ -98,7 +98,7 @@ class AllowanceHttpClientTest {
 
         scores.send(fixtures(), BodyHandlers.ofString());
 
-        assertThat(steward.now("scores-api").spent()).isZero();   // a refusal isn't counted
+        assertThat(steward.balance("scores-api").spent()).isZero();   // a refusal isn't counted
         assertThatThrownBy(() -> scores.send(fixtures(), BodyHandlers.ofString())).isInstanceOf(Steward.Refused.class);
         assertThat(requests).hasValue(1);
     }

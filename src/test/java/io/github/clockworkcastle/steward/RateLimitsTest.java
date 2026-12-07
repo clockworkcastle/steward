@@ -68,13 +68,13 @@ class RateLimitsTest {
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(usedUp));
 
         try { scores.get().uri("http://scores/fixtures").retrieve().body(String.class); } catch (RuntimeException expected) { }
-        assertThat(steward.now("scores-api").spent()).isZero();                       // refused as too fast: nothing spent
-        assertThat(steward.now("scores-api").left()).isEqualTo(1000);
-        assertThat(steward.now("scores-api").warnings()).isEmpty();                    // and no "costs more" either
+        assertThat(steward.balance("scores-api").spent()).isZero();                       // refused as too fast: nothing spent
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(1000);
+        assertThat(steward.balance("scores-api").warnings()).isEmpty();                    // and no "costs more" either
 
         try { scores.get().uri("http://scores/fixtures").retrieve().body(String.class); } catch (RuntimeException expected) { }
-        assertThat(steward.now("scores-api").spent()).isZero();
-        assertThat(steward.now("scores-api").left()).isZero();                         // but what it said is taken: used up
+        assertThat(steward.balance("scores-api").spent()).isZero();
+        assertThat(steward.balance("scores-api").remaining()).isZero();                         // but what it said is taken: used up
         resource.verify();
     }
 
@@ -85,8 +85,8 @@ class RateLimitsTest {
                 "RateLimit", "\"default\";r=15;t=50400",
                 "RateLimit-Policy", "\"default\";q=100;w=86400, \"burst\";q=10;w=60")::get, 1);
 
-        Steward.Now n = steward.now("structured-api");
-        assertThat(n.left()).isEqualTo(15);
+        Steward.Balance n = steward.balance("structured-api");
+        assertThat(n.remaining()).isEqualTo(15);
         assertThat(n.limit()).isEqualTo(100);                                           // the first policy's
         assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));    // 50,400 s after 10:00
         assertThat(Headers.parameter("\"default\";r=15;t=23", "t")).isEqualTo("23");
@@ -102,7 +102,7 @@ class RateLimitsTest {
             steward.answered("scores-api", Map.of("X-RateLimit-Remaining", "9", "X-RateLimit-Reset", "" + reset)::get, 1);
             clock.now = clock.now.plusSeconds(60);
         }
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text).contains(
                 "Possibly these headers are a rate limit's, not the allowance: their reset keeps coming round within the hour.");
     }
 
@@ -115,6 +115,6 @@ class RateLimitsTest {
             steward.answered("scores-api", Map.of("X-RateLimit-Remaining", "" + (500 - i), "X-RateLimit-Reset", "" + midnight)::get, 1);
             clock.now = clock.now.plusSeconds(300);
         }
-        assertThat(steward.now("scores-api").warnings()).isEmpty();
+        assertThat(steward.balance("scores-api").warnings()).isEmpty();
     }
 }

@@ -34,9 +34,9 @@ public final class PlainJavaApp {
         for (int i = 0; i < 3; i++) {
             steward.spend("scores-api", 1, () -> "GET /fixtures/PL");
         }
-        long before = steward.now("scores-api").left();
+        long before = steward.balance("scores-api").remaining();
 
         Steward restarted = new Steward(List.of(scores), new JdbcAllowanceStore(data), tenAm);   // the app starts again
-        return new long[] { before, restarted.now("scores-api").left() };
+        return new long[] { before, restarted.balance("scores-api").remaining() };
     }
 }

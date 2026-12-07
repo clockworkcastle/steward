@@ -50,7 +50,7 @@ final class Learnt {
         if (Math.abs(learnt - declared) * 3 > declared) {
             String under = key(settings).isEmpty() ? "" : " under \"" + settings + "\"";
             notes.put(note, "Possibly \"" + action.name() + "\" costs about " + learnt + " " + unit + under + ", not "
-                    + declared + " as declared.");
+                    + declared + " as estimated.");
         } else {
             notes.remove(note);
         }

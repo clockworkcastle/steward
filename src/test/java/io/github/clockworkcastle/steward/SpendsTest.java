@@ -70,13 +70,13 @@ class SpendsTest {
             assertThat(departures.board("Leeds")).containsExactly("10:04 to Leeds");
             departures.free();                                                         // not guarded: free
             assertThatThrownBy(departures::broken).isInstanceOf(IllegalArgumentException.class);   // threw: spends nothing
-            assertThat(steward.now("football-db").spent()).isEqualTo(1);
+            assertThat(steward.balance("football-db").spent()).isEqualTo(1);
             assertThatThrownBy(departures::prefetch).hasMessageContaining("for optional work");   // its own priority: optional
 
             departures.fullDay("York");                                                // costs 2: none left
             assertThatThrownBy(() -> departures.board("Leeds"))
                     .isInstanceOf(Steward.Refused.class)
-                    .hasMessage("1 read needed, 0 left until it resets");
+                    .hasMessage("1 read needed, 0 remaining until it resets");
             assertThat(departures.queries()).isEqualTo(2);                               // refused before it ran
             assertThat(steward.refusals("football-db")).isEqualTo(2);                     // the optional one too
         });

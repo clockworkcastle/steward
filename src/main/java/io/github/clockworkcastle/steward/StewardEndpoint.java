@@ -36,13 +36,13 @@ public class StewardEndpoint {
     }
 
     @ReadOperation
-    public List<Steward.Now> allowances() {
-        return steward.all();
+    public List<Steward.Balance> allowances() {
+        return steward.balances();
     }
 
     @ReadOperation
-    public Steward.Now allowance(@Selector String resource) {
-        return steward.now(resource);
+    public Steward.Balance allowance(@Selector String resource) {
+        return steward.balance(resource);
     }
 
     /** The calls one action on this API would make (its Breakdown bean), or 404 when it has none. */

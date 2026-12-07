@@ -24,7 +24,7 @@ final class Levels {
     Level level(String resource, long each, Level.Bands bands) {
         Allowance a = steward.allowance(resource);
         boolean person = Steward.user() != null && Shares.limited(a);
-        long allowance = person ? a.perUser().limit() : steward.now(resource).limit();
+        long allowance = person ? a.perUser().limit() : steward.balance(resource).limit();
         Allowance.Period period = person ? a.perUser().period() : a.period();
         if (each <= 0) {
             return new Level(Level.Kind.LOW, Long.MAX_VALUE, 0, "costs nothing");

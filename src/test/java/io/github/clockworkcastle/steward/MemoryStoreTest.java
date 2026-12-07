@@ -36,14 +36,14 @@ class MemoryStoreTest {
 
         assertThat(steward.available("scores-api", Priority.OPTIONAL)).isZero();
         assertThat(steward.available("scores-api", Priority.NORMAL)).isEqualTo(950);       // the rest goes on as before
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).containsExactly(UNSURE);
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text).containsExactly(UNSURE);
         assertThatThrownBy(() -> steward.check("scores-api", 1, Priority.OPTIONAL))
-                .hasMessage("1 call needed, 0 left for optional work (it waits for the API's count after a restart) until it resets");
+                .hasMessage("1 call needed, 0 remaining for optional work (it waits for the API's count after a restart) until it resets");
 
         steward.answered("scores-api", Map.of("X-RateLimit-Remaining", "700")::get, 1);     // the first answer says it
-        assertThat(steward.now("scores-api").left()).isEqualTo(700);
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(700);
         assertThat(steward.available("scores-api", Priority.OPTIONAL)).isEqualTo(400);  // 700 less the 30% floor
-        assertThat(steward.now("scores-api").warnings()).isEmpty();
+        assertThat(steward.balance("scores-api").warnings()).isEmpty();
     }
 
     @Test
@@ -52,7 +52,7 @@ class MemoryStoreTest {
 
         steward.catchUp();                                                                  // as at start-up
 
-        assertThat(steward.now("usage-api").left()).isEqualTo(400);
+        assertThat(steward.balance("usage-api").remaining()).isEqualTo(400);
         assertThat(steward.available("usage-api", Priority.OPTIONAL)).isEqualTo(250);    // 400 less 150 (30% of 500)
         assertThat(steward.available("scores-api", Priority.OPTIONAL)).isZero();        // no usage check: still waits
     }
@@ -79,9 +79,9 @@ class MemoryStoreTest {
             new Steward(List.of(Fixtures.SCORES), saved, tenAm).spent("scores-api", 100);
 
             Steward restarted = new Steward(List.of(Fixtures.SCORES), saved, tenAm);
-            assertThat(restarted.now("scores-api").spent()).isEqualTo(100);
+            assertThat(restarted.balance("scores-api").spent()).isEqualTo(100);
             assertThat(restarted.available("scores-api", Priority.OPTIONAL)).isEqualTo(600);
-            assertThat(restarted.now("scores-api").warnings()).isEmpty();
+            assertThat(restarted.balance("scores-api").warnings()).isEmpty();
         } finally {
             java.nio.file.Files.deleteIfExists(db);
         }

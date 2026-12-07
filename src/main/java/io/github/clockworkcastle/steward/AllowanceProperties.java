@@ -14,7 +14,7 @@ import java.time.Duration;
  *       limit: 1000              # the fallback until the API says its own
  *       period: day              # or month
  *       reserve: 50
- *       headers: x-ratelimit     # or ietf, ietf-structured, none; or left-header, limit-header, used-header, cost-header
+ *       headers: x-ratelimit     # or ietf, ietf-structured, none; or remaining-header, limit-header, used-header, cost-header
  *       reset-header: x-calls-reset    # its own header saying when it starts again ...
  *       reset-format: epoch-seconds    # ... as epoch-seconds, seconds-from-now or iso-8601
  *       pace: 10/minute          # or 2/second
@@ -34,5 +34,5 @@ public record AllowanceProperties(String label, String unit, Long limit, Allowan
                                   String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
                                   Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod,
                                   String resetHeader, String resetFormat, Duration paceWait, Integer usedUpStatus,
-                                  Duration usedUpRetryAfter, String usageUrl, Long usageCost) {
+                                  Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader) {
 }

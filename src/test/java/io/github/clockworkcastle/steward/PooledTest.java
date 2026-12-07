@@ -40,10 +40,10 @@ class PooledTest {
         Steward s = steward(100_000, new MemoryAllowanceStore());
         spend(s, 60);                                                  // a scheduled refresh: nobody's
         Steward.as("anna", () -> { spend(s, 5); return null; });
-        assertThat(s.now("scores-api").spent()).isEqualTo(65);
-        assertThat(s.now("scores-api").mode()).isEqualTo(Allowance.Mode.POOLED);
+        assertThat(s.balance("scores-api").spent()).isEqualTo(65);
+        assertThat(s.balance("scores-api").mode()).isEqualTo(Allowance.Mode.POOLED);
         assertThat(s.share("scores-api", "anna").spent()).isEqualTo(5);
-        assertThat(s.share("scores-api", "anna").left()).isEqualTo(45);
+        assertThat(s.share("scores-api", "anna").remaining()).isEqualTo(45);
     }
 
     @Test
@@ -66,7 +66,7 @@ class PooledTest {
         Offer offer = Steward.as("anna", () -> s.offer(squads, 10, null));
         assertThat(offer.choice(Offer.Kind.WHAT_FITS).units()).isEqualTo(6);
         assertThatThrownBy(() -> Steward.as("anna", () -> { spend(s, 10); return null; }))
-                .hasMessageContaining("10 calls needed, 6 left");      // the pool's line: it's the pool that's short
+                .hasMessageContaining("10 calls needed, 6 remaining");      // the pool's line: it's the pool that's short
     }
 
     @Test
@@ -74,8 +74,8 @@ class PooledTest {
         Steward s = steward(100_000, new MemoryAllowanceStore());
         Steward.as("ben", () -> { spend(s, 50); return null; });
         clock.now = clock.now.plus(Duration.ofDays(1));
-        assertThat(s.share("scores-api", "ben").left()).isEqualTo(50);
-        assertThat(s.now("scores-api").spent()).isEqualTo(50);
+        assertThat(s.share("scores-api", "ben").remaining()).isEqualTo(50);
+        assertThat(s.balance("scores-api").spent()).isEqualTo(50);
     }
 
     @Test
@@ -98,7 +98,7 @@ class PooledTest {
         };
         assertThatThrownBy(() -> new Steward(List.of(individual), new MemoryAllowanceStore()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't pooled");
-        assertThat(new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore()).now("scores-api").mode())
+        assertThat(new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore()).balance("scores-api").mode())
                 .as("the default").isEqualTo(Allowance.Mode.INDIVIDUAL);
     }
 }

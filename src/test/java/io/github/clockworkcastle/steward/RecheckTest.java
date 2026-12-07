@@ -63,7 +63,7 @@ class RecheckTest {
         assertThat(scores.asked).hasValue(0);
         steward.check("scores-api", 1);
         assertThat(scores.asked).hasValue(1);
-        assertThat(steward.now("scores-api").left()).isEqualTo(450);                     // decided on the API's 450
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(450);                     // decided on the API's 450
 
         minutesOn(1);
         steward.check("scores-api", 1);
@@ -90,8 +90,8 @@ class RecheckTest {
 
         minutesOn(20);
         steward.check("scores-api", 1);                                                  // decided all the same
-        assertThat(steward.now("scores-api").left()).isEqualTo(600);
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(600);
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text).contains(
                 "Couldn't read the API's count: its usage check failed, so this is Steward's own count.");
 
         minutesOn(5);
@@ -108,7 +108,7 @@ class RecheckTest {
             steward.check("scores-api", 1);
         }
         assertThat(scores.asked).hasValue(3);
-        assertThat(steward.now("scores-api").spent()).isEqualTo(3);
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(3);
     }
 
     @Test
@@ -117,8 +117,8 @@ class RecheckTest {
         Steward steward = steward(scores);
         minutesOn(20);
 
-        steward.now("scores-api");                                                      // reads: no call
-        steward.all();
+        steward.balance("scores-api");                                                      // reads: no call
+        steward.balances();
         steward.available("scores-api", Priority.NORMAL);
         assertThat(scores.asked).hasValue(0);
 
@@ -137,7 +137,7 @@ class RecheckTest {
 
         steward.catchUp();                                                               // at start-up: not thrown
 
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text).contains(
                 "Couldn't read the API's count: its usage check failed, so this is Steward's own count.");
     }
 }

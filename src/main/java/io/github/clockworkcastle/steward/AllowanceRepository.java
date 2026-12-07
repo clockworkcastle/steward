@@ -59,10 +59,10 @@ public class AllowanceRepository implements AllowanceStore {
     public void write(String api, Row r) {                       // plain SQL (no upsert): any database
         int changed = db.sql("UPDATE steward_allowance SET call_limit = ?, remaining = ?, resets_at = ?, checked_at = ?, spent = ? "
                         + "WHERE api = ?")
-                .params(r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent(), api).update();
+                .params(r.limit(), r.remaining(), text(r.resetsAt()), text(r.checkedAt()), r.spent(), api).update();
         if (changed == 0) {
             db.sql("INSERT INTO steward_allowance (api, call_limit, remaining, resets_at, checked_at, spent) VALUES (?, ?, ?, ?, ?, ?)")
-                    .params(api, r.limit(), r.left(), text(r.resetsAt()), text(r.checkedAt()), r.spent()).update();
+                    .params(api, r.limit(), r.remaining(), text(r.resetsAt()), text(r.checkedAt()), r.spent()).update();
         }
     }
 

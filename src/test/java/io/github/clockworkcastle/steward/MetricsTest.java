@@ -25,7 +25,8 @@ class MetricsTest {
         steward.spent("scores-api", 900);                                              // 100 left, 50 of them spare
         assertThatThrownBy(() -> steward.check("scores-api", 60, Priority.NORMAL)).isInstanceOf(Steward.Refused.class);
 
-        assertThat(registry.get("steward.left").tag("resource", "scores-api").gauge().value()).isEqualTo(100);
+        assertThat(registry.get("steward.remaining").tag("resource", "scores-api").gauge().value()).isEqualTo(100);
+        assertThat(registry.get("steward.left").tag("resource", "scores-api").gauge().value()).isEqualTo(100);   // until 1.0
         assertThat(registry.get("steward.spent").tag("resource", "scores-api").gauge().value()).isEqualTo(900);
         assertThat(registry.get("steward.limit").tag("resource", "scores-api").gauge().value()).isEqualTo(1000);
         assertThat(registry.get("steward.available").tags("resource", "scores-api", "priority", "normal").gauge().value()).isEqualTo(50);

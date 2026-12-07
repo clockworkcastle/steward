@@ -23,21 +23,23 @@ public class StewardMetrics implements MeterBinder {
 
     @Override
     public void bindTo(MeterRegistry registry) {
-        for (Steward.Now n : steward.all()) {
+        for (Steward.Balance n : steward.balances()) {
             String resource = n.resource();
             Tags tags = Tags.of("resource", resource);
-            Gauge.builder("steward.left", steward, s -> s.now(resource).left()).tags(tags).baseUnit(n.unit())
-                    .description("What's left this period").register(registry);
-            Gauge.builder("steward.spent", steward, s -> s.now(resource).spent()).tags(tags).baseUnit(n.unit())
+            Gauge.builder("steward.remaining", steward, s -> s.balance(resource).remaining()).tags(tags).baseUnit(n.unit())
+                    .description("What's remaining this period").register(registry);
+            Gauge.builder("steward.left", steward, s -> s.balance(resource).remaining()).tags(tags).baseUnit(n.unit())
+                    .description("Deprecated until 1.0: steward.remaining").register(registry);
+            Gauge.builder("steward.spent", steward, s -> s.balance(resource).spent()).tags(tags).baseUnit(n.unit())
                     .description("What's been spent this period").register(registry);
-            Gauge.builder("steward.limit", steward, s -> s.now(resource).limit()).tags(tags).baseUnit(n.unit())
+            Gauge.builder("steward.limit", steward, s -> s.balance(resource).limit()).tags(tags).baseUnit(n.unit())
                     .description("What a period gives").register(registry);
             for (Priority p : Priority.values()) {
                 Gauge.builder("steward.available", steward, s -> s.available(resource, p))
                         .tags(tags.and("priority", p.name().toLowerCase(Locale.ROOT))).baseUnit(n.unit())
                         .description("What work at this priority may still spend").register(registry);
             }
-            Gauge.builder("steward.warnings", steward, s -> s.now(resource).warnings().size()).tags(tags)
+            Gauge.builder("steward.warnings", steward, s -> s.balance(resource).warnings().size()).tags(tags)
                     .description("Warnings: Steward's numbers and the API's disagree").register(registry);
             FunctionCounter.builder("steward.refused", steward, s -> s.refusals(resource)).tags(tags)
                     .description("Calls refused: the allowance couldn't take them, or too fast").register(registry);

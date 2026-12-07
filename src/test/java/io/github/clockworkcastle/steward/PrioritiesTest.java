@@ -29,7 +29,7 @@ class PrioritiesTest {
         public String unit() { return "credits"; }
         public long limit() { return 500; }
         public Period period() { return Period.MONTH; }
-        public Headers headers() { return Headers.left("x-requests-remaining").withCost("x-requests-last"); }
+        public Headers headers() { return Headers.remaining("x-requests-remaining").withCost("x-requests-last"); }
     };
 
     @TempDir
@@ -64,7 +64,7 @@ class PrioritiesTest {
         assertThat(s.available("scores-api", Priority.NORMAL)).isEqualTo(270);      // stops at the 50 spare
         assertThat(s.available("scores-api", Priority.ESSENTIAL)).isEqualTo(320);   // may spend it all
         assertThatThrownBy(() -> s.check("scores-api", 21, Priority.OPTIONAL))
-                .hasMessage("21 calls needed, 20 left for optional work (it stops below 30%) until it resets");
+                .hasMessage("21 calls needed, 20 remaining for optional work (it stops below 30%) until it resets");
         s.said("scores-api", 30L, null, null);
         assertThatThrownBy(() -> s.check("scores-api", 1, Priority.NORMAL)).hasMessageContaining("(50 kept spare)");
         s.check("scores-api", 30, Priority.ESSENTIAL);
@@ -97,28 +97,28 @@ class PrioritiesTest {
     void theApisAnswerSaysWhatsLeftAndWhatTheCallReallyCost() {
         Steward s = at(TEN_AM);
         s.answered("credits-api", headers("x-requests-remaining", "480", "x-requests-last", "3")::get, 1);
-        Steward.Now n = s.now("credits-api");
-        assertThat(n.left()).isEqualTo(480);
+        Steward.Balance n = s.balance("credits-api");
+        assertThat(n.remaining()).isEqualTo(480);
         assertThat(n.spent()).isEqualTo(3);                                          // its real cost, not the declared 1
         assertThat(n.fromApi()).isTrue();
         s.answered("scores-api", headers("X-RateLimit-Remaining", "700", "X-RateLimit-Limit", "1000",
                 "X-RateLimit-Reset", String.valueOf(Instant.parse("2026-12-05T00:00:00Z").getEpochSecond()))::get, 1);
         s.answered("scores-api", headers("X-RateLimit-Remaining", "697")::get, 1);   // no cost header: 700 less 697
-        assertThat(s.now("scores-api").spent()).isEqualTo(4);                        // 1 (declared, first) + 3
-        assertThat(s.now("scores-api").resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));
+        assertThat(s.balance("scores-api").spent()).isEqualTo(4);                        // 1 (declared, first) + 3
+        assertThat(s.balance("scores-api").resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));
     }
 
     @Test
     void whatTheApiSaysIsCertainWhatsInferredIsOnlyPossible() {
         Steward s = at(TEN_AM);
         s.answered("scores-api", headers("X-RateLimit-Remaining", "500", "X-RateLimit-Limit", "500")::get, 1);
-        assertThat(s.now("scores-api").warnings()).containsExactly(
+        assertThat(s.balance("scores-api").warnings()).containsExactly(
                 new Steward.Warning("The API says its limit is 500; declared 1000.", true));
         for (int i = 0; i < 4; i++) {                                                // each call costs 2, declared 1
             s.answered("scores-api", headers("X-RateLimit-Remaining", String.valueOf(498 - 2 * i))::get, 1);
         }
-        assertThat(s.now("scores-api").warnings()).extracting(Steward.Warning::certain).containsExactly(true, false);
-        assertThat(s.now("scores-api").warnings().get(1).text()).startsWith("Possibly calls cost about 2 calls");
+        assertThat(s.balance("scores-api").warnings()).extracting(Steward.Warning::certain).containsExactly(true, false);
+        assertThat(s.balance("scores-api").warnings().get(1).text()).startsWith("Possibly calls cost about 2 calls");
     }
 
     @Test
@@ -128,7 +128,7 @@ class PrioritiesTest {
         for (int i = 1; i <= 3; i++) {                                               // each call: 1, but the count falls 11
             s.answered("credits-api", headers("x-requests-remaining", String.valueOf(400 - 11 * i), "x-requests-last", "1")::get, 1);
         }
-        assertThat(s.now("credits-api").warnings()).extracting(Steward.Warning::text)   // (and, at that rate, it runs out early: 0.6)
+        assertThat(s.balance("credits-api").warnings()).extracting(Steward.Warning::text)   // (and, at that rate, it runs out early: 0.6)
                 .contains("Possibly something else is using this key: the API's count fell 30 more than our calls lately.");
     }
 
@@ -138,9 +138,9 @@ class PrioritiesTest {
         for (int i = 0; i < 20; i++) {
             s.answered("scores-api", headers("X-Rate-Remaining", "900")::get, 1);   // not the names declared
         }
-        assertThat(s.now("scores-api").warnings()).extracting(Steward.Warning::text)
-                .containsExactly("No usage headers read in the last 20 answers: possibly the wrong header names.");
-        assertThat(s.now("scores-api").spent()).isEqualTo(20);                       // the declared cost, counted
+        assertThat(s.balance("scores-api").warnings()).extracting(Steward.Warning::text)
+                .containsExactly("No usage headers read in the last 20 responses: possibly the wrong header names.");
+        assertThat(s.balance("scores-api").spent()).isEqualTo(20);                       // the declared cost, counted
     }
 
     @Test
@@ -149,9 +149,9 @@ class PrioritiesTest {
         s.said("scores-api", 600L, null, null);                                       // the API's last answer: 600
         s.answered("scores-api", headers("X-RateLimit-Remaining", "499")::get, 1);     // 1 call since, and it says 499
 
-        assertThat(s.now("scores-api").warnings()).extracting(Steward.Warning::text).contains(
-                "The API's count fell 100 more than our 1 call since its last answer: is another app using this key?");
-        assertThat(s.now("scores-api").spent()).isEqualTo(1);                          // the call cost 1: the rest wasn't ours
-        assertThat(s.now("scores-api").left()).isEqualTo(499);
+        assertThat(s.balance("scores-api").warnings()).extracting(Steward.Warning::text).contains(
+                "The API's count fell 100 more than our 1 call since its last response: is another app using this key?");
+        assertThat(s.balance("scores-api").spent()).isEqualTo(1);                          // the call cost 1: the rest wasn't ours
+        assertThat(s.balance("scores-api").remaining()).isEqualTo(499);
     }
 }

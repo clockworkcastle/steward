@@ -54,11 +54,11 @@ class StewardTest {
 
     @Test
     void aDailyAllowanceShowsWhatsLeftToSpend() {
-        Steward.Now n = at(TEN_AM).now("scores-api");
+        Steward.Balance n = at(TEN_AM).balance("scores-api");
         assertThat(n.limit()).isEqualTo(1000);
         assertThat(n.available()).isEqualTo(950);                                    // 50 kept spare
         assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-05T00:00:00Z"));   // midnight UTC
-        assertThat(at(TEN_AM).now("credit-api").resetsAt()).isEqualTo(Instant.parse("2027-01-01T00:00:00Z"));
+        assertThat(at(TEN_AM).balance("credit-api").resetsAt()).isEqualTo(Instant.parse("2027-01-01T00:00:00Z"));
     }
 
     @Test
@@ -67,17 +67,17 @@ class StewardTest {
         s.said("credit-api", 3L, null, null);
         AtomicInteger calls = new AtomicInteger();
         assertThatThrownBy(() -> s.spend("credit-api", 5, calls::incrementAndGet)).isInstanceOf(IllegalStateException.class)
-                .hasMessage("5 credits needed, 3 left until it resets");
+                .hasMessage("5 credits needed, 3 remaining until it resets");
         assertThat(calls).hasValue(0);                                               // never asked
         assertThat(s.spend("credit-api", 3, calls::incrementAndGet)).isEqualTo(1);
-        assertThat(s.now("credit-api").left()).isZero();
+        assertThat(s.balance("credit-api").remaining()).isZero();
     }
 
     @Test
     void theReserveIsKeptSpare() {
         Steward s = at(TEN_AM);
         s.said("scores-api", 60L, null, null);
-        assertThatThrownBy(() -> s.check("scores-api", 11)).hasMessageContaining("10 left (50 kept spare)");
+        assertThatThrownBy(() -> s.check("scores-api", 11)).hasMessageContaining("10 remaining (50 kept spare)");
         s.check("scores-api", 10);
     }
 
@@ -85,12 +85,12 @@ class StewardTest {
     void theApisOwnCountWins() {
         Steward s = at(TEN_AM);
         s.spent("credit-api", 20);
-        assertThat(s.now("credit-api").left()).isEqualTo(480);                       // ours: 500 less 20
+        assertThat(s.balance("credit-api").remaining()).isEqualTo(480);                       // ours: 500 less 20
         s.said("credit-api", 470L, null, null);                                     // the API says less
-        assertThat(s.now("credit-api").left()).isEqualTo(470);
+        assertThat(s.balance("credit-api").remaining()).isEqualTo(470);
         s.spent("credit-api", 5);
-        assertThat(s.now("credit-api").left()).isEqualTo(465);
-        assertThat(s.now("credit-api").checkedAt()).isEqualTo(TEN_AM);
+        assertThat(s.balance("credit-api").remaining()).isEqualTo(465);
+        assertThat(s.balance("credit-api").checkedAt()).isEqualTo(TEN_AM);
     }
 
     @Test
@@ -98,23 +98,23 @@ class StewardTest {
         Steward s = at(TEN_AM);
         s.said("scores-api", 700L, 1000L, null);
         s.said("scores-api", null, null, null);
-        assertThat(s.now("scores-api").left()).isEqualTo(700);
+        assertThat(s.balance("scores-api").remaining()).isEqualTo(700);
     }
 
     @Test
     void itSurvivesARestartAndStartsAgainEachPeriod() {
         at(TEN_AM).spent("scores-api", 900);
-        assertThat(at(TEN_AM.plusSeconds(60)).now("scores-api").spent()).isEqualTo(900);   // a new Steward: kept
+        assertThat(at(TEN_AM.plusSeconds(60)).balance("scores-api").spent()).isEqualTo(900);   // a new Steward: kept
         Steward tomorrow = at(Instant.parse("2026-12-05T00:00:01Z"));
-        assertThat(tomorrow.now("scores-api").spent()).isZero();
-        assertThat(tomorrow.now("scores-api").left()).isEqualTo(1000);
+        assertThat(tomorrow.balance("scores-api").spent()).isZero();
+        assertThat(tomorrow.balance("scores-api").remaining()).isEqualTo(1000);
     }
 
     @Test
     void costLinesAndUsageForAnswers() {
         Steward s = at(TEN_AM);
         s.said("scores-api", 538L, null, null);
-        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 left");
+        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 remaining");
         assertThat(s.estimate("scores-api", 600).fits()).isFalse();
         s.spent("scores-api", 2);
         assertThat(s.usage("scores-api", 2)).isEqualTo(new Steward.Usage(2, 536, Instant.parse("2026-12-05T00:00:00Z")));
@@ -122,7 +122,7 @@ class StewardTest {
 
     @Test
     void anApiWithNoAllowanceIsAnError() {
-        assertThatThrownBy(() -> at(TEN_AM).now("unknown")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> at(TEN_AM).balance("unknown")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

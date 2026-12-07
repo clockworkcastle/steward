@@ -47,9 +47,9 @@ class AllowanceInterceptorTest {
         resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withStatus(HttpStatus.BAD_GATEWAY).headers(error));
 
         assertThat(scores.get().uri("http://scores/fixtures").retrieve().body(String.class)).isEqualTo("{}");
-        assertThat(steward.now("scores-api").left()).isEqualTo(320);                 // read from its answer
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(320);                 // read from its answer
         assertThatThrownBy(() -> scores.get().uri("http://scores/fixtures").retrieve().body(String.class));
-        assertThat(steward.now("scores-api").left()).isEqualTo(319);                 // an error answer counts too
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(319);                 // an error answer counts too
         resource.verify();
 
         // running low (300 left: optional work stops below 30%): refused before anything's sent (no third request)
@@ -73,7 +73,7 @@ class AllowanceInterceptorTest {
 
         builder.build().get().uri("http://scores/fixtures").retrieve().body(String.class);
 
-        assertThat(steward.now("scores-api").left()).isEqualTo(320);                 // checked and counted the same
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(320);                 // checked and counted the same
         api.verify();
     }
 
@@ -85,7 +85,7 @@ class AllowanceInterceptorTest {
         public long limit() { return 500; }
         public Period period() { return Period.MONTH; }
         public Headers headers() {
-            return Headers.left("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");
+            return Headers.remaining("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last");
         }
     };
 
@@ -97,7 +97,7 @@ class AllowanceInterceptorTest {
         steward.answered("odds-api", PrioritiesTest.headers("x-requests-remaining", "19500", "x-requests-used", "500",
                 "x-requests-last", "1")::get, 1);
 
-        assertThat(steward.now("odds-api").limit()).isEqualTo(20_000);               // a bigger plan, known at once
-        assertThat(steward.now("odds-api").left()).isEqualTo(19_500);
+        assertThat(steward.balance("odds-api").limit()).isEqualTo(20_000);               // a bigger plan, known at once
+        assertThat(steward.balance("odds-api").remaining()).isEqualTo(19_500);
     }
 }

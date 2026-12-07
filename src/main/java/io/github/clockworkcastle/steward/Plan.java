@@ -63,7 +63,7 @@ public final class Plan {
 
     /** The plan added up against what's left now less the reserve (and the next period, for items after the reset). */
     public Total total() {
-        Steward.Now n = steward.now(resource);
+        Steward.Balance n = steward.balance(resource);
         long can = steward.available(resource, Priority.NORMAL);
         long nextPeriod = Math.max(0, n.limit() - n.reserve());
         long canOptional = steward.available(resource, Priority.OPTIONAL);
@@ -71,7 +71,7 @@ public final class Plan {
         boolean fits = now <= can && later <= nextPeriod && optionalFits;
         String text = Units.of(now, n.unit()) + " · " + (now <= can ? "fits · " + (can - now) + " to spare" : (now - can) + " short");
         if (!optionalFits) {
-            text += " · " + optional + " of it optional, " + canOptional + " left for optional work";
+            text += " · " + optional + " of it optional, " + canOptional + " remaining for optional work";
         }
         if (later > 0) {
             text += " · " + later + " after the reset" + (later <= nextPeriod ? "" : ", more than a period gives");

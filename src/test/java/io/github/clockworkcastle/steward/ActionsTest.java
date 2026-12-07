@@ -47,10 +47,10 @@ class ActionsTest {
     @Test
     void anActionsCostIsItsUnitsAdded() {
         steward.spent("scores-api", 48);                                                   // 902 to spend
-        assertThat(steward.estimate(REFRESH, 6, null).text()).isEqualTo("6 calls · 902 left");
-        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls · 902 left");
-        assertThat(steward.room(REFRESH, 6, null).text()).isEqualTo("150 more (6 calls each, 902 left)");
-        assertThat(steward.room(BACKFILL, 75, null).text()).isEqualTo("at least 12 more (75 calls each, 902 left)");
+        assertThat(steward.estimate(REFRESH, 6, null).text()).isEqualTo("6 calls · 902 remaining");
+        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls · 902 remaining");
+        assertThat(steward.room(REFRESH, 6, null).text()).isEqualTo("150 more (6 calls each, 902 remaining)");
+        assertThat(steward.room(BACKFILL, 75, null).text()).isEqualTo("at least 12 more (75 calls each, 902 remaining)");
         assertThat(Cost.each(1).plus(2).total(5)).isEqualTo(7);
         assertThat(Cost.fixed(3).total(40)).isEqualTo(3);
     }
@@ -60,10 +60,10 @@ class ActionsTest {
         steward.spent("scores-api", 890);                                                  // 60 to spend
         AtomicBoolean ran = new AtomicBoolean();
 
-        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls needed, 60 left until it resets");
+        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls needed, 60 remaining until it resets");
         assertThatThrownBy(() -> steward.run(BACKFILL, 75, null, () -> ran.getAndSet(true)))
                 .isInstanceOf(Steward.Refused.class)
-                .hasMessage("75 calls needed, 60 left (50 kept spare) until it resets");
+                .hasMessage("75 calls needed, 60 remaining (50 kept spare) until it resets");
         assertThat(ran).isFalse();
     }
 
@@ -80,7 +80,7 @@ class ActionsTest {
 
         assertThat(ran.finished()).isFalse();
         assertThat(ran.spent()).isEqualTo(3);
-        assertThat(ran.stopped()).isEqualTo("Stopped: 1 call needed, 0 left (50 kept spare) until it resets");
+        assertThat(ran.stopped()).isEqualTo("Stopped: 1 call needed, 0 remaining (50 kept spare) until it resets");
         assertThat(steward.likely(FEED, 10, "every 2 min")).isEqualTo(30);                // a stopped run isn't learnt from
     }
 
@@ -97,12 +97,12 @@ class ActionsTest {
         }
 
         assertThat(steward.likely(FEED, 30, "every 2 min")).isEqualTo(81);
-        assertThat(steward.estimate(FEED, 30, "every 2 min").text()).isEqualTo("about 81 calls · 707 left");
-        assertThat(steward.room(FEED, 30, "every 2 min").text()).isEqualTo("about 8 more (81 calls each, 707 left)");
+        assertThat(steward.estimate(FEED, 30, "every 2 min").text()).isEqualTo("about 81 calls · 707 remaining");
+        assertThat(steward.room(FEED, 30, "every 2 min").text()).isEqualTo("about 8 more (81 calls each, 707 remaining)");
         assertThat(steward.room(FEED, 30, "every 2 min").times()).isEqualTo(8);
-        assertThat(steward.now("scores-api").warnings()).isEmpty();                     // 81 isn't far from 90
+        assertThat(steward.balance("scores-api").warnings()).isEmpty();                     // 81 isn't far from 90
         assertThat(steward.likely(FEED, 30, "every 5 min")).isEqualTo(90);               // not learnt yet: as declared
-        assertThat(steward.estimate(FEED, 30, "every 5 min").text()).isEqualTo("90 calls · 707 left");
+        assertThat(steward.estimate(FEED, 30, "every 5 min").text()).isEqualTo("90 calls · 707 remaining");
     }
 
     @Test
@@ -113,8 +113,8 @@ class ActionsTest {
                 return null;
             });
         }
-        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text)
-                .containsExactly("Possibly \"live match\" costs about 81 calls under \"every 2 min\", not 135 as declared.");
+        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text)
+                .containsExactly("Possibly \"live match\" costs about 81 calls under \"every 2 min\", not 135 as estimated.");
     }
 
     @Test
@@ -131,7 +131,7 @@ class ActionsTest {
         });
 
         assertThat(ran.spent()).isEqualTo(2);
-        assertThat(steward.now("scores-api").spent()).isEqualTo(2);
+        assertThat(steward.balance("scores-api").spent()).isEqualTo(2);
         resource.verify();
     }
 
@@ -154,7 +154,7 @@ class ActionsTest {
         assertThat(tooMuch.fits()).isFalse();
         Action optional = Action.of("scores-api", "prefetch", Cost.each(1)).at(Priority.OPTIONAL);
         Plan.Total withOptional = steward.plan("scores-api").add(REFRESH, 6).add(optional, 700).total();   // optional: 652 at most
-        assertThat(withOptional.text()).isEqualTo("706 calls · fits · 196 to spare · 700 of it optional, 652 left for optional work");
+        assertThat(withOptional.text()).isEqualTo("706 calls · fits · 196 to spare · 700 of it optional, 652 remaining for optional work");
         assertThat(withOptional.fits()).isFalse();
         assertThatThrownBy(() -> steward.plan("scores-api").add(Action.of("other-api", "x", Cost.fixed(1)), 1))
                 .isInstanceOf(IllegalArgumentException.class);

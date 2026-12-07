@@ -31,12 +31,12 @@ class ConfiguredAllowancesTest {
                         "steward.allowances.scores-api.reserve=50", "steward.allowances.scores-api.headers=x-ratelimit")
                 .run(context -> {
                     Steward steward = context.getBean(Steward.class);
-                    Steward.Now n = steward.now("scores-api");
+                    Steward.Balance n = steward.balance("scores-api");
                     assertThat(n.label()).isEqualTo("Football Scores API");
                     assertThat(n.limit()).isEqualTo(1000);
                     assertThat(steward.available("scores-api", Priority.NORMAL)).isEqualTo(950);
                     steward.answered("scores-api", Map.of("X-RateLimit-Remaining", "700")::get, 1);   // read from X-RateLimit
-                    assertThat(steward.now("scores-api").left()).isEqualTo(700);
+                    assertThat(steward.balance("scores-api").remaining()).isEqualTo(700);
                 });
     }
 
@@ -47,7 +47,7 @@ class ConfiguredAllowancesTest {
                 .withProperty("steward.allowances.odds-api.limit", "500")
                 .withProperty("steward.allowances.odds-api.period", "month")
                 .withProperty("steward.allowances.odds-api.optional-floor", "0.2")
-                .withProperty("steward.allowances.odds-api.left-header", "x-requests-remaining")
+                .withProperty("steward.allowances.odds-api.remaining-header", "x-requests-remaining")
                 .withProperty("steward.allowances.odds-api.used-header", "x-requests-used")
                 .withProperty("steward.allowances.odds-api.cost-header", "x-requests-last")
                 .withProperty("steward.allowances.odds-api.charges", "not-for-errors")
@@ -65,7 +65,7 @@ class ConfiguredAllowancesTest {
         assertThat(odds.period()).isEqualTo(Allowance.Period.MONTH);
         assertThat(odds.reserve()).isZero();
         assertThat(odds.optionalFloor()).isEqualTo(0.2);
-        assertThat(odds.headers()).isEqualTo(Headers.left("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last"));
+        assertThat(odds.headers()).isEqualTo(Headers.remaining("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last"));
         assertThat(odds.charges()).isEqualTo(Charges.NOT_FOR_ERRORS);
         assertThat(odds.pace()).isEqualTo(Pace.perMinute(10));
         assertThat(odds.recheckAfter()).isEqualTo(Duration.ofMinutes(5));
@@ -97,14 +97,14 @@ class ConfiguredAllowancesTest {
     @Test
     void itsOwnResetHeader() {
         app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
-                        "steward.allowances.scores-api.left-header=x-calls-left",
+                        "steward.allowances.scores-api.remaining-header=x-calls-left",
                         "steward.allowances.scores-api.reset-header=x-calls-reset",
                         "steward.allowances.scores-api.reset-format=epoch-seconds")
                 .run(context -> {
                     Steward steward = context.getBean(Steward.class);
                     steward.answered("scores-api", Map.of("x-calls-left", "412", "x-calls-reset", "1796688000")::get, 1);
-                    Steward.Now n = steward.now("scores-api");
-                    assertThat(n.left()).isEqualTo(412);
+                    Steward.Balance n = steward.balance("scores-api");
+                    assertThat(n.remaining()).isEqualTo(412);
                     assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-08T00:00:00Z"));
                 });
     }
@@ -120,7 +120,7 @@ class ConfiguredAllowancesTest {
     @Test
     void aWrongResetFormatStopsTheStart() {
         app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
-                        "steward.allowances.scores-api.left-header=x-calls-left",
+                        "steward.allowances.scores-api.remaining-header=x-calls-left",
                         "steward.allowances.scores-api.reset-header=x-calls-reset",
                         "steward.allowances.scores-api.reset-format=unix")
                 .run(context -> {
@@ -170,8 +170,8 @@ class ConfiguredAllowancesTest {
                     .run(context -> {
                         Steward steward = context.getBean(Steward.class);
                         steward.catchUp("scores-api");
-                        assertThat(steward.now("scores-api").left()).isEqualTo(587);   // the check itself isn't counted
-                        assertThat(steward.now("scores-api").limit()).isEqualTo(1000);
+                        assertThat(steward.balance("scores-api").remaining()).isEqualTo(587);   // the check itself isn't counted
+                        assertThat(steward.balance("scores-api").limit()).isEqualTo(1000);
                         assertThat(asked).hasValue(1);
                     });
         } finally {
@@ -189,7 +189,7 @@ class ConfiguredAllowancesTest {
                     .run(context -> {
                         Steward steward = context.getBean(Steward.class);
                         steward.catchUp("scores-api");
-                        assertThat(steward.now("scores-api").left()).isEqualTo(586);   // 1 counted for the check
+                        assertThat(steward.balance("scores-api").remaining()).isEqualTo(586);   // 1 counted for the check
                     });
         } finally {
             api.stop(0);
@@ -209,7 +209,7 @@ class ConfiguredAllowancesTest {
                     .run(context -> {
                         Steward steward = context.getBean(Steward.class);
                         steward.catchUp("scores-api");                       // never thrown: warned
-                        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text)
+                        assertThat(steward.balance("scores-api").warnings()).extracting(Steward.Warning::text)
                                 .anyMatch(t -> t.startsWith("Couldn't read the API's count"));
                     });
         } finally {
@@ -220,7 +220,7 @@ class ConfiguredAllowancesTest {
     @Test
     void aUsageEndpointNeedsHeaders() {
         assertThatThrownBy(() -> one(env().withProperty("steward.allowances.scores-api.usage-url", "https://api.football-scores.example/usage")))
-                .hasMessage("steward.allowances.scores-api.usage-url is read with the allowance's headers: set headers (or left-header) too");
+                .hasMessage("steward.allowances.scores-api.usage-url is read with the allowance's headers: set headers (or remaining-header) too");
     }
 
     /** The one allowance these properties declare. */

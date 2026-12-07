@@ -34,7 +34,7 @@ Checked by: `StewardTest`, `RefusedTest`
 
 #### Scenario: Not enough left
 - **WHEN** 3 credits are left and an action needs 5
-- **THEN** it's refused with a 503 saying "5 credits needed, 3 left until it resets", and no call is made
+- **THEN** it's refused with a 503 saying "5 credits needed, 3 remaining until it resets", and no call is made
 
 #### Scenario: Retry-After
 - **WHEN** a call is refused at 23:00 UTC and the allowance resets at midnight UTC
@@ -47,7 +47,7 @@ wiped by a failed or empty answer.
 Checked by: `StewardTest`
 
 #### Scenario: The header says less
-- **WHEN** we counted 480 left but the answer's `X-RateLimit-Remaining` says 470
+- **WHEN** we counted 480 remaining but the answer's `X-RateLimit-Remaining` says 470
 - **THEN** 470 is kept and shown
 
 ### Requirement: Only the JDK and Spring
@@ -72,7 +72,7 @@ Checked by: `StewardTest`
 
 #### Scenario: A pop-up's cost line
 - **WHEN** an action would need 12 calls and 488 are left
-- **THEN** the estimate reads "12 calls · 488 left"
+- **THEN** the estimate reads "12 calls · 488 remaining"
 
 ### Requirement: Priorities
 Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, optional work stops
@@ -199,11 +199,11 @@ Checked by: `ActionsTest`
 
 #### Scenario: Per unit
 - **WHEN** "route" is 1 per symbol and the app passes 6 symbols with 902 calls to spend
-- **THEN** its line reads "6 calls · 902 left"
+- **THEN** its line reads "6 calls · 902 remaining"
 
 #### Scenario: Up to
 - **WHEN** "timetables" is up to 1 per day and the app passes 75 as the most
-- **THEN** its line reads "up to 75 calls · 902 left"
+- **THEN** its line reads "up to 75 calls · 902 remaining"
 
 ### Requirement: Nothing overspends
 An all-or-nothing action SHALL be refused before it starts unless its most fits; a step-by-step action SHALL have
@@ -213,11 +213,11 @@ Checked by: `ActionsTest`
 
 #### Scenario: A batch that might not fit
 - **WHEN** a batch is up to 75 calls and 60 are left to spend
-- **THEN** it's refused before any call: "75 calls needed, 60 left (50 kept spare) until it resets"
+- **THEN** it's refused before any call: "75 calls needed, 60 remaining (50 kept spare) until it resets"
 
 #### Scenario: Running low part-way
 - **WHEN** a step-by-step feed starts with 3 calls left above the reserve
-- **THEN** it makes 3 calls and stops with "Stopped: 1 call needed, 0 left (50 kept spare) until it resets"
+- **THEN** it makes 3 calls and stops with "Stopped: 1 call needed, 0 remaining (50 kept spare) until it resets"
 
 ### Requirement: Measured costs
 What each finished run of an action spent (its guarded calls and spends) SHALL be recorded against its settings,
@@ -253,7 +253,7 @@ Checked by: `ActionsTest`
 
 #### Scenario: Watching more
 - **WHEN** "live board" runs have cost about 81 calls under "every 2 min" and 707 are left to spend
-- **THEN** it reads "about 8 more (81 calls each, 707 left)"
+- **THEN** it reads "about 8 more (81 calls each, 707 remaining)"
 
 ### Requirement: A learnt cost far from the declared one
 When an action's learnt cost is more than a third away from its declared cost, Steward SHALL warn, as possible.
@@ -272,10 +272,10 @@ Checked by: `SpendsTest`
 
 #### Scenario: Three reads a day
 - **WHEN** a method costing 1 and one costing 2 have been called on an allowance of 3 reads a day
-- **THEN** the next call is refused before it runs: "1 read needed, 0 left until it resets"
+- **THEN** the next call is refused before it runs: "1 read needed, 0 remaining until it resets"
 
 ### Requirement: Metrics and an endpoint
-In an app with Micrometer, Steward SHALL publish each allowance's left, spent, limit, available per priority,
+In an app with Micrometer, Steward SHALL publish each allowance's remaining, spent, limit, available per priority,
 warnings and refusals, tagged with its API; in an app with Actuator, it SHALL serve them read-only at
 `/actuator/steward`.
 
@@ -283,7 +283,7 @@ Checked by: `MetricsTest`, `StewardAutoConfigurationTest`
 
 #### Scenario: Running low
 - **WHEN** 900 of 1,000 calls are spent, 50 kept spare, and a 60-call check is refused
-- **THEN** `steward.left` is 100, `steward.available` for normal work is 50, and `steward.refused` is 1
+- **THEN** `steward.remaining` is 100, `steward.available` for normal work is 50, and `steward.refused` is 1
 
 ### Requirement: Re-checked when old
 An allowance with a usage check SHALL be asked again when the API's own number is older than its re-check time (15
@@ -294,7 +294,7 @@ SHALL count as a fresh number. A check that fails SHALL leave Steward's own coun
 Checked by: `RecheckTest`
 
 #### Scenario: Another app used some
-- **WHEN** Steward counted 600 left, last heard from the API 20 minutes ago, and the usage check now says 450
+- **WHEN** Steward counted 600 remaining, last heard from the API 20 minutes ago, and the usage check now says 450
 - **THEN** the next call is decided on 450
 
 #### Scenario: Headers keep it fresh
@@ -336,7 +336,7 @@ else by treating the allowance as empty until its reset or the `Retry-After`.
 Checked by: `RefusedByApiTest`
 
 #### Scenario: No headers, no usage check
-- **WHEN** Steward counts 100 left and the API answers 429 (which this allowance names as used up) with no usage headers
+- **WHEN** Steward counts 100 remaining and the API answers 429 (which this allowance names as used up) with no usage headers
 - **THEN** the next call is refused by Steward without being sent, until the reset
 
 ### Requirement: A jump reported
@@ -347,7 +347,7 @@ other than the resource and counts.
 Checked by: `PrioritiesTest`
 
 #### Scenario: Another app on the key
-- **WHEN** the last answer said 600 left, Steward counted 1 call since, and the next answer says 499
+- **WHEN** the last answer said 600 remaining, Steward counted 1 call since, and the next answer says 499
 - **THEN** it warns "The API's count fell 100 more than our 1 call since its last answer: is another app using this key?"
 
 ### Requirement: A usage check's own cost
@@ -373,7 +373,7 @@ Checked by: `NoSpringTest`, `AllowanceHttpClientTest`, `StewardBoundaryTest`
 
 #### Scenario: The JDK's HttpClient
 - **WHEN** `AllowanceHttpClient` sends `GET /fixtures/PL` and the answer says `X-RateLimit-Remaining: 587`
-- **THEN** Steward has 587 left
+- **THEN** Steward has 587 remaining
 
 #### Scenario: Nothing left
 - **WHEN** nothing is left, the reserve included, and `AllowanceHttpClient` is asked to send a request
@@ -392,11 +392,11 @@ Checked by: `OfferTest`
 
 #### Scenario: Small work just runs
 - **WHEN** 902 calls are left for normal work and fetching 5 competitions' fixtures costs 5 calls
-- **THEN** it doesn't ask, and the one choice is "5 calls · 902 left"
+- **THEN** it doesn't ask, and the one choice is "5 calls · 902 remaining"
 
 #### Scenario: Big work asks
 - **WHEN** 902 calls are left and following a match is learnt to cost about 132 calls
-- **THEN** it asks, saying "about 132 calls is 15% of the 902 left"
+- **THEN** it asks, saying "about 132 calls is 15% of the 902 remaining"
 
 #### Scenario: Always ask
 - **WHEN** the allowance's ask-above share is 0 and fetching fixtures costs 5 calls
@@ -411,11 +411,11 @@ Checked by: `OfferTest`
 
 #### Scenario: All of it, or not now
 - **WHEN** 902 calls are left and following a match is learnt to cost about 132 calls
-- **THEN** the choices are "about 132 calls · 902 left" and "Not now: starts again at 00:00 UTC"
+- **THEN** the choices are "about 132 calls · 902 remaining" and "Not now: starts again at 00:00 UTC"
 
 #### Scenario: What fits
 - **WHEN** 320 calls are left, optional work stops at 300, and last season's results are up to 40 pages at 1 call each
-- **THEN** it asks, saying "up to 40 calls needed, 20 left for optional work", the choices are "20 of the 40 · 20 calls" and
+- **THEN** it asks, saying "up to 40 calls needed, 20 remaining for optional work", the choices are "20 of the 40 · 20 calls" and
   "Not now: starts again at 00:00 UTC", and all 40 isn't offered
 
 #### Scenario: What fits of a plan
@@ -433,7 +433,7 @@ Checked by: `OfferTest`
 
 #### Scenario: A stale offer
 - **WHEN** an offer said 132 calls fit, then other work spent all but 100, and the person chooses all of it
-- **THEN** the run is refused before anything is sent: "132 calls needed, 100 left"
+- **THEN** the run is refused before anything is sent: "132 calls needed, 100 remaining"
 
 ### Requirement: What a piece of work calls
 Given an app's `Breakdown` (a declared action and its calls in order, each with a label, what it's for, a group,
@@ -498,11 +498,11 @@ whether the user's share or the pool ran out.
 Checked by: `PooledTest`
 
 #### Scenario: The share runs out
-- **WHEN** Ben has a limit of 50 a day, has spent 50, and the pool has 60,000 left
+- **WHEN** Ben has a limit of 50 a day, has spent 50, and the pool has 60,000 remaining
 - **THEN** his next call is refused: "Your share: 50 of 50 calls used today, resets 00:00 UTC"
 
 #### Scenario: The pool runs out first
-- **WHEN** Anna has 10 left of her 50 and the pool can give 6
+- **WHEN** Anna has 10 remaining of her 50 and the pool can give 6
 - **THEN** 6 is available to her, and an offer for 10 offers What Fits for 6
 
 ### Requirement: Reservations
@@ -600,3 +600,40 @@ Checked by: `ConfiguredAllowancesTest`
 #### Scenario: A usage endpoint without headers
 - **WHEN** `usage-url` is set and `headers` is `none` (no own header names either)
 - **THEN** the app doesn't start, and the error says the usage endpoint is read with the allowance's headers
+
+### Requirement: Balance, in remaining
+`Steward.balance(resource)` SHALL give an allowance's balance: its limit, what's spent and remaining, the reserve,
+what's available, when it starts again, whether the number is the API's own, and its warnings, without calling the
+API. Every name and line Steward gives SHALL say "remaining" where it said "left"; the old names SHALL keep working
+until 1.0.
+
+Checked by: `BalanceTest`
+
+#### Scenario: A balance
+- **WHEN** the Football Scores API has 1,000 calls a day, 50 kept spare, and 48 spent
+- **THEN** `balance("scores-api")` has 952 remaining, 48 spent and 902 available, and makes no call
+
+#### Scenario: Every balance
+- **WHEN** two allowances are declared, "scores-api" then "football-db"
+- **THEN** `balances()` gives both, in that order
+
+#### Scenario: A cost line
+- **WHEN** an action would need 12 calls and 488 remain
+- **THEN** its estimate reads "12 calls · 488 remaining"
+
+#### Scenario: A refusal
+- **WHEN** 3 credits remain and an action needs 5
+- **THEN** it's refused saying "5 credits needed, 3 remaining until it resets"
+
+#### Scenario: Its own header name
+- **WHEN** `steward.allowances.scores-api.remaining-header: x-calls-remaining` and a response says
+  `x-calls-remaining: 412`
+- **THEN** 412 remain
+
+#### Scenario: The metric
+- **WHEN** 100 remain of "scores-api"
+- **THEN** the gauge `steward.remaining` is 100 (and `steward.left`, until 1.0, is too)
+
+#### Scenario: The old names, until 1.0
+- **WHEN** an app still calls `now("scores-api").left()` and declares `left-header: x-calls-left`
+- **THEN** it gets 952 and reads `x-calls-left`, as before

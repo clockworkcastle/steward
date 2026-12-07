@@ -67,7 +67,7 @@ class RefusedTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string("Retry-After", "3600"))                        // the reset at midnight UTC
                 .andExpect(jsonPath("$.status").value(503))
-                .andExpect(jsonPath("$.detail").value("5 credits needed, 3 left until it resets"));
+                .andExpect(jsonPath("$.detail").value("5 credits needed, 3 remaining until it resets"));
     }
 
     @RestControllerAdvice
@@ -90,7 +90,7 @@ class RefusedTest {
     void itsMessageIsThePlainReason() {
         Steward steward = at11pm();
         assertThatThrownBy(() -> steward.check("credit-api", 5)).isInstanceOfSatisfying(Steward.Refused.class, refused -> {
-            assertThat(refused.getMessage()).isEqualTo("5 credits needed, 3 left until it resets");
+            assertThat(refused.getMessage()).isEqualTo("5 credits needed, 3 remaining until it resets");
             assertThat(refused.retryAfter()).hasHours(1);
         });
     }

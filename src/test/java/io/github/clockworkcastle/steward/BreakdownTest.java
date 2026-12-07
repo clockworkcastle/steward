@@ -57,7 +57,7 @@ class BreakdownTest {
         Action fixtures = Action.of("scores-api", "fixtures", Cost.each(1));
         Breakdown.Answer a = Breakdown.of(fixtures, () -> List.of(new Breakdown.Call("Premier League · fixtures", null, null, false))).answer(steward);
         assertThat(a.cost()).isEqualTo("0 calls");
-        assertThat(steward.now("scores-api").spent()).isZero();
+        assertThat(steward.balance("scores-api").spent()).isZero();
     }
 
     @Test

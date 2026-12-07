@@ -40,7 +40,7 @@ class HistoryTest {
     }
 
     static List<String> warnings(Steward s) {
-        return s.now("scores-api").warnings().stream().map(Steward.Warning::text).toList();
+        return s.balance("scores-api").warnings().stream().map(Steward.Warning::text).toList();
     }
 
     @Test
