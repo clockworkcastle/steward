@@ -623,8 +623,12 @@ In the order `Action.of(...)` takes them:
 
 ### Estimates
 
-What work will cost before it runs, and whether it fits: for a button's label, or a job's check. Asking is free: it
-never spends anything, though it may ask the API's usage check first if Steward's number is over 15 minutes old.
+What work will cost before it runs, and whether it fits the allowance: to check a job before starting it, or to show
+its cost in your app.
+
+Asking for an estimate is free: it never spends anything. If Steward's number is more than 15 minutes old, it may
+first ask the API's [usage endpoint](#where-remaining-comes-from). Most APIs don't count that against the allowance,
+but check yours, and set [`usage-cost`](#options) if it does.
 
 ```java
 int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
