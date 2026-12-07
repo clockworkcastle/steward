@@ -206,11 +206,11 @@ Spring WebFlux would be an optional dependency, as Spring Boot is.
 
 ## Checking estimates (not started)
 
-Your estimated cost (`Cost.each(2)`) is a first guess; runs give the actual cost (Learnt Costs). Steward has both,
+Your estimated cost (`Cost.each(2)`) is a first guess; runs give the actual cost (Actual Cost). Steward has both,
 so it could say when they're far apart:
 
 ```java
-Steward.Check c = steward.verify(LIVE_MATCH, refreshes, settings);
+Steward.Check c = steward.verify(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)));
 c.estimated();   // 120: Cost.each(2) × 60 refreshes
 c.actual();      // 132: what recent runs really cost
 c.text();        // "Live match: estimated 120 calls, actually about 132 (10% over)"
@@ -218,3 +218,11 @@ c.text();        // "Live match: estimated 120 calls, actually about 132 (10% ov
 
 And a warning once the actual cost drifts more than 25% from the estimate after enough runs: "Possibly 'live match'
 costs about 132 calls a run, not 120 as estimated." The same as today's warning for a wrong per-call cost, for actions.
+
+## Learning the cost of one
+
+Steward learns what a whole run costs. When a run's size changes (a live refresh of 1 game or of 3), the app has to
+keep the size apart itself, so the betting app's live refresh still uses the deprecated form with a settings label
+("refresh 2 min, 3 games"). If Steward learnt the actual cost **per one** (a run's cost ÷ its count) and scaled it by
+the count, `LIVE_REFRESH.times(games)` would do, with only the frequency kept apart. Then the old forms can go at 1.0.
+

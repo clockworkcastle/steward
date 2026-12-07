@@ -17,14 +17,14 @@
 - [x] 2.2 README: every example uses jobs, `count` and `seconds` (comments say what's counted), general values; Estimates and Confirmation show the plan (`add`/`afterTheReset`/`estimate`/`confirmation`); their Arguments tables become the plan's
 - [x] 2.2b README: Estimates becomes **Plans** (what a plan is; `add`, `afterTheReset`, `estimate()`; How Many More Fit; Arguments and Fields). Confirmation stays its own page: a short plan read with `confirmation()`, linking to Plans, then the choices, nothing held, when to ask. Links to Estimates move to Plans; Usage stays A to Z
 - [x] 2.3 CHANGELOG 0.9.0 (learnt costs under old text keys aren't reused by jobs; Steward keeps its decisions in the changelog and this change); version 0.9.0
-- [ ] 2.4 Steward green (watcher), tag `v0.9.0` locally
+- [x] 2.4 Steward green (watcher), tag `v0.9.0` locally
 
 ## 3. Quartermaster and the betting app
 
 - [x] 3.1 Quartermaster on Steward 0.9.0; its `Offers`/`OfferAnswer` and docs use jobs; tests green
-- [ ] 3.2 Betting app: `LiveRefresher`, `OddsCacheService`, `StatsRefreshService` and the rest pass jobs (`every(...).over(...)` for live refreshes); `BettingActionsTest` updated; README/decisions note the learnt costs restart once
-- [ ] 3.3 `.\run test` green across all three; commit each repo locally (push by the user)
+- [x] 3.2 Betting app (the stats refresh runs `action.times(units)`; the live refresh stays on the deprecated form, its learnt costs kept, until Steward learns per one: `docs/ideas.md`). Planned: `LiveRefresher`, `OddsCacheService`, `StatsRefreshService` and the rest pass jobs (`every(...).over(...)` for live refreshes); `BettingActionsTest` updated; README/decisions note the learnt costs restart once
+- [x] 3.3 `.\run test` green across all three; commit each repo locally (push by the user)
 
 ## 4. Site
 
-- [ ] 4.1 Rebuild the docs site from the README; check the Actions and Estimates pages
+- [x] 4.1 Rebuild the docs site from the README; check the Actions and Estimates pages
