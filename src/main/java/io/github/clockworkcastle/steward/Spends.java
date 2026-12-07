@@ -8,10 +8,10 @@ import java.lang.annotation.Target;
 
 /**
  * Guards a method of a Spring bean: each call is checked before it runs (refused when the allowance can't take it at
- * the current priority, and paced) and counted after; a call that throws spends nothing. For anything that isn't an
- * HTTP client: a repository's queries, an email sender, an AI client.
+ * the current priority, and paced) and counted after; a call that throws spends nothing. For an API called without
+ * an HTTP client Steward wraps, such as through a vendor's SDK.
  * <pre>
- * &#64;Spends(resource = "trains-db", cost = 1)
+ * &#64;Spends(resource = "trains-api", cost = 1)
  * List&lt;Departure&gt; departures(String station) { ... }
  * </pre>
  */

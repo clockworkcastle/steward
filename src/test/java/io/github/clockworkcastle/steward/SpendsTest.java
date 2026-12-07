@@ -12,26 +12,26 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 /** @Spends guards any bean's method: checked before each call, counted after, as the HTTP guard does for requests. */
 class SpendsTest {
 
-    /** 3 reads a day. */
+    /** 3 calls a day, through a vendor SDK. */
     static final Allowance READS = new Allowance() {
-        public String resource() { return "football-db"; }
-        public String label() { return "Hosted database"; }
-        public String unit() { return "reads"; }
+        public String resource() { return "trains-api"; }
+        public String label() { return "Trains API"; }
+        public String unit() { return "calls"; }
         public long limit() { return 3; }
         public Period period() { return Period.DAY; }
     };
 
-    /** A repository-like bean: one guarded method, one not. */
+    /** A bean calling an API through its SDK: one guarded method, one not. */
     static class Departures {
         int queries;
 
-        @Spends(resource = "football-db")
+        @Spends(resource = "trains-api")
         List<String> board(String station) {
             queries++;
             return List.of("10:04 to " + station);
         }
 
-        @Spends(resource = "football-db", cost = 2)
+        @Spends(resource = "trains-api", cost = 2)
         List<String> fullDay(String station) {
             queries++;
             return List.of();
@@ -45,12 +45,12 @@ class SpendsTest {
             return List.of();
         }
 
-        @Spends(resource = "football-db", priority = Priority.OPTIONAL)
+        @Spends(resource = "trains-api", priority = Priority.OPTIONAL)
         List<String> prefetch() {
             return List.of();
         }
 
-        @Spends(resource = "football-db")
+        @Spends(resource = "trains-api")
         List<String> broken() {
             throw new IllegalArgumentException("no such station");
         }
@@ -70,15 +70,15 @@ class SpendsTest {
             assertThat(departures.board("Leeds")).containsExactly("10:04 to Leeds");
             departures.free();                                                         // not guarded: free
             assertThatThrownBy(departures::broken).isInstanceOf(IllegalArgumentException.class);   // threw: spends nothing
-            assertThat(steward.balance("football-db").spent()).isEqualTo(1);
+            assertThat(steward.balance("trains-api").spent()).isEqualTo(1);
             assertThatThrownBy(departures::prefetch).hasMessageContaining("for optional work");   // its own priority: optional
 
             departures.fullDay("York");                                                // costs 2: none left
             assertThatThrownBy(() -> departures.board("Leeds"))
                     .isInstanceOf(Steward.Refused.class)
-                    .hasMessage("1 read needed, 0 remaining until it resets");
+                    .hasMessage("1 call needed, 0 remaining until it resets");
             assertThat(departures.queries()).isEqualTo(2);                               // refused before it ran
-            assertThat(steward.refusals("football-db")).isEqualTo(2);                     // the optional one too
+            assertThat(steward.refusals("trains-api")).isEqualTo(2);                     // the optional one too
         });
     }
 }

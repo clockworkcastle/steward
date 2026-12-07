@@ -1,6 +1,6 @@
 package io.github.clockworkcastle.steward;
 
-/** A number and its unit, as a person writes them: "1 call", "2 calls", "1 credit", "50,000 reads" (no grouping). */
+/** A number and its unit, as a person writes them: "1 call", "2 calls", "1 credit", "50,000 credits" (no grouping). */
 final class Units {
 
     private Units() {

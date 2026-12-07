@@ -16,7 +16,7 @@ class UnitsTest {
         assertThat(Units.of(1, "calls")).isEqualTo("1 call");
         assertThat(Units.of(1, "credits")).isEqualTo("1 credit");
         assertThat(Units.of(0, "calls")).isEqualTo("0 calls");
-        assertThat(Units.of(2, "reads")).isEqualTo("2 reads");
+        assertThat(Units.of(2, "credits")).isEqualTo("2 credits");
     }
 
     @Test

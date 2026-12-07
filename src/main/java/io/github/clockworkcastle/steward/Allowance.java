@@ -7,8 +7,8 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 
 /**
- * A limited resource's allowance, as a bean of the app's: an API's calls or credits, a database's reads, an AI model's
- * tokens. How many a period gives, how many to keep spare, and how its provider counts. Steward keeps the app within it.
+ * A limited API's allowance, as a bean of the app's: its calls or credits. How many a period gives, how many to keep
+ * spare, and how its provider counts. Steward keeps the app within it.
  */
 public interface Allowance {
 

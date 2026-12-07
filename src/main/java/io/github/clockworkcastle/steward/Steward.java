@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 
 /**
- * Manages an app's limited resources and priorities: API calls, database reads, AI tokens. It refuses a call before it
+ * Manages an app's limited APIs and priorities: their calls or credits. It refuses a call before it
  * runs when the allowance can't take it at the call's priority (optional work stops first, normal work at the
  * reserve, essential work may spend it), records what calls really cost, takes the API's own count from its answers
  * and its usage check (Rechecks: at start-up in memory, when the API refuses, and before a decision once its number is

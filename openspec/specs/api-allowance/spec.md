@@ -270,9 +270,9 @@ gives one (refused when the allowance can't take it, and paced) and counted afte
 
 Checked by: `SpendsTest`
 
-#### Scenario: Three reads a day
-- **WHEN** a method costing 1 and one costing 2 have been called on an allowance of 3 reads a day
-- **THEN** the next call is refused before it runs: "1 read needed, 0 remaining until it resets"
+#### Scenario: Three calls a day
+- **WHEN** a method costing 1 and one costing 2 have been called on an allowance of 3 calls a day
+- **THEN** the next call is refused before it runs: "1 call needed, 0 remaining until it resets"
 
 ### Requirement: Metrics and an endpoint
 In an app with Micrometer, Steward SHALL publish each allowance's remaining, spent, limit, available per priority,

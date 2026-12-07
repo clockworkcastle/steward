@@ -15,8 +15,8 @@ import org.springframework.mock.env.MockEnvironment;
 class BalanceTest {
 
     static final Allowance DB = new Allowance() {
-        public String resource() { return "football-db"; }
-        public String unit() { return "reads"; }
+        public String resource() { return "trains-api"; }
+        public String unit() { return "credits"; }
         public long limit() { return 50_000; }
         public Period period() { return Period.DAY; }
     };
@@ -41,7 +41,7 @@ class BalanceTest {
     @Test
     void everyBalanceInDeclaredOrder() {
         Steward s = steward(Fixtures.QUIET_SCORES, DB);
-        assertThat(s.all()).extracting(Steward.Balance::resource).containsExactly("scores-api", "football-db");
+        assertThat(s.all()).extracting(Steward.Balance::resource).containsExactly("scores-api", "trains-api");
     }
 
     @Test
