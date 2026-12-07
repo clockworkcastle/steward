@@ -50,6 +50,9 @@ An allowance is one of two modes, set with its `mode` option; everything else wo
   that nobody else uses.
 - **[Pooled](#pooled-allowances)** – one key shared by many people, each person's share counted and capped.
 
+An app can mix them, one per allowance: a paid API's key shared by everyone (pooled), beside a free database plan's
+reads that only the app itself spends (individual).
+
 ### How It Works
 
 On every call:
