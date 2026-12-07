@@ -574,13 +574,25 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
         .stepByStep();
 ```
 
-You choose the unit: a competition, a page, a refresh.
+You choose the unit: a competition, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
+before it starts unless its most fits.
 
-- **`Cost.fixed(2)`, `Cost.each(1)`, `Cost.each(1).plus(2)`** – 2 calls; 1 per unit; 2 plus 1 per unit.
-- **`.ranged()`** – the units are the most: "up to 40 calls".
-- **All-or-nothing** (default) – refused before it starts unless its most fits.
-- **`.stepByStep()`** – each call checked; it stops when the next won't fit.
-- **`.at(priority)`** – the priority it runs at (default `NORMAL`).
+#### Arguments
+
+| In code | What it sets | Required | Default |
+|---|---|---|---|
+| `cost` | what it costs: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit) | yes | – |
+| `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes | – |
+| `resource` | which allowance it spends (such as `"scores-api"`) | yes | – |
+
+#### Options
+
+| In code | What it sets | Required | Default |
+|---|---|---|---|
+| `.at(priority)` | the priority it runs at ([Priorities](#priorities)) | no | `NORMAL` |
+| `.ranged()` | the units are the most: "up to 40 calls" | no | exactly the units |
+| `.reserved()` | holds its likely cost while it runs, so other work can't take it ([Pooled Allowances](#pooled-allowances)) | no | holds nothing |
+| `.stepByStep()` | each call checked; it stops when the next won't fit | no | all-or-nothing |
 
 ### Estimates
 
