@@ -7,11 +7,11 @@ call it lists, due or not.
 Checked by: `BreakdownTest`
 
 #### Scenario: The due calls
-- **WHEN** "squads" (1 each) lists 3 calls, 2 of them due, and the plan is `add(squads)` with 902 to spend
+- **WHEN** "lookups" (1 each) lists 3 calls, 2 of them due, and the plan is `add(lookups)` with 902 to spend
 - **THEN** `estimate()` reads "2 calls · 902 remaining · fits 451 times"
 
 #### Scenario: From fresh
-- **WHEN** the same breakdown is added as `squads.all()`
+- **WHEN** the same breakdown is added as `lookups.all()`
 - **THEN** `estimate()` reads "3 calls · 902 remaining · fits 300 times", and its answer lists 3 due calls
 
 #### Scenario: Nothing due

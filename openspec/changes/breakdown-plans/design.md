@@ -20,7 +20,7 @@ bean, answered with `answer(steward)`. `Work` is sealed: `Action` and `Job`. `Pl
   answer, plans and runs count every call. Its `answer()` lists them all as due.
 - **The calls are read once per `add`**, when the job is made, so a plan's estimate and its confirmation count the same
   calls even if the app's data changes in between.
-- **The app** moves the settings page's server side (`/stats/estimate`'s fresh parts) onto `breakdown.all()` where a
+- **Apps** move a settings page's costs onto `breakdown.all()` where a
   part has a breakdown; parts without one keep `times(count)`.
 
 ## Risks / Trade-offs
