@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (7 December 2026)
+
+- **`plan.breakdown()`**: a plan read piece by piece, in the order added: for calls, every call, the due ones numbered
+  and the others with why not (all of them after `all()`); for a job or an action, its count and cost. Each piece is a
+  `Calls.Answer`, as calls give on their own. A plan can now be read three ways: `estimate()`, `breakdown()` and
+  `confirmation()`.
+
 ## 0.10.0 (7 December 2026)
 
 - **`Calls`:** an action's list of calls this time, each due or not, built by the app from its own data and settings

@@ -24,9 +24,18 @@ final class Estimates {
             Steward.Balance n = steward.balance(action.resource());
             long can = steward.available(action.resource(), action.priority());
             long cost = steward.planned(action, units, settings);
-            String amount = (learnt.learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + Units.of(cost, n.unit());
+            String amount = amount(action, units, settings);
             boolean fits = cost <= can;
             return new Steward.Estimate(fits, cost, can, line(amount, fits, can));
+        }
+    }
+
+    /** What work costs, as an estimate words it: "6 calls", "up to 75 calls", "about 132 calls" (learnt). */
+    String amount(Action action, long units, String settings) {
+        synchronized (steward) {
+            String unit = steward.balance(action.resource()).unit();
+            long cost = steward.planned(action, units, settings);
+            return (learnt.learnt(action, settings) ? "about " : action.upTo() ? "up to " : "") + Units.of(cost, unit);
         }
     }
 

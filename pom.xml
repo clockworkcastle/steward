@@ -8,7 +8,7 @@
   -->
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.10.0</version>
+  <version>0.11.0</version>
   <name>Steward</name>
   <description>Keeps your app within its API allowances</description>
   <packaging>jar</packaging>

@@ -41,7 +41,7 @@ public final class Plan {
     private final Steward steward;
     private final Estimates estimates;
     /** What was added: for a list of calls, its due and total counts, read when it was added. */
-    private record Entry(Action action, long due, long all, String settings, boolean afterTheReset) {
+    private record Entry(Action action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
     }
 
     private final List<Entry> entries = new ArrayList<>();
@@ -72,13 +72,14 @@ public final class Plan {
     private Plan put(Work work, boolean afterTheReset) {
         if (work instanceof Calls c) {
             List<Calls.Call> calls = c.calls();             // read once: an estimate and a confirmation count the same
-            return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset);
+            return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset,
+                    List.copyOf(calls));
         }
         Job j = work.job();
-        return entry(j.action(), j.count(), j.count(), j.key(), afterTheReset);
+        return entry(j.action(), j.count(), j.count(), j.key(), afterTheReset, null);
     }
 
-    private Plan entry(Action action, long due, long all, String settings, boolean afterTheReset) {
+    private Plan entry(Action action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
         if (resource == null) {
             resource = action.resource();
             steward.recheckIfOld(resource);
@@ -86,7 +87,7 @@ public final class Plan {
         if (!action.resource().equals(resource)) {
             throw new IllegalArgumentException(action.name() + " is on " + action.resource() + ", not " + resource);
         }
-        entries.add(new Entry(action, due, all, settings, afterTheReset));
+        entries.add(new Entry(action, due, all, settings, afterTheReset, calls));
         return this;
     }
 
@@ -99,13 +100,13 @@ public final class Plan {
     /** @deprecated use add(action.times(units)) or add(action.every(…).over(…)) (until 1.0) */
     @Deprecated
     public Plan add(Action action, long units, String settings) {
-        return entry(action, units, units, settings, false);
+        return entry(action, units, units, settings, false, null);
     }
 
     /** @deprecated use afterTheReset(action.times(units)) (until 1.0) */
     @Deprecated
     public Plan afterTheReset(Action action, long units, String settings) {
-        return entry(action, units, units, settings, true);
+        return entry(action, units, units, settings, true, null);
     }
 
     /** The plan's work, in the order added, each with the count it's read at (due, or all after all()). */
@@ -136,6 +137,32 @@ public final class Plan {
             return new Total(e.cost(), e.remaining(), e.fits(), 0, one.action().priority() == Priority.OPTIONAL ? e.cost() : 0,
                     howMany, text);
         }
+    }
+
+    /**
+     * The plan piece by piece, in the order added: for a list of calls, every call, the due ones numbered and the others
+     * with why not (all of them after all()); for a job or an action, its count and cost, with no calls (none is known in
+     * advance). Work after the reset ends its cost line with " after the reset". Makes no calls and holds nothing.
+     */
+    public List<Calls.Answer> breakdown() {
+        resource();
+        List<Calls.Answer> out = new ArrayList<>();
+        for (Entry e : entries) {
+            Calls.Answer a;
+            if (e.calls() != null) {
+                List<Calls.Call> calls = !all ? e.calls() : e.calls().stream()
+                        .map(c -> new Calls.Call(c.label(), c.why(), c.group(), true)).toList();
+                a = Calls.of(e.action(), () -> calls).answer(steward);
+            } else {
+                Action x = e.action();
+                long n = all ? e.all() : e.due();
+                a = new Calls.Answer(x.resource(), x.name(), x.priority(), steward.balance(x.resource()).unit(), (int) n, (int) n,
+                        estimates.amount(x, n, e.settings()), List.of());
+            }
+            out.add(e.afterTheReset() ? new Calls.Answer(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(),
+                    a.cost() + " after the reset", a.calls()) : a);
+        }
+        return out;
     }
 
     /** @deprecated use confirmation() (until 1.0) */
