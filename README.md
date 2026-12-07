@@ -12,10 +12,13 @@
 
 #### What It Is
 
-Steward is a lightweight Java library for managing the usage of strictly limited APIs. Use it to:
+Steward is a lightweight Java library for managing the usage of strictly limited APIs. Describe an API's calls once,
+and Steward knows every call your app can make: which are due, what they'll cost and whether they fit. It checks and
+counts each one, and refetches your data only when it's due. Use it to:
 
 - Stay within a free API tier, often restricted to a small number of requests a day or a month.
 - Stop a billed API before you start paying, or before it gets too expensive.
+- Keep a copy of an API's data fresh, in your own tables or cache, without spending calls you don't need to.
 
 #### What It Isn't
 
@@ -27,18 +30,18 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 ### Features
 
-- **[Priorities](#priorities)** – less important work stops first when a limit runs low.
-- **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
+- **[Endpoints](#endpoints)** – an API described once, as a Spring HTTP interface: every call known, estimates
+  worked out, data refetched only when due.
 - **[Plans](#plans)** – what work will cost before it runs, whether it fits and how many times.
 - **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
   whole won't fit.
+- **[Priorities](#priorities)** – less important work stops first when a limit runs low.
+- **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
 - **[Calls](#calls)** – the calls behind a cost, which are due now, and in what order.
-- **[Endpoints](#endpoints)** – an API described once, as a Spring HTTP interface: every call known, estimates
-  worked out, responses saved with the fetch.
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
-- **[Actual Cost](#actual-cost)** – what runs really cost, used in place of your estimate.
+- **[Actual Cost](#actual-cost)** – what calls and runs really cost, learnt from the API's own count.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
 
 ### Modes
@@ -54,7 +57,12 @@ only the app itself spends (individual).
 
 ### How It Works
 
-On every call:
+Before a call, when your code [reads](#reading) through an endpoint:
+
+1. **Due?** – was it fetched within its `fresh-for`, and is your data still there? If so, your reader runs and no
+   call is made.
+
+Then, on every call:
 
 1. **Check** – is there enough remaining at the call's priority? It asks the usage check first if the resource's count is
    old, and refuses the call, saying why, if not.
@@ -62,6 +70,7 @@ On every call:
 3. **Send** – the request, untouched.
 4. **Count** – from the response: the resource's own count, or your estimated cost. A refused call isn't counted, and
    anything that doesn't add up becomes a warning.
+5. **Save** – for an endpoint, the response goes to your saver, and Steward notes when it was fetched, together.
 
 When a limit runs low, less important work stops first: optional work at 30% remaining (configurable), then normal work at
 the reserve. Essential work may spend everything.
@@ -90,10 +99,12 @@ The whole picture: what's in Steward around that call, and where each part shows
 ```mermaid
 flowchart LR
     subgraph App["Your app"]
-        Work["Your work<br/>actions and runs"]
+        Work["Your work<br/>reads, plans, runs"]
         Screens["Your screens<br/>costs, confirmations, usage"]
+        Data[("Your data<br/>tables or a cache")]
     end
     subgraph S["Steward"]
+        Ends["Endpoints<br/>every call known, due or not"]
         Guard["Guard<br/>every call checked and counted"]
         Allow["Allowances<br/>limit, reserve, priorities, shares"]
         Before["Before work<br/>plans, confirmations, What Fits, breakdowns"]
@@ -103,20 +114,25 @@ flowchart LR
     API["The API"]
     Store[("Your database<br/>Steward's tables")]
     Ops["Metrics and<br/>/actuator/steward"]
-    Work --> Guard --> API
+    Work --> Ends --> Guard --> API
     API -- "the response and its own count" --> Guard
+    Ends -- "your saver" --> Data
+    Work --> Data
     Guard --> Allow
     Work --> Before
     Before --> Screens
     Guard --> After
     Allow --- Store
     After --- Store
+    Ends --- Store
     Allow --> Watch
     After --> Watch
     Watch --> Screens
     Watch --> Ops
 ```
 
+- **Endpoints** – the API's calls as an [interface](#api): which are due (Steward's note of what was fetched), what
+  they cost, and your saver for each response.
 - **Guard** – every call through a connected [client](#clients) (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
   before it's sent and counted from the response.
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
@@ -145,6 +161,34 @@ Every example in these docs is one football app calling an external API: a made-
 | `GET /matches/{id}/stats` | a live match's stats | 1 call |
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
 | `GET /usage` | calls remaining today | free |
+
+Described once as an [interface](#api), with where each call's values come from and where its response goes:
+
+```java
+@HttpExchange
+public interface ScoresApi {
+
+    @GetExchange("/fixtures/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")
+    @SaveWith("@fixtureRepository.saveAll(#response)")
+    List<Fixture> fixtures(@PathVariable String league);
+
+    @GetExchange("/teams/{id}/squad")
+    @ForEach(param = "id", values = "@settings.teamIds()", atMost = "@settings.clubCount()", after = "fixtures")
+    @SaveWith("@squadSaver.save(#id, #response)")
+    Squad squad(@PathVariable long id);
+
+    @GetExchange("/results/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")
+    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @At(Priority.OPTIONAL)
+    @SaveWith("@resultRepository.saveAll(#response.results())")
+    Results results(@PathVariable String league, @RequestParam int page);
+
+    @GetExchange("/matches/{id}/live")
+    Live live(@PathVariable long id);                     // a live match's refreshes: an action, every 2 minutes
+}
+```
 
 ---
 
