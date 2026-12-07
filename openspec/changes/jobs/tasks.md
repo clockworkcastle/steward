@@ -14,6 +14,7 @@
 
 - [ ] 2.1 README: Actions gets a Jobs section ("the action is what one costs; the job is how many"): times, every/over, and how settings map to the count or another action; Options table updated (A to Z)
 - [ ] 2.2 README: every example uses jobs, `count` and `seconds` (comments say what's counted), general values; Estimates and Confirmation show the plan (`add`/`afterTheReset`/`estimate`/`confirmation`); their Arguments tables become the plan's
+- [ ] 2.2b README: Estimates becomes **Plans** (what a plan is; `add`, `afterTheReset`, `estimate()`; How Many More Fit; Arguments and Fields). Confirmation stays its own page: a short plan read with `confirmation()`, linking to Plans, then the choices, nothing held, when to ask. Links to Estimates move to Plans; Usage stays A to Z
 - [ ] 2.3 CHANGELOG 0.9.0 (learnt costs under old text keys aren't reused by jobs); decision in `docs/decisions.md`; version 0.9.0
 - [ ] 2.4 Steward green (watcher), tag `v0.9.0` locally
 

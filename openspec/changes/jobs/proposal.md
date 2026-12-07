@@ -30,8 +30,8 @@ repeated work makes the app do the sum itself (`2 * 60 * 60 / seconds`).
 - **Deprecated until 1.0, still working:** `steward.estimate(action, units, settings)`, `steward.offer(...)`,
   `room`/`run`/`level` with `(action, units, settings)`, `plan(resource)`, `Plan.add(action, units[, settings])`,
   `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()`. Their settings string is stored as before.
-- **Docs:** Actions gets a **Jobs** section, led by "the action is what one costs; the job is how many". Estimates and
-  Confirmation show the plan. Every example uses `count` for how many (a comment says what's counted) and `seconds` for
+- **Docs:** Actions gets a **Jobs** section, led by "the action is what one costs; the job is how many". Estimates becomes
+  **Plans** (building a plan and its `estimate()`); Confirmation stays its own page, starting from a plan. Every example uses `count` for how many (a comment says what's counted) and `seconds` for
   a frequency; blocks showing several actions use literals with comments. Examples stay general.
 - **Quartermaster and the betting app** move to jobs and plans. The betting app's learnt costs start again once,
   because its stored settings text ("refresh 120 s") becomes the new key ("every 120 s").
