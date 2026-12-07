@@ -62,7 +62,7 @@ public interface Breakdown {
             items.add(new Item(c.due() ? ++due : null, c.label(), c.why(), c.group(), c.due(),
                     c.due() ? null : c.notDueBecause()));
         }
-        long cost = a.cost().total(due);
+        long cost = a.estimatedCost().total(due);
         String line = (a.upTo() && cost > 0 ? "up to " : "") + Units.of(cost, unit);
         return new Answer(a.resource(), a.name(), a.priority(), unit, due, items.size(), line, List.copyOf(items));
     }

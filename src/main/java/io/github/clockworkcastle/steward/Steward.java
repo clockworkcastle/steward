@@ -365,7 +365,7 @@ public class Steward {
     public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
         Run run = new Run(action.resource(), new AtomicLong());
         if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
-            check(action.resource(), action.cost().total(units), action.priority());
+            check(action.resource(), action.estimatedCost().total(units), action.priority());
         }
         if (action.holds()) {
             holds.hold(run, action.resource(), likely(action, units, settings), run.spent()::get);   // released below
@@ -455,7 +455,7 @@ public class Steward {
 
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
     long planned(Action action, long units, String settings) {
-        return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.cost().total(units) : likely(action, units, settings);
+        return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.estimatedCost().total(units) : likely(action, units, settings);
     }
 
     /** Adds a spend to the action running now, if it's on this API, and to the person it's for (Steward.as). */

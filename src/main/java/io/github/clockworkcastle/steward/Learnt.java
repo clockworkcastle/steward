@@ -25,12 +25,12 @@ final class Learnt {
 
     long likely(Action action, long units, String settings) {
         List<Long> runs = runs(action, settings);
-        return runs.size() >= RUNS_NEEDED ? average(runs) : action.cost().total(units);
+        return runs.size() >= RUNS_NEEDED ? average(runs) : action.estimatedCost().total(units);
     }
 
     long most(Action action, long units, String settings) {
         List<Long> runs = runs(action, settings);
-        return runs.size() >= RUNS_NEEDED ? runs.stream().mapToLong(Long::longValue).max().orElse(0) : action.cost().total(units);
+        return runs.size() >= RUNS_NEEDED ? runs.stream().mapToLong(Long::longValue).max().orElse(0) : action.estimatedCost().total(units);
     }
 
     /** Whether a step-by-step action's cost is learnt here (3 runs or more under these settings). */
@@ -42,7 +42,7 @@ final class Learnt {
     void compareWithDeclared(Action action, long units, String settings, String unit, Map<String, String> notes) {
         List<Long> runs = runs(action, settings);
         String note = action.name() + "\n" + key(settings);
-        long declared = action.cost().total(units);
+        long declared = action.estimatedCost().total(units);
         if (runs.size() < RUNS_NEEDED || declared <= 0) {
             return;
         }

@@ -636,7 +636,7 @@ In the order `Action.of(...)` takes them:
 |---|---|---|---|
 | 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
 | 2 | `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes |
-| 3 | `cost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#learnt-costs) | yes |
+| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#learnt-costs) | yes |
 
 #### Options
 

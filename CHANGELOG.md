@@ -9,7 +9,8 @@
   JSON (Actuator); every printed line ("12 calls · 488 remaining", "5 calls needed, 3 remaining until it resets").
 - **Warnings say "responses" and "estimated":** "No usage headers read in the last 20 responses", "…since its last
   response", "…not 1 as estimated".
-- **Deprecated until 1.0, still working:** `now()` and `Steward.Now`; each record's `left()`;
+- **An action's cost is its `estimatedCost()`**, beside the actual cost its runs learn.
+- **Deprecated until 1.0, still working:** `now()` and `Steward.Now`; `Action.cost()`; each record's `left()`;
   `Headers.left(...)`; `left-header`; the gauge `steward.left` (published beside `steward.remaining`).
 
 ## 0.7.0 (7 December 2026)
