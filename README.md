@@ -3,7 +3,7 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [Set Up](#set-up)<br>
-**Guide:** [Usage](#usage) · [Caching](#caching) · [How Calls Are Counted](#how-calls-are-counted) ·
+**Guide:** [Usage](#usage) · [Endpoints](#endpoints) · [How Calls Are Counted](#how-calls-are-counted) ·
 [Rate Limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **Reference:** [Warnings](#warnings) · [Limitations](#limitations) ·
 [Example Projects](#example-projects)
@@ -40,7 +40,6 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
   started work keeping what it needs.
 - **[Actual Cost](#actual-cost)** – what runs really cost, used in place of your estimate.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
-- **[Caching](#caching)** – a cached response uses none of the limit.
 
 ### Modes
 
@@ -1090,54 +1089,6 @@ it's saved".
 |---|---|---|---|---|
 | `fetch` (`path`, `fresh-for`) | `freshFor()` | when a call is due again, by path, first match wins; a duration or `forever` | no | none: always due |
 | `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due read may use | no | never |
-
-## Caching
-
-The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it serves never reaches
-Steward or the API, so it costs nothing.
-
-With [endpoints](#endpoints), Steward already skips calls that are still fresh and hands each response to your saver;
-this page is for calls made any other way.
-
-```mermaid
-flowchart LR
-    A[Your code] --> C{"In your cache?"}
-    C -->|yes| R[The saved response: no call]
-    C -->|no| S{"Steward: enough remaining?"}
-    S -->|yes| API[The API: counted] --> K[Saved in the cache]
-    S -->|no| X[Refused, with the reason]
-```
-
-Where to keep what you fetch is your app's choice; Steward works with any of these:
-
-| | Survives a restart | In the example |
-|---|---|---|
-| Spring's `@Cacheable`, in memory | No | this week's fixtures, for an hour |
-| `@Cacheable` with Redis ([Spring Boot's caching docs](https://docs.spring.io/spring-boot/reference/io/caching.html)) | Yes | the same, shared by several copies of the app |
-| Your own database tables | Yes | past seasons' results: they never change |
-
-With `@Cacheable` (and `@EnableCaching` once), a repeated call with the same arguments gets the saved response:
-
-```java
-@Cacheable("fixtures")
-public Fixtures fixtures(String league) {
-    return scores.get().uri("/fixtures/{league}", league).retrieve().body(Fixtures.class);   // counted by Steward
-}
-```
-
-For data that never changes, keep it in your own table and only fetch what isn't there:
-
-```java
-public List<Result> results(String league, String season) {
-    List<Result> saved = repo.results(league, season);
-    if (!saved.isEmpty()) {
-        return saved;                                                  // a past season never changes: no call
-    }
-    List<Result> fetched = Steward.at(Priority.OPTIONAL, () -> fetchAllPages(league, season));   // GET /results...
-    repo.save(league, season, fetched);
-    return fetched;
-}
-```
 
 ## How Calls Are Counted
 
