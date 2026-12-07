@@ -203,3 +203,18 @@ needs `.block()` inside `spend`, and a streamed AI response's token count arrive
   usage arrives there).
 
 Spring WebFlux would be an optional dependency, as Spring Boot is.
+
+## Checking estimates (not started)
+
+Your estimated cost (`Cost.each(2)`) is a first guess; runs give the actual cost (Learnt Costs). Steward has both,
+so it could say when they're far apart:
+
+```java
+Steward.Check c = steward.verify(LIVE_MATCH, refreshes, settings);
+c.estimated();   // 120: Cost.each(2) × 60 refreshes
+c.actual();      // 132: what recent runs really cost
+c.text();        // "Live match: estimated 120 calls, actually about 132 (10% over)"
+```
+
+And a warning once the actual cost drifts more than 25% from the estimate after enough runs: "Possibly 'live match'
+costs about 132 calls a run, not 120 as estimated." The same as today's warning for a wrong per-call cost, for actions.

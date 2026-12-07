@@ -49,7 +49,7 @@ On every call:
    old, and refuses the call, saying why, if not.
 2. **Wait** – for a free slot, if the resource also has a speed limit.
 3. **Send** – the request, untouched.
-4. **Count** – from the response: the resource's own count, or the declared cost. A refused call isn't counted, and
+4. **Count** – from the response: the resource's own count, or your estimated cost. A refused call isn't counted, and
    anything that doesn't add up becomes a warning.
 
 When a limit runs low, less important work stops first: optional work at 30% left (configurable), then normal work at
@@ -610,7 +610,7 @@ steward.all();     // every allowance, in the order declared
 
 ### Actions
 
-Name each kind of work once, with what it costs per unit, and Steward can price it, check it and learn what it
+Name each kind of work once, with your estimate of what it costs per unit, and Steward can price it, check it and learn what it
 really costs. Most work is more than one call: a refresh across five competitions, following a match for two hours.
 
 ```java
@@ -636,7 +636,7 @@ In the order `Action.of(...)` takes them:
 |---|---|---|---|
 | 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
 | 2 | `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes |
-| 3 | `cost` | what it costs: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit) | yes |
+| 3 | `cost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#learnt-costs) | yes |
 
 #### Options
 
@@ -792,7 +792,7 @@ steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));   // holds 
 
 ### Learnt Costs
 
-What work really costs, learnt from its runs, for work that can't be costed in advance. A live match is 2 calls a
+The actual cost of work, learnt from its runs, in place of your estimated cost, for work that can't be costed in advance. A live match is 2 calls a
 refresh (`/live` and `/stats`), but each goal, card or substitution needs one more (`/events/{n}`), and nobody knows
 how many there will be.
 
@@ -803,16 +803,16 @@ steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a ca
 
 Steward learns from the runs it has seen under the same settings label; you only read the result:
 
-| | Calls it really made | Estimate for the next match |
+| | Actual cost | Estimate for the next match |
 |---|---|---|
-| Before any match | | **120**: the declared cost, 2 × 60 refreshes |
-| Match 1 (9 goals, cards and subs) | 129 | 120: fewer than 3 runs, still the declared cost |
+| Before any match | | **120**: your estimated cost, 2 × 60 refreshes |
+| Match 1 (9 goals, cards and subs) | 129 | 120: fewer than 3 runs, still your estimate |
 | Match 2 (21) | 141 | 120 |
 | Match 3 (6) | 126 | **about 132**: the average of 129, 141 and 126 |
 | Match 11 on | | the average of the last 10 matches |
 
-- **New settings** – change them (refresh every 60 s, a new label) and it starts again from the declared cost.
-- **An estimate, never a promise** – a busy match costs more than the average, a quiet one less. The calls *left* are
+- **New settings** – change them (refresh every 60 s, a new label) and it starts again from your estimated cost.
+- **An estimate, never a promise** – a busy match costs more than the average, a quiet one less. The calls *remaining* are
   exact; what work *will* cost is not. That's why the lines say "about", and why the reserve exists.
 - **Only estimates change** – never a limit, the reserve or your settings.
 - **Known costs need no learning** – 5 competitions = 5 calls: give it its exact units.
@@ -908,7 +908,7 @@ Steward takes what's left from the best source it has:
 
 - **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's left, and Steward keeps that number, whatever
   the API charged for the call. After each call, Steward's count is the API's.
-- **No headers** – Steward counts each call itself, from the declared cost and [`charges()`](#which-responses-cost). That's a guess at
+- **No headers** – Steward counts each call itself, from your estimated cost and [`charges()`](#which-responses-cost). That's a guess at
   how the API counts, and it can [drift](#when-the-count-can-drift).
 - **The usage check** (`usage()`, the example's `GET /usage`) – puts it right.
 
@@ -967,7 +967,7 @@ check. Buy a bigger plan, and Steward follows the API.
 
 ### Which Responses Cost
 
-If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as the declared
+If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as your estimated
 cost, unless you say which responses are free:
 
 ```java
@@ -1001,7 +1001,7 @@ Steward's count is only as good as what it can see. Where the number comes from 
 flowchart TD
     A[A response comes back] --> B{Usage headers?}
     B -->|yes| C["Keep the API's number<br/>(in sync)"]
-    B -->|no| D["Count it ourselves:<br/>declared cost and charges()"]
+    B -->|no| D["Count it ourselves:<br/>estimated cost and charges()"]
     D --> E["A guess at how the API counts<br/>(can drift)"]
     E --> F["Put right by the usage check:<br/>asked again when the number is 15 minutes old"]
     F --> C
@@ -1271,7 +1271,7 @@ API said.
 | Warning | Usually means | What to do |
 |---|---|---|
 | "The API says its limit is 500; declared 1000." | the declared limit is wrong | fix `limit()` |
-| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the declared cost is wrong | fix the cost in the client or action |
+| "Possibly calls cost about 2 calls each lately, not 1 as declared." | the estimated cost is wrong | fix the cost in the client or action |
 | "Possibly something else is using this key: …" | another program shares the key | give each program its own key |
 | "No usage headers read in the last 20 answers: …" | `headers()` names the wrong ones | check the API's docs, fix `headers()` |
 | "Possibly these headers are a rate limit's, not the allowance: …" | they're per-minute headers | name the day's or month's headers |
