@@ -371,15 +371,6 @@ HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward,
 scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
 ```
 
-#### Other Clients
-
-A vendor's SDK, Jersey, OkHttp or any other client that waits for its response: wrap each call in `spend`. A
-reactive `WebClient` only with `.block()` inside `spend`: it counts when the call returns.
-
-```java
-Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
-```
-
 #### Database
 
 A free database plan's reads: wrap each query in `spend`, and count the rows it really read.
@@ -401,12 +392,21 @@ ChatResponse r = steward.spend("ai-tokens", 2_000,                       // up t
 
 #### @Spends
 
-Or put `@Spends` on a Spring bean's method, and every call to it is checked and counted: a repository, an email
-sender, an AI client. A call that throws spends nothing.
+Put Steward on a method, not on a client: mark a Spring bean's method with `@Spends`, and every call to it is checked
+and counted, whatever it uses inside (any client, a repository, an email sender). A call that throws spends nothing.
 
 ```java
 @Spends(resource = "scores-api", cost = 1)
-public Fixtures fixtures(String league) { ... }
+public Fixtures fixtures(String league) { ... }   // checked, run, counted
+```
+
+#### Anything Else
+
+Any other code that makes a call (a vendor's SDK, Jersey, OkHttp): wrap each call in `spend`. A reactive `WebClient`
+only with `.block()` inside `spend`, as it counts when the call returns.
+
+```java
+Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
 ```
 
 <!-- /tabs -->
