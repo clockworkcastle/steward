@@ -30,7 +30,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 ### Features
 
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
-- **[Allowance Tracking](#allowance-tracking)** – what's spent and left, in sync with the provider's own count.
+- **[Allowance Status](#allowance-status)** – what's spent and left, in sync with the provider's own count.
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
 - **[Ask First](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
@@ -590,7 +590,7 @@ are set per allowance: see Options, below.
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
 
-### Allowance Tracking
+### Allowance Status
 
 What's been spent, what's left and when it starts again: for a settings page, a status bar or a usage box.
 
