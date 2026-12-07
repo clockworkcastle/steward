@@ -390,7 +390,7 @@ ChatResponse r = steward.spend("ai-tokens", 2_000,                       // up t
         res -> res.getMetadata().getUsage().getTotalTokens());           // then the tokens it used are counted
 ```
 
-#### @Spends
+#### Annotations
 
 Put Steward on a method, not on a client: mark a Spring bean's method with `@Spends`, and every call to it is checked
 and counted, whatever it uses inside (any client, a repository, an email sender). A call that throws spends nothing.
