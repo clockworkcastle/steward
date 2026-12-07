@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (7 December 2026)
+
+- **`Calls`:** an action's list of calls this time, each due or not, built by the app from its own data and settings
+  (`Calls.of(action, () -> ...)`). It's work like a job: add it to a plan, confirm it or run it, and Steward counts it,
+  so no `times(...)`.
+- **`plan.all()`** counts every listed call, due or not: what the work costs from fresh. Without it a plan counts the
+  due ones. Jobs count the same either way.
+- **`Breakdown` is deprecated until 1.0**, now a `Calls` (its `Breakdown.Call` and `Breakdown.Answer` are `Calls`'s).
+  The Actuator endpoint finds beans of either type.
+
 ## 0.9.0 (7 December 2026)
 
 - **Jobs:** the action is what one costs, the job is how many: `FIXTURES.times(5)`, or for repeated work

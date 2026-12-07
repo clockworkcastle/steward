@@ -226,3 +226,9 @@ keep the size apart itself, so the betting app's live refresh still uses the dep
 ("refresh 2 min, 3 games"). If Steward learnt the actual cost **per one** (a run's cost ÷ its count) and scaled it by
 the count, `LIVE_REFRESH.times(games)` would do, with only the frequency kept apart. Then the old forms can go at 1.0.
 
+## Calls whose list isn't known yet
+
+The betting app's settings page still works out its own "from fresh" counts, because before any fixtures are saved it
+can't list which squads will be due, so it counts every club in the ticked competitions ("better too high than low").
+A `Calls` could say "up to N, list not known yet" (a count with no list), so such a page could use `plan().all()` too.
+

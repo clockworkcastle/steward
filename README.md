@@ -34,7 +34,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Plans](#plans)** – what work will cost before it runs, whether it fits and how many times.
 - **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
   whole won't fit.
-- **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
+- **[Calls](#calls)** – the calls behind a cost, which are due now, and in what order.
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
@@ -123,7 +123,7 @@ flowchart LR
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
   [pooled allowance](#pooled-allowances) each person's share.
 - **Before work** – what it will [cost](#plans), whether it fits, whether to [check with the person](#confirmation), and
-  [which calls it's made of](#what-work-calls).
+  [which calls it's made of](#calls).
 - **After work** – what runs [really cost](#actual-cost), and each period as it ended.
 - **Watching** – [warnings](#warnings) when something doesn't add up or won't last, and how heavy your settings are
   as a [usage level](#usage-level), for your screens, your metrics and [Actuator](#monitoring).
@@ -161,13 +161,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.9.0</version>
+  <version>0.10.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.9.0` tag.
+1. **Clone** – this repo, and check out the `v0.10.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -600,11 +600,18 @@ before it starts unless its most fits.
 
 An action is a constant: declare it once, then say how many times as a [job](#jobs) wherever that work comes up:
 [Plans](#plans), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
-[Usage Level](#usage-level) and [What Work Calls](#what-work-calls). The calls inside are counted either way.
+[Usage Level](#usage-level) and [Calls](#calls). The calls inside are counted either way.
 
 #### Jobs
 
-The action is what one costs; the job is how many:
+The action is what one costs; the job is how many. Say it the way you know it:
+
+| You know | Write | Such as |
+|---|---|---|
+| the exact calls | [`Calls`](#calls) | the competitions due for a refresh: Steward counts them |
+| just how many | `.times(count)` | 5 pages of last season |
+| how often, for how long | `.every(frequency).over(span)` | a live match: nobody knows its calls in advance |
+
 
 ```java
 int count = 5;                                                  // how many this time: 5 competitions
@@ -691,8 +698,9 @@ the person first.
 
 | Method | Takes | What it adds |
 |---|---|---|
-| `add` | a [job](#jobs), or an action on its own (once) | work to do now |
-| `afterTheReset` | a [job](#jobs), or an action on its own (once) | work to do after the allowance starts again |
+| `add` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do now |
+| `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do after the allowance starts again |
+| `all` | – | count every listed call, not only the due ones |
 
 For a single cost with no action, `steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead:
 `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
@@ -764,32 +772,38 @@ Match follow(@PathVariable long id, @RequestParam long count) {
 |---|---|---|---|---|
 | `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's remaining; 0: every time | no | 0.1 (10%) |
 
-### What Work Calls
+### Calls
 
-When a person wants to see what makes up a cost ("42 calls for this refresh"), list the calls your work would make.
-Only your app knows them; Steward answers the rest: the action's priority, the unit, how many are due, their order and
-what the due ones cost. Showing it is your app's job.
+An action's calls this time: your app lists the calls its work will make, in order, each due or not, built from its own
+data and settings each time it's asked. Steward counts them, so a [plan](#plans) needs no `times(...)`, and answers what
+a person sees: the action's priority, the unit, how many are due, their order and what the due ones cost.
 
 ```java
-Breakdown squads = Breakdown.of(SQUADS, () -> teams.playingSoon().stream()
-        .map(t -> new Breakdown.Call(t.name() + " · squad", "players and their season stats", t.nextGameDay(),
+Calls squads = Calls.of(SQUADS, () -> teams.playingSoon().stream()
+        .map(t -> new Calls.Call(t.name() + " · squad", "players and their season stats", t.nextGameDay(),
                 t.squadIsOld(), t.squadIsOld() ? null : "saved after their last game"))
         .toList());
 
-Breakdown.Answer a = squads.answer(steward);
+steward.plan().add(squads).estimate().text();          // the due ones: "up to 2 calls · 902 remaining · fits 451 times"
+steward.plan().add(squads).all().estimate().text();    // every one, as if nothing were saved: "up to 3 calls · …"
+
+Calls.Answer a = squads.answer(steward);
 a.priority();   // NORMAL
 a.due();        // 2 (of a.total(): 3)
 a.cost();       // "up to 2 calls"
 a.calls();      // Brentford · squad (not due: saved after their last game), 1. Peterborough · squad, 2. Oxford · squad
 ```
 
+- **Due or all** – a plan counts the due calls (what running it now costs); `all()` counts every one listed (what it
+  costs from fresh, for a settings page). Jobs from `times` and `every`/`over` count the same either way.
 - **In order** – list the calls in the order your work makes them. The due ones are numbered from 1 in that order,
   which is the order What Fits cuts them in.
 - **Due or not** – a call that isn't due (what's saved is still current) is listed but not counted; say why with its
   last argument, or leave it null.
-- **Nothing spent** – answering makes no calls and holds nothing.
+- **Nothing spent** – counting and answering make no calls and hold nothing. Build the list from what's saved, never
+  by calling the API.
 
-Declared as a Spring bean, a breakdown is also on the [Actuator Endpoint](#actuator-endpoint) at
+Declared as a Spring bean, its calls are also on the [Actuator Endpoint](#actuator-endpoint) at
 `/actuator/steward/{resource}/{action}`.
 
 ### Runs
@@ -1267,7 +1281,7 @@ sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindT
 ### Actuator Endpoint
 
 In an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, `/actuator/steward/{resource}`
-one, and `/actuator/steward/{resource}/{action}` the calls of an action your app declared a [`Breakdown`](#what-work-calls) bean for
+one, and `/actuator/steward/{resource}/{action}` the calls of an action your app declared a [`Calls`](#calls) bean for
 (404 when there's none). It's read-only, and like any Actuator endpoint it's only served once you expose it:
 
 ```yaml
