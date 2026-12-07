@@ -563,9 +563,9 @@ are set per allowance: see Options, below.
 
 ### Balance
 
-What's been spent and what's remaining. These are plain reads: they never call the API.
-[Where the count comes from](#how-calls-are-counted) and [what each warning means](#warnings) are explained
-elsewhere.
+What's been spent and what's remaining. These are Steward's own numbers, kept up to date from every response, so
+reading them never calls the API. [Where the count comes from](#how-calls-are-counted) and
+[what each warning means](#warnings) are explained elsewhere.
 
 ```java
 Steward.Balance b = steward.balance("scores-api");
@@ -578,6 +578,9 @@ b.warnings();    // anything that doesn't add up (Warnings)
 
 steward.all();   // every allowance's balance, in the order declared
 ```
+
+To ask the API itself now, call `steward.catchUp("scores-api")`. It asks the allowance's
+[usage endpoint](#where-remaining-comes-from), if it has one, and the next balance shows the API's own count.
 
 ### Actions
 
