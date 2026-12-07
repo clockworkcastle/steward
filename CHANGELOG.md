@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 (7 December 2026)
+
+- **Every option in `application.yaml`:** an allowance there can now do everything a class can:
+  `reset-header` and `reset-format` (its own header saying when it starts again), `pace-wait` (the longest a call
+  waits for the pace), `used-up-status` and `used-up-retry-after` (which responses mean used up), and `usage-url`
+  with `usage-cost` (its usage endpoint, read with its own headers, not counted as a call). Only a usage check that
+  needs something from outside configuration, such as a key kept in the app's database, still needs a class.
+- A wrong value stops the start, naming the setting and its choices.
+
 ## 0.6.0 (6 December 2026)
 
 - **Usage level:** `steward.level(resource, each, Level.Bands.of(low, medium))` (or for an action at its likely cost):

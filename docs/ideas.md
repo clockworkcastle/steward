@@ -166,7 +166,7 @@ words and colours stay the app's.
 
 ## Freshness: is this due? (on hold, 6 Dec 2026)
 
-Talked through for 0.7 and put on hold until it's clearer. The shape so far: code declares each rule (keep for a time;
+Talked through for 0.7 and put on hold (0.7 became YAML parity; freshness takes a later version) until it's clearer. The shape so far: code declares each rule (keep for a time;
 since an event the app reports, e.g. "a game finished", with a wait and a give-up), config tunes only the numbers by
 name, Steward remembers when each thing was fetched and answers due or not with a reason (which breakdowns would use).
 Steward still stores no data: with nothing saved, everything is simply due.

@@ -149,13 +149,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.6.0</version>
+  <version>0.7.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.6.0` tag.
+1. **Clone** – this repo, and check out the `v0.7.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -177,8 +177,8 @@ examples here use the [Football App Example](#example).
 
 An allowance is how much you may use of one API (or anything with a limit: database reads, AI tokens), such as 1,000
 calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
-or as a plain Java class. All three have the same [options](#options), except the two that need code (asking
-the API what's left, and which refusals mean it's used up): only the Spring bean and the plain class can have those.
+or as a plain Java class. All three have the same [options](#options). Only a usage check that needs something
+from outside your configuration, such as a key kept in your app's database, needs a class.
 
 <!-- tabs: on the docs site, these are tabs -->
 
@@ -254,13 +254,14 @@ sends in [Usage Headers](#usage-headers).
 | `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)` | the API's own header names ([Usage Headers](#its-own-header-names)) | no | none |
 | `charges` | `charges()` | which responses cost, when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` ([Which Responses Cost](#which-responses-cost)) | no | `always` |
 | `pace` | `pace()` | a speed limit too, e.g. `10/minute` ([Rate Limits](#rate-limits)) | no | none |
+| `pace-wait` | `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
 | `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
 | `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's left ([Ask First](#ask-first)) | no | 0.1 (10%) |
 | `mode` | `mode()` | `individual` (one person's or app's key) or `pooled` (one key for everyone: [Pooled Allowances](#pooled-allowances)) | no | `individual` |
 | `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
-| – | `usage()` | how to ask the API's own count ([Where "Left" Comes From](#where-left-comes-from)) | no | none |
-| – | `usageCost()` | what one usage check costs, counted each time | no | 0 |
-| – | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | no | a 429 with `Retry-After` over a minute |
+| `usage-url` | `usage()` | the API's usage endpoint, asked for its own count ([Where "Left" Comes From](#where-left-comes-from)); a class when it needs a key from outside configuration | no | none |
+| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
+| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up ([When The API Refuses A Call](#when-the-api-refuses-a-call)) | no | 429, over 60s |
 
 
 ### Usage Headers
@@ -298,11 +299,11 @@ steward:
       limit-header: x-calls-limit  # the limit
       used-header: x-calls-used    # or what's used: limit = left + used
       cost-header: x-call-cost     # what this one call cost
+      reset-header: x-calls-reset  # when it starts again ...
+      reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
 ```
 
 ##### In A Class
-
-A class can also read when it starts again:
 
 ```java
 public Headers headers() {
@@ -340,7 +341,7 @@ Steward counts the calls itself.
 |---|---|---|---|---|
 | `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
 | `left-header`, `limit-header`, `used-header`, `cost-header` | `Headers.left(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
-| – | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format | no | none |
+| `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
 ### Clients
 
@@ -876,7 +877,25 @@ Steward takes what's left from the best source it has:
   how the API counts, and it can drift ([When The Count Can Drift](#when-the-count-can-drift)).
 - **The usage check** (`usage()`, the example's `GET /usage`) – puts it right.
 
-An allowance class names it (a client without the interceptor, as the check isn't a call):
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+Its address; Steward sends a GET there (not counted as a call) and reads the response with the allowance's own
+headers:
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      headers: x-ratelimit
+      usage-url: https://api.football-scores.example/usage
+```
+
+#### In A Class
+
+For a check that needs more, such as a key kept in your app's database, with a client that isn't connected to
+Steward (the check isn't a call):
 
 ```java
 public Count usage() {
@@ -884,6 +903,8 @@ public Count usage() {
     return new Count(u.left(), u.limit(), u.resetsAt());
 }
 ```
+
+<!-- /tabs -->
 
 Steward asks the usage check:
 
@@ -905,8 +926,8 @@ check. Buy a bigger plan, and Steward follows the API.
 | In `application.yaml` | In a class | What it sets | Required | Default |
 |---|---|---|---|---|
 | `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| – | `usage()` | how to ask the API's own count | no | none |
-| – | `usageCost()` | what one usage check costs, counted each time | no | 0 |
+| `usage-url` | `usage()` | the API's usage endpoint, asked for its own count | no | none |
+| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
 | `steward.catch-up-on-start` | – | ask each API's usage check at start-up; `false` in tests | no | `true` |
 
 ### Which Responses Cost
@@ -982,9 +1003,9 @@ public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401
 
 #### Options
 
-| In a class | What it sets | Required | Default |
-|---|---|---|---|
-| `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up | no | a 429 with `Retry-After` over a minute |
+| In `application.yaml` | In a class | What it sets | Required | Default |
+|---|---|---|---|---|
+| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
 
 ### A Jump In The Count
 
@@ -1023,7 +1044,7 @@ beside Steward.
 | In `application.yaml` | In a class | What it sets | Required | Default |
 |---|---|---|---|---|
 | `pace` | `pace()` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
-| – | `.waitingAtMost(Duration)` | the longest a call waits for a free slot | no | a minute |
+| `pace-wait` | `.waitingAtMost(Duration)` | the longest a call waits for a free slot (such as `5s`) | no | a minute |
 
 ## Storage
 

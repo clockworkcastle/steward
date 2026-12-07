@@ -19,6 +19,6 @@
 
 ## 4. Docs and release
 
-- [ ] 4.1 README: Allowances' intro (only a usage check needing a key from outside configuration needs a class); every Options row with its `application.yaml` name; Usage Headers' own names show `reset-header` in YAML; Rate Limits and When The API Refuses A Call show the YAML; `AllowanceProperties`' javadoc example
-- [ ] 4.2 Spec "Checked by" lines; CHANGELOG 0.7.0; `docs/ideas.md` (freshness moves to a later version)
-- [ ] 4.3 pom 0.7.0; `.\run test` green (Steward, Quartermaster, the betting app); archive; tag `v0.7.0` (the user pushes); rebuild the site and `llms.txt`
+- [x] 4.1 README: Allowances' intro (only a usage check needing a key from outside configuration needs a class); every Options row with its `application.yaml` name; Usage Headers' own names show `reset-header` in YAML; Rate Limits and When The API Refuses A Call show the YAML; `AllowanceProperties`' javadoc example
+- [x] 4.2 Spec "Checked by" lines; CHANGELOG 0.7.0; `docs/ideas.md` (freshness moves to a later version)
+- [x] 4.3 pom 0.7.0; `.\run test` green (Steward, Quartermaster, the betting app); archive; tag `v0.7.0` (the user pushes); rebuild the site and `llms.txt`
