@@ -38,7 +38,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
-- **[Learnt Costs](#learnt-costs)** – estimates improve from real runs.
+- **[Actual Cost](#actual-cost)** – what runs really cost, used in place of your estimate.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
 - **[Caching](#caching)** – a cached response uses none of the limit.
 
@@ -98,7 +98,7 @@ flowchart LR
         Guard["Guard<br/>every call checked and counted"]
         Allow["Allowances<br/>limit, reserve, priorities, shares"]
         Before["Before work<br/>estimates, offers, What Fits, breakdowns"]
-        After["After work<br/>learnt costs, history"]
+        After["After work<br/>actual costs, history"]
         Watch["Watching<br/>warnings, forecast, usage level"]
     end
     API["The API"]
@@ -124,7 +124,7 @@ flowchart LR
   [pooled allowance](#pooled-allowances) each person's share.
 - **Before work** – what it will [cost](#estimates), whether it fits, whether to [check with the person](#confirmation), and
   [which calls it's made of](#what-work-calls).
-- **After work** – what runs [really cost](#learnt-costs), and each period as it ended.
+- **After work** – what runs [really cost](#actual-cost), and each period as it ended.
 - **Watching** – [warnings](#warnings) when something doesn't add up or won't last, and how heavy your settings are
   as a [usage level](#usage-level), for your screens, your metrics and [Actuator](#monitoring).
 
@@ -599,7 +599,7 @@ You choose the unit: an item, a page, a refresh. Without `.stepByStep()`, an act
 before it starts unless its most fits.
 
 An action is a constant: declare it once, then pass it, with how many units this time, wherever that work comes up:
-[Estimates](#estimates), [Confirmation](#confirmation), [Runs](#runs) (which teach [Learnt Costs](#learnt-costs)),
+[Estimates](#estimates), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
 [Usage Level](#usage-level) and [What Work Calls](#what-work-calls). The calls inside are counted either way.
 
 #### Arguments
@@ -610,7 +610,7 @@ In the order `Action.of(...)` takes them:
 |---|---|---|---|
 | 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
 | 2 | `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes |
-| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#learnt-costs) | yes |
+| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#actual-cost) | yes |
 
 #### Options
 
@@ -636,7 +636,7 @@ steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 call
 
 - **Units** – how many: here 60 refreshes, spread over the run, not 60 calls at once.
 - **Settings label** – any text naming the settings the cost depends on, or `null`.
-- **"Up to"** – a ranged action, at its most. **"About"** – a [learnt cost](#learnt-costs).
+- **"Up to"** – a ranged action, at its most. **"About"** – the [actual cost](#actual-cost) of recent runs.
 - **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
 
 For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
@@ -764,7 +764,7 @@ static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each
 steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
 
-### Learnt Costs
+### Actual Cost
 
 The actual cost of work, learnt from its runs, in place of your estimated cost, for work that can't be costed in advance: how many calls it makes depends on what happens while it runs. In the
 example, a live match is 2 calls a refresh (`/live` and `/stats`), plus one for each event (`/events/{n}`), and nobody
@@ -1127,7 +1127,7 @@ Steward steward = new Steward(allowances, store);
 Steward makes its tables itself at start-up, if they aren't there:
 
 - **`steward_allowance`** – one row per allowance.
-- **`steward_run`** – what each run of an action cost, for learnt costs.
+- **`steward_run`** – what each run of an action cost, for the actual cost.
 - **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
 - **`steward_period`** – each period as it ended (spent, refused, when it ran out), for the "keeps running out" warning.
 
