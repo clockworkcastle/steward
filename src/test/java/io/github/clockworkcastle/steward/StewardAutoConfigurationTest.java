@@ -100,7 +100,7 @@ class StewardAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
-                .withBean(Breakdown.class, () -> Breakdown.of(squads, () -> List.of(new Breakdown.Call("Oxford United · squad", null, null, true))))
+                .withBean(Calls.class, () -> Calls.of(squads, () -> List.of(new Calls.Call("Oxford United · squad", null, null, true))))
                 .run(context -> assertThat(context.getBean(StewardEndpoint.class).breakdown("usage-api", "squads").cost()).isEqualTo("1 credit"));
     }
 

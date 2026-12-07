@@ -2,10 +2,10 @@
 
 ## 1. Steward
 
-- [ ] 1.1 `CallsTest`: due calls in a plan, `all()`, a job with `all()`, nothing due, a run, a confirmation, a `Breakdown` still working
-- [ ] 1.2 `Calls` (non-sealed, extends `Work`; `job()` = due calls); `Breakdown` deprecated, extending it; the endpoint finds either
-- [ ] 1.3 `Plan` keeps what it's given and adds up when read; `all()`; lists read once per `add`
-- [ ] 1.4 `BreakdownTest` becomes `CallsTest` where it tests the list itself; spec "Checked by:" lines follow
+- [x] 1.1 `CallsTest`: due calls in a plan, `all()`, a job with `all()`, nothing due, a run, a confirmation, a `Breakdown` still working
+- [x] 1.2 `Calls` (non-sealed, extends `Work`; `job()` = due calls); `Breakdown` deprecated, extending it; the endpoint finds either
+- [x] 1.3 `Plan` keeps what it's given and adds up when read; `all()`; lists read once per `add`
+- [x] 1.4 `BreakdownTest` becomes `CallsTest` where it tests the list itself; spec "Checked by:" lines follow
 - [ ] 1.5 README: Actions' Jobs leads with the three ways (calls, `times`, `every`/`over`); What Work Calls becomes Calls (in a plan, `all()`); Plans' Arguments and Fields; CHANGELOG 0.10.0; version 0.10.0
 
 ## 2. Quartermaster and the betting app

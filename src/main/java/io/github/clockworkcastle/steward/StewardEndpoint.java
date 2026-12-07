@@ -18,16 +18,16 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
 public class StewardEndpoint {
 
     private final Steward steward;
-    private final Map<String, Breakdown> breakdowns = new LinkedHashMap<>();
+    private final Map<String, Calls> breakdowns = new LinkedHashMap<>();
 
     public StewardEndpoint(Steward steward) {
         this(steward, List.of());
     }
 
     /** With the app's breakdowns, for {@code /actuator/steward/{api}/{action}}; two for one action fail at start. */
-    public StewardEndpoint(Steward steward, List<Breakdown> breakdowns) {
+    public StewardEndpoint(Steward steward, List<? extends Calls> breakdowns) {
         this.steward = steward;
-        for (Breakdown b : breakdowns) {
+        for (Calls b : breakdowns) {
             String key = b.action().resource() + "/" + b.action().name();
             if (this.breakdowns.putIfAbsent(key, b) != null) {
                 throw new IllegalStateException("Two breakdowns for \"" + b.action().name() + "\" on " + b.action().resource());
@@ -45,10 +45,10 @@ public class StewardEndpoint {
         return steward.balance(resource);
     }
 
-    /** The calls one action on this API would make (its Breakdown bean), or 404 when it has none. */
+    /** The calls one action on this API would make (its Calls bean), or 404 when it has none. */
     @ReadOperation
-    public Breakdown.Answer breakdown(@Selector String resource, @Selector String action) {
-        Breakdown b = breakdowns.get(resource + "/" + action);
+    public Calls.Answer breakdown(@Selector String resource, @Selector String action) {
+        Calls b = breakdowns.get(resource + "/" + action);
         return b == null ? null : b.answer(steward);
     }
 }

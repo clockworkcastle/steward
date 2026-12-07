@@ -40,25 +40,54 @@ public final class Plan {
 
     private final Steward steward;
     private final Estimates estimates;
-    private final List<Item> items = new ArrayList<>();
+    /** What was added: for a list of calls, its due and total counts, read when it was added. */
+    private record Entry(Action action, long due, long all, String settings, boolean afterTheReset) {
+    }
+
+    private final List<Entry> entries = new ArrayList<>();
     private String resource;
-    private long now, later, optional;
+    private boolean all;
 
     Plan(Steward steward, Estimates estimates) {
         this.steward = steward;
         this.estimates = estimates;
     }
 
-    /** A job (or an action, once) to do now. */
+    /** Work to do now: a job, an action (once), or an action's calls (the due ones, or all after all()). */
     public Plan add(Work work) {
-        Job j = work.job();
-        return add(j.action(), j.count(), j.key());
+        return put(work, false);
     }
 
-    /** A job (or an action, once) to do after the reset: it counts against the next period. */
+    /** Work to do after the reset: it counts against the next period. */
     public Plan afterTheReset(Work work) {
+        return put(work, true);
+    }
+
+    /** Counts every listed call, due or not: what the work costs from fresh. Jobs count the same either way. */
+    public Plan all() {
+        all = true;
+        return this;
+    }
+
+    private Plan put(Work work, boolean afterTheReset) {
+        if (work instanceof Calls c) {
+            List<Calls.Call> calls = c.calls();             // read once: an estimate and a confirmation count the same
+            return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset);
+        }
         Job j = work.job();
-        return afterTheReset(j.action(), j.count(), j.key());
+        return entry(j.action(), j.count(), j.count(), j.key(), afterTheReset);
+    }
+
+    private Plan entry(Action action, long due, long all, String settings, boolean afterTheReset) {
+        if (resource == null) {
+            resource = action.resource();
+            steward.recheckIfOld(resource);
+        }
+        if (!action.resource().equals(resource)) {
+            throw new IllegalArgumentException(action.name() + " is on " + action.resource() + ", not " + resource);
+        }
+        entries.add(new Entry(action, due, all, settings, afterTheReset));
+        return this;
     }
 
     /** @deprecated use add(action.times(units)) (until 1.0) */
@@ -70,26 +99,18 @@ public final class Plan {
     /** @deprecated use add(action.times(units)) or add(action.every(…).over(…)) (until 1.0) */
     @Deprecated
     public Plan add(Action action, long units, String settings) {
-        long cost = cost(action, units, settings);
-        items.add(new Item(action, units, settings, false));
-        now += cost;
-        if (action.priority() == Priority.OPTIONAL) {
-            optional += cost;
-        }
-        return this;
+        return entry(action, units, units, settings, false);
     }
 
     /** @deprecated use afterTheReset(action.times(units)) (until 1.0) */
     @Deprecated
     public Plan afterTheReset(Action action, long units, String settings) {
-        later += cost(action, units, settings);
-        items.add(new Item(action, units, settings, true));
-        return this;
+        return entry(action, units, units, settings, true);
     }
 
-    /** The plan's actions, in the order added. */
+    /** The plan's work, in the order added, each with the count it's read at (due, or all after all()). */
     public List<Item> items() {
-        return List.copyOf(items);
+        return entries.stream().map(e -> new Item(e.action(), all ? e.all() : e.due(), e.settings(), e.afterTheReset())).toList();
     }
 
     /** Whether to ask the person before running the plan, why, and their choices (Offer). It holds nothing. */
@@ -128,6 +149,16 @@ public final class Plan {
     public Total total() {
         String resource = resource();
         Steward.Balance n = steward.balance(resource);
+        long now = 0, later = 0, optional = 0;
+        for (Item i : items()) {
+            long cost = steward.planned(i.action(), i.units(), i.settings());
+            if (i.afterTheReset()) {
+                later += cost;
+            } else {
+                now += cost;
+                optional += i.action().priority() == Priority.OPTIONAL ? cost : 0;
+            }
+        }
         long can = steward.available(resource, Priority.NORMAL);
         long nextPeriod = Math.max(0, n.limit() - n.reserve());
         long canOptional = steward.available(resource, Priority.OPTIONAL);
@@ -154,6 +185,7 @@ public final class Plan {
 
     /** The plan's one job, if it has only one and it's for now (it then reads as that job). */
     private Item one() {
+        List<Item> items = items();
         return items.size() == 1 && !items.get(0).afterTheReset() ? items.get(0) : null;
     }
 
@@ -170,16 +202,5 @@ public final class Plan {
             throw new IllegalStateException("The plan has no jobs: add one before reading it");
         }
         return resource;
-    }
-
-    private long cost(Action action, long units, String settings) {
-        if (resource == null) {
-            resource = action.resource();
-            steward.recheckIfOld(resource);
-        }
-        if (!action.resource().equals(resource)) {
-            throw new IllegalArgumentException(action.name() + " is on " + action.resource() + ", not " + resource);
-        }
-        return steward.planned(action, units, settings);
     }
 }

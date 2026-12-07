@@ -441,7 +441,7 @@ whether it's due and optionally why not), Steward SHALL answer the API, the acti
 each call numbered among the due ones in order (none when not due), and the due calls' cost line. It SHALL make no
 calls and hold nothing.
 
-Checked by: `BreakdownTest`
+Checked by: `CallsTest`
 
 #### Scenario: Squads
 - **WHEN** "squads" (normal, ranged, 1 call each) lists Brentford (not due), Peterborough (due) and Oxford (due)
@@ -456,7 +456,7 @@ Checked by: `BreakdownTest`
 With Actuator, `GET /actuator/steward/{api}/{action}` SHALL answer the breakdown of the app's `Breakdown` bean for that
 action on that API, and a 404 when there's none. It SHALL be read-only and exposed only as the `steward` endpoint is.
 
-Checked by: `BreakdownTest`, `StewardAutoConfigurationTest`
+Checked by: `CallsTest`, `StewardAutoConfigurationTest`
 
 #### Scenario: Declared
 - **WHEN** an app has a `Breakdown` bean for "squads" on "goal-api"
