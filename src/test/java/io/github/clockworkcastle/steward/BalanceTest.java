@@ -41,7 +41,7 @@ class BalanceTest {
     @Test
     void everyBalanceInDeclaredOrder() {
         Steward s = steward(Fixtures.QUIET_SCORES, DB);
-        assertThat(s.balances()).extracting(Steward.Balance::resource).containsExactly("scores-api", "football-db");
+        assertThat(s.all()).extracting(Steward.Balance::resource).containsExactly("scores-api", "football-db");
     }
 
     @Test
@@ -78,7 +78,6 @@ class BalanceTest {
         Steward s = steward(Fixtures.QUIET_SCORES);
         s.spent("scores-api", 48);
         assertThat(s.now("scores-api").left()).isEqualTo(952);
-        assertThat(s.all()).hasSize(1);
         assertThat(s.estimate("scores-api", 12).left()).isEqualTo(902);
         assertThat(Headers.left("x-calls-left")).isEqualTo(Headers.remaining("x-calls-left"));
         assertThat(new Allowance.Count(412L, 1000L, null).left()).isEqualTo(412);

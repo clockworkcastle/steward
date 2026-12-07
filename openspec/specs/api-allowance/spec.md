@@ -615,7 +615,7 @@ Checked by: `BalanceTest`
 
 #### Scenario: Every balance
 - **WHEN** two allowances are declared, "scores-api" then "football-db"
-- **THEN** `balances()` gives both, in that order
+- **THEN** `all()` gives both, in that order
 
 #### Scenario: A cost line
 - **WHEN** an action would need 12 calls and 488 remain

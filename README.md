@@ -605,7 +605,7 @@ b.resetsAt();    // 2026-12-05T00:00:00Z
 b.fromApi();     // true: "remaining" is the API's own count, not Steward's
 b.warnings();    // anything that doesn't add up (Warnings)
 
-steward.balances();   // every allowance's, in the order declared
+steward.all();   // every allowance's balance, in the order declared
 ```
 
 ### Actions

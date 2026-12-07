@@ -23,7 +23,7 @@ public class StewardMetrics implements MeterBinder {
 
     @Override
     public void bindTo(MeterRegistry registry) {
-        for (Steward.Balance n : steward.balances()) {
+        for (Steward.Balance n : steward.all()) {
             String resource = n.resource();
             Tags tags = Tags.of("resource", resource);
             Gauge.builder("steward.remaining", steward, s -> s.balance(resource).remaining()).tags(tags).baseUnit(n.unit())

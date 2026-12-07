@@ -38,7 +38,7 @@ class StewardAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(JdbcAllowanceStore.class);
                     Steward steward = context.getBean(Steward.class);
-                    assertThat(steward.balances()).extracting(Steward.Balance::resource).containsExactly("scores-api");
+                    assertThat(steward.all()).extracting(Steward.Balance::resource).containsExactly("scores-api");
                     steward.spent("scores-api", 3);                                     // its table was made
                     assertThat(steward.balance("scores-api").spent()).isEqualTo(3);
                 });

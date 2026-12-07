@@ -118,7 +118,7 @@ class RecheckTest {
         minutesOn(20);
 
         steward.balance("scores-api");                                                      // reads: no call
-        steward.balances();
+        steward.all();
         steward.available("scores-api", Priority.NORMAL);
         assertThat(scores.asked).hasValue(0);
 

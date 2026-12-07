@@ -37,7 +37,7 @@ public class StewardEndpoint {
 
     @ReadOperation
     public List<Steward.Balance> allowances() {
-        return steward.balances();
+        return steward.all();
     }
 
     @ReadOperation

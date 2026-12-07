@@ -220,14 +220,8 @@ public class Steward {
 
 
     /** Every declared allowance's balance, in declared order. */
-    public synchronized List<Balance> balances() {
+    public synchronized List<Balance> all() {
         return allowances.keySet().stream().map(this::balance).toList();
-    }
-
-    /** @deprecated use balances() (until 1.0) */
-    @Deprecated
-    public synchronized List<Now> all() {
-        return allowances.keySet().stream().map(this::now).toList();
     }
 
     /** @deprecated use balance(resource) (until 1.0) */

@@ -3,13 +3,13 @@
 ## 0.8.0 (7 December 2026)
 
 - **`steward.balance(resource)`** gives a `Steward.Balance`: spent, remaining, the reserve, what's available, when it
-  starts again, whether the number is the API's, its warnings. `steward.balances()` gives every allowance's.
+  starts again, whether the number is the API's, its warnings. `steward.all()` now gives every allowance's `Balance` (it gave `Now`s).
 - **"remaining", not "left", everywhere:** `Share`, `Usage`, `Estimate`, `Allowance.Count`, `AllowanceStore.Row` and
   `Headers` (`Headers.remaining(...)`); `remaining-header` in `application.yaml`; the gauge `steward.remaining`; the
   JSON (Actuator); every printed line ("12 calls · 488 remaining", "5 calls needed, 3 remaining until it resets").
 - **Warnings say "responses" and "estimated":** "No usage headers read in the last 20 responses", "…since its last
   response", "…not 1 as estimated".
-- **Deprecated until 1.0, still working:** `now()`, `all()` and `Steward.Now`; each record's `left()`;
+- **Deprecated until 1.0, still working:** `now()` and `Steward.Now`; each record's `left()`;
   `Headers.left(...)`; `left-header`; the gauge `steward.left` (published beside `steward.remaining`).
 
 ## 0.7.0 (7 December 2026)
