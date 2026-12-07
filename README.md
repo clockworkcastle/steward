@@ -440,17 +440,17 @@ Anything else with a limit: texts or emails a day, money a month. Here, a text-m
 
 <!-- tabs: on the docs site, these are tabs -->
 
+##### In Code
+
+```java
+MessageId id = steward.spend("texts", 1, () -> sms.send(to, text));   // checked, sent, counted
+```
+
 ##### Annotations
 
 ```java
 @Spends(resource = "texts", cost = 1)
 public MessageId send(String to, String text) { ... }   // checked, sent, counted
-```
-
-##### In Code
-
-```java
-MessageId id = steward.spend("texts", 1, () -> sms.send(to, text));   // checked, sent, counted
 ```
 
 <!-- /tabs -->
