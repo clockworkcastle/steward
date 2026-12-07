@@ -181,8 +181,9 @@ After [installing](#install), set up the following steps. Every call your app ma
 examples here use the [Football App Example](#example).
 
 1. **[Allowances](#allowances)** – how much you may use of each API, and its [usage headers](#usage-headers).
-2. **[Clients](#clients)** – connect whatever makes the calls, once.
-3. **[Refused Calls](#refused-calls)** – what happens when there isn't enough remaining.
+2. **[API](#api)** – its calls, described once as an HTTP interface, so Steward knows them all.
+3. **[Clients](#clients)** – or, for calls made any other way, connect whatever makes them.
+4. **[Refused Calls](#refused-calls)** – what happens when there isn't enough remaining.
 
 ### Allowances
 
@@ -353,9 +354,118 @@ Steward counts the calls itself.
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
 | `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
+### API
+
+Describe the API's calls once, as a Spring HTTP service interface, and Steward knows every call your app can make:
+which are due, what they'll cost and whether they fit. No costs or counts to write down. (An app that calls the API
+some other way connects its [client](#clients) instead.)
+
+```java
+@HttpExchange
+public interface ScoresApi {
+
+    @GetExchange("/fixtures/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
+    @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
+    List<Fixture> fixtures(@PathVariable String league);
+
+    @GetExchange("/teams/{id}/squad")
+    @ForEach(param = "id", values = "@settings.teamIds()")
+    @SaveWith("@squadSaver.save(#id, #response)")
+    Squad squad(@PathVariable long id);
+}
+```
+
+[Each call's values](#each-calls-values), its cost and where its response goes are on its method; the
+[annotations](#annotations) are listed under Endpoints.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In Spring Boot
+
+Register the interface in an HTTP service group named like its allowance, and say when its calls are due again:
+
+```java
+@Configuration(proxyBeanMethods = false)
+@ImportHttpServices(group = "scores-api", types = ScoresApi.class)
+class ApiConfig { }
+```
+
+```yaml
+spring:
+  http:
+    serviceclient:
+      scores-api:
+        base-url: https://api.football-scores.example
+steward:
+  allowances:
+    scores-api:
+      fetch:
+        - path: /fixtures/**
+          fresh-for: 6h
+        - path: /teams/*/squad
+          fresh-for: 1d
+```
+
+Steward counts the group's calls for the allowance, and the `ScoresApi` bean your code is given is Steward's: its
+calls are checked, counted, saved and noted. The `Endpoints` bean [reads](#reading) and gives a
+[plan](#plans-from-endpoints) its calls.
+
+#### Without Spring Boot
+
+Build the client with Spring's `HttpServiceProxyFactory`, connect Steward to it, and use the client `register` gives
+back:
+
+```java
+RestClient client = RestClient.builder()
+        .baseUrl("https://api.football-scores.example")
+        .requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1))
+        .build();
+ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client)).build()
+        .createClient(ScoresApi.class);
+
+Endpoints endpoints = new Endpoints(steward, Map.of(                    // the beans its expressions name
+        "settings", settings, "fixtureRepository", fixtures, "squadSaver", squads));
+ScoresApi api = endpoints.register(ScoresApi.class, raw, "scores-api");
+```
+
+The allowance's class says when calls are due again (`freshFor()`), and the app needs Spring's `spring-web`,
+`spring-expression` and `spring-tx` jars: the libraries, not a Spring app.
+
+<!-- /tabs -->
+
+#### API Keys
+
+A key is never in a file, so add it to each request as it's sent, from wherever your app keeps it: a header, or a
+query parameter.
+
+```java
+@Bean
+RestClientHttpServiceGroupConfigurer scoresApiKey(SettingsService settings) {
+    return groups -> groups.filterByName("scores-api").forEachClient((group, builder) ->
+            builder.requestInterceptor((request, body, execution) -> {
+                request.getHeaders().set("X-Api-Key", settings.apiKey("scores-api"));   // read on each call
+                return execution.execute(request, body);
+            }));
+}
+```
+
+For a key in the query (`?apiKey=`), wrap the request with the key added to its URI:
+
+```java
+URI withKey = UriComponentsBuilder.fromUri(request.getURI())
+        .queryParam("apiKey", settings.apiKey("odds-api")).build(true).toUri();
+return execution.execute(new HttpRequestWrapper(request) {
+    @Override public URI getURI() { return withKey; }
+}, body);
+```
+
+The key isn't one of the interface's parameters, so it never reaches Steward's note of what was fetched; a parameter
+named `key`, `apiKey`, `api_key` or `token` is left out of it anyway.
+
 ### Clients
 
-Connect whatever makes the calls, once. Steward watches the calls **your app makes** (not calls coming in to it):
+For calls that aren't an [API](#api) interface's: connect whatever makes them, once. Steward watches the calls **your app makes** (not calls coming in to it):
 each is checked before it runs, and counted after. In Spring Boot, `steward` below is the bean the jar gives you: ask
 for it in a constructor.
 
@@ -901,48 +1011,15 @@ The same shows as a [warning](#warnings) once it's heading for empty.
 
 ## Endpoints
 
-Describe an API once, as a Spring HTTP service interface, and Steward knows every call your app can make: which are
-due, what they'll cost and whether they fit. Estimates then need no counts or costs from you, and "fetched" and
-"saved" stay in step, wherever you keep the data.
-
-```java
-@HttpExchange
-public interface ScoresApi {
-
-    @GetExchange("/fixtures/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
-    @SaveWith("@fixtures.saveAll(#response)")                           // where the response goes
-    List<Fixture> fixtures(@PathVariable String league);
-}
-```
-
-```java
-@Configuration(proxyBeanMethods = false)
-@ImportHttpServices(group = "scores-api", types = ScoresApi.class)     // the group's name is the allowance's
-class ApiConfig { }
-```
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      fetch:
-        - path: /fixtures/**
-          fresh-for: 6h
-```
-
-Your code calls `scoresApi.fixtures("PL")` as usual: Steward checks and counts it, hands the response to the saver,
-and notes when it was fetched. The `Endpoints` bean then reads, and plans take its calls:
+With the API's calls [described as an interface](#api), Steward knows every call your app can make: which are due,
+what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
+in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
+and plans take its calls:
 
 ```java
 endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));   // fetches first only if due
 steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           // "2 calls · 902 remaining · fits 451 times"
 ```
-
-Endpoints need Spring's `spring-web`, `spring-expression` and `spring-tx` jars. In Spring Boot they set themselves up;
-in any other Java app, build the client with `HttpServiceProxyFactory` and hand it over:
-`ScoresApi api = endpoints.register(ScoresApi.class, client, "scores-api")`, with
-`new Endpoints(steward, Map.of("settings", settings, "fixtures", repository))` for the beans its expressions name.
 
 ### Each Call's Values
 
@@ -1387,7 +1464,9 @@ must be the only thing that changes its database:
    ```
 
 When the test fails, add a migration with what's new (`V8__steward_more.sql`) and compare both. Steward only ever adds
-tables or columns; it never changes or removes them.
+tables or columns; it never changes or removes them. 0.12 added `steward_fetch`, its note of when each
+[endpoint](#endpoints) call was fetched: if your app ever wipes its data, empty `steward_fetch` too, or those calls
+look fresh while their data is gone.
 
 ## Monitoring
 
@@ -1443,6 +1522,31 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaini
 
 <!-- /tabs -->
 
+### Testing Endpoints
+
+Bind Spring's `MockRestServiceServer` to the group's client, so the interface's calls get your canned responses, and
+the saver, the note of what was fetched and plans all run as they would:
+
+```java
+static MockRestServiceServer server;
+
+@Bean
+RestClientHttpServiceGroupConfigurer testServer() {
+    return groups -> groups.filterByName("scores-api").forEachClient((group, builder) ->
+            server = MockRestServiceServer.bindTo(builder).build());
+}
+
+@Test
+void refreshSavesWhatsDue() {
+    server.expect(requestTo("https://api.football-scores.example/fixtures/PL"))
+          .andRespond(withSuccess("[{\"id\": 1, \"home\": \"Arsenal\"}]", MediaType.APPLICATION_JSON));
+    steward.plan().add(endpoints.calls(ScoresApi::fixtures)).run();
+    assertThat(fixtures.findByLeague("PL")).hasSize(1);
+}
+```
+
+To test code that reads without any calls, run it inside `Endpoints.savedOnly(() -> …)`.
+
 ## Reference
 
 What to look up: every warning, what Steward doesn't do, and projects that use it. Every allowance option is in
@@ -1475,6 +1579,9 @@ API said.
 | "The API refused a call as its allowance is used up: nothing is sent until …" | the [API said no](#when-the-api-refuses-a-call) | nothing: it clears at that time |
 | "Couldn't read the API's count: its usage check failed, …" | the usage endpoint is down or `usage()` is wrong | check `usage()`; Steward counts on meanwhile |
 | "At this rate it runs out around 24 Dec, 7 days before it resets." | spending faster than the allowance lasts (once a tenth of the period has gone) | spend less, or a bigger plan |
+| "Possibly \"ScoresApi.odds\" costs about 8 credits, not 4 as its @Cost says." | an [endpoint](#endpoints)'s `@Cost` is wrong | fix the expression |
+| "3 calls through scores-api's client today weren't any ScoresApi method" | code calls the API around the interface | call it through the interface |
+| "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where it's saved" | code calls the API where it should [read](#reading) | `endpoints.read(...)`, or your own store |
 | "Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for." | the allowance keeps running out (3 or more of the last 7 periods) | a plan of about that size, or less work; it counts what was refused, so it may be a little low |
 
 ### Limitations
@@ -1492,6 +1599,10 @@ Where Steward falls short, and what to do about it:
 - **Several apps on one key** – each keeps its own count. With usage headers they stay close to the API's count,
   since every response brings it; without them, each only counts its own calls. Priorities apply within one app, not
   across them. Give each app its own key where the API allows.
+- **Endpoints need Spring's `RestClient`** – an HTTP service group whose client is `WebClient` isn't counted, and
+  each endpoint must be one method (two with the same name and number of parameters stop the start).
+- **Repeated work isn't an endpoint yet** – a live match's refreshes still go through an [action](#actions)
+  (`every(…).over(…)`), and several endpoints can't yet be one unit of work.
 - **Spring Boot gets the most** – in other Java apps, [without Spring](#as-a-plain-java-class), allowances are declared in code, a client other than Java's
   `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint.
 
