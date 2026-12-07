@@ -677,7 +677,7 @@ steward.plan("scores-api")
 |---|---|---|---|
 | 1 | `action` | the [action](#actions), such as `LIVE_MATCH` | yes |
 | 2 | `units` | how many this time, such as 60 refreshes (spread over the run, not 60 calls at once) | yes |
-| 3 | `settings` | any text naming the settings the cost depends on, such as `"refresh 120 s"`, or `null`: actual costs are learnt per label | no (`add` without it) |
+| 3 | `settings` | any text naming the settings the cost depends on, such as `"refresh 120 s"`, or `null`: [actual costs](#actual-cost) are learnt per label | no (`add` without it) |
 
 For a single cost with no action, `steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead:
 `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
