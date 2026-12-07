@@ -131,7 +131,7 @@ flowchart LR
     Watch --> Ops
 ```
 
-- **Endpoints** – the API's calls as an [interface](#api): which are due (Steward's note of what was fetched), what
+- **Endpoints** – the API's calls as an [interface](#http-interface): which are due (Steward's note of what was fetched), what
   they cost, and your saver for each response.
 - **Guard** – every call through a connected [client](#clients) (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
   before it's sent and counted from the response.
@@ -162,7 +162,7 @@ Every example in these docs is one football app calling an external API: a made-
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
 | `GET /usage` | calls remaining today | free |
 
-Described once as an [interface](#api), with where each call's values come from and where its response goes:
+Described once as an [interface](#http-interface), with where each call's values come from and where its response goes:
 
 ```java
 @HttpExchange
@@ -224,10 +224,11 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 After [installing](#install), set up the following steps. Every call your app makes is then checked and counted. The
 examples here use the [Football App Example](#example).
 
-1. **[Allowances](#allowances)** – how much you may use of each API, and its [usage headers](#usage-headers).
-2. **[API](#api)** – its calls, described once as an HTTP interface, so Steward knows them all.
-3. **[Clients](#clients)** – or, for calls made any other way, connect whatever makes them.
-4. **[Refused Calls](#refused-calls)** – what happens when there isn't enough remaining.
+1. **[Allowances](#allowances)** – how much you may use of each API, its [usage headers](#usage-headers), and how long
+   its calls stay fresh.
+2. **[Clients](#clients)** – connect what makes the calls, once: best, the API described as an
+   [HTTP interface](#http-interface).
+3. **[Refused Calls](#refused-calls)** – what happens when there isn't enough remaining.
 
 ### Allowances
 
@@ -251,6 +252,12 @@ steward:
       period: day                # starts again at midnight UTC
       reserve: 50                # only essential work may spend these
       headers: x-ratelimit       # where its responses say what's remaining
+      fetch:                     # when an endpoint's calls are due again
+        - path: /fixtures/**
+          fresh-for: 6h
+        - path: /teams/*/squad
+          fresh-for: 1d
+      stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
 ```
 
 #### As A Spring Bean
@@ -266,6 +273,10 @@ class ScoresAllowance implements Allowance {
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
     public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
+    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/teams/*/squad", Duration.ofDays(1));
+    }
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
 ```
 
@@ -282,6 +293,10 @@ class ScoresAllowance implements Allowance {
     public Period period()   { return Period.DAY; }            // starts again at midnight UTC
     public long reserve()    { return 50; }                    // only essential work may spend these
     public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
+    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/teams/*/squad", Duration.ofDays(1));
+    }
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
 
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
@@ -295,7 +310,9 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [li
 <!-- /tabs -->
 
 `headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
-sends in [Usage Headers](#usage-headers).
+sends in [Usage Headers](#usage-headers). `fetch` says how long each [endpoint](#endpoints)'s calls stay fresh, by path
+(first match wins; a duration or `forever`); a path with no rule is always due. (`freshFor()` in a class keeps the
+order you give with a `LinkedHashMap`.)
 
 #### Options
 
@@ -303,6 +320,7 @@ sends in [Usage Headers](#usage-headers).
 |---|---|---|---|---|
 | `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+| `fetch` (`path`, `fresh-for`) | `freshFor()` | when an [endpoint](#endpoints)'s calls are due again, by path, first match wins: a duration or `forever` | no | none: always due |
 | `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
@@ -314,6 +332,7 @@ sends in [Usage Headers](#usage-headers).
 | `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
 | `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
 | `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
+| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
 | `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
 | `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
 | `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
@@ -398,11 +417,19 @@ Steward counts the calls itself.
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
 | `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
-### API
+### Clients
 
-Describe the API's calls once, as a Spring HTTP service interface, and Steward knows every call your app can make:
-which are due, what they'll cost and whether they fit. No costs or counts to write down. (An app that calls the API
-some other way connects its [client](#clients) instead.)
+Connect what makes the API's calls, once. Steward watches the calls **your app makes** (not calls coming in to it):
+each is checked before it's sent, and counted after. Connect the HTTP client where you can: only the client sees each
+response's usage headers. In Spring Boot, `steward` below is the bean the jar gives you: ask for it in a constructor.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### HTTP Interface
+
+The recommended way: describe the API's calls once, as a Spring HTTP service interface, and Steward knows every call
+your app can make, which are due, what they'll cost and whether they fit, with no costs or counts to write down
+([Endpoints](#endpoints)).
 
 ```java
 @HttpExchange
@@ -420,14 +447,7 @@ public interface ScoresApi {
 }
 ```
 
-[Each call's values](#each-calls-values), its cost and where its response goes are on its method; the
-[annotations](#annotations) are listed under Endpoints.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-#### In Spring Boot
-
-Register the interface in an HTTP service group named like its allowance, and say when its calls are due again:
+**In Spring Boot**, register the interface in an HTTP service group named like its allowance:
 
 ```java
 @Configuration(proxyBeanMethods = false)
@@ -441,24 +461,14 @@ spring:
     serviceclient:
       scores-api:
         base-url: https://api.football-scores.example
-steward:
-  allowances:
-    scores-api:
-      fetch:
-        - path: /fixtures/**
-          fresh-for: 6h
-        - path: /teams/*/squad
-          fresh-for: 1d
 ```
 
 Steward counts the group's calls for the allowance, and the `ScoresApi` bean your code is given is Steward's: its
 calls are checked, counted, saved and noted. The `Endpoints` bean [reads](#reading) and gives a
 [plan](#plans-from-endpoints) its calls.
 
-#### Without Spring Boot
-
-Build the client with Spring's `HttpServiceProxyFactory`, connect Steward to it, and use the client `register` gives
-back:
+**Without Spring Boot**, build the client with Spring's `HttpServiceProxyFactory`, connect Steward to it, and use the
+client `register` gives back:
 
 ```java
 RestClient client = RestClient.builder()
@@ -473,50 +483,7 @@ Endpoints endpoints = new Endpoints(steward, Map.of(                    // the b
 ScoresApi api = endpoints.register(ScoresApi.class, raw, "scores-api");
 ```
 
-The allowance's class says when calls are due again (`freshFor()`), and the app needs Spring's `spring-web`,
-`spring-expression` and `spring-tx` jars: the libraries, not a Spring app.
-
-<!-- /tabs -->
-
-#### API Keys
-
-A key is never in a file, so add it to each request as it's sent, from wherever your app keeps it: a header, or a
-query parameter.
-
-```java
-@Bean
-RestClientHttpServiceGroupConfigurer scoresApiKey(SettingsService settings) {
-    return groups -> groups.filterByName("scores-api").forEachClient((group, builder) ->
-            builder.requestInterceptor((request, body, execution) -> {
-                request.getHeaders().set("X-Api-Key", settings.apiKey("scores-api"));   // read on each call
-                return execution.execute(request, body);
-            }));
-}
-```
-
-For a key in the query (`?apiKey=`), wrap the request with the key added to its URI:
-
-```java
-URI withKey = UriComponentsBuilder.fromUri(request.getURI())
-        .queryParam("apiKey", settings.apiKey("odds-api")).build(true).toUri();
-return execution.execute(new HttpRequestWrapper(request) {
-    @Override public URI getURI() { return withKey; }
-}, body);
-```
-
-The key isn't one of the interface's parameters, so it never reaches Steward's note of what was fetched; a parameter
-named `key`, `apiKey`, `api_key` or `token` is left out of it anyway.
-
-### Clients
-
-For calls that aren't an [API](#api) interface's: connect whatever makes them, once. Steward watches the calls **your app makes** (not calls coming in to it):
-each is checked before it runs, and counted after. In Spring Boot, `steward` below is the bean the jar gives you: ask
-for it in a constructor.
-
-Connect the API's HTTP client where you can: only the client sees each response's usage headers, and every request
-through it is counted.
-
-<!-- tabs: on the docs site, these are tabs -->
+The app needs Spring's `spring-web`, `spring-expression` and `spring-tx` jars: the libraries, not a Spring app.
 
 #### RestClient
 
@@ -556,6 +523,35 @@ public Fixtures fixtures(String league) { ... }   // checked, run, counted
 ```
 
 <!-- /tabs -->
+
+#### API Keys
+
+A key is never in a file, so add it to each request as it's sent, from wherever your app keeps it: a header, or a
+query parameter.
+
+```java
+@Bean
+RestClientHttpServiceGroupConfigurer scoresApiKey(SettingsService settings) {
+    return groups -> groups.filterByName("scores-api").forEachClient((group, builder) ->
+            builder.requestInterceptor((request, body, execution) -> {
+                request.getHeaders().set("X-Api-Key", settings.apiKey("scores-api"));   // read on each call
+                return execution.execute(request, body);
+            }));
+}
+```
+
+For a key in the query (`?apiKey=`), wrap the request with the key added to its URI:
+
+```java
+URI withKey = UriComponentsBuilder.fromUri(request.getURI())
+        .queryParam("apiKey", settings.apiKey("odds-api")).build(true).toUri();
+return execution.execute(new HttpRequestWrapper(request) {
+    @Override public URI getURI() { return withKey; }
+}, body);
+```
+
+The key isn't one of the interface's parameters, so it never reaches Steward's note of what was fetched; a parameter
+named `key`, `apiKey`, `api_key` or `token` is left out of it anyway.
 
 #### Arguments
 
@@ -1055,7 +1051,7 @@ The same shows as a [warning](#warnings) once it's heading for empty.
 
 ## Endpoints
 
-With the API's calls [described as an interface](#api), Steward knows every call your app can make: which are due,
+With the API's calls [described as an interface](#http-interface), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
 in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
 and plans take its calls:
@@ -1206,10 +1202,7 @@ it's saved".
 
 ### Options
 
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `fetch` (`path`, `fresh-for`) | `freshFor()` | when a call is due again, by path, first match wins; a duration or `forever` | no | none: always due |
-| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due read may use | no | never |
+`fetch` (when calls are due again) and `stale-if-low` are an allowance's [options](#options), set with the rest of it.
 
 ## How Calls Are Counted
 
