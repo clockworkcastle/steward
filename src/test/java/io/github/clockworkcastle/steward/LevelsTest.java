@@ -26,7 +26,7 @@ class LevelsTest {
     void aFollowedMatchAt23CreditsOn500AMonthIsHigh() {
         Level l = steward.level("odds-api", 23, Level.Bands.of(60, 25));
         assertThat(l.kind()).isEqualTo(Level.Kind.HIGH);
-        assertThat(l.times()).isEqualTo(21);
+        assertThat(l.howMany()).isEqualTo(21);
         assertThat(l.text()).isEqualTo("about 21 a month at 23 credits each");
     }
 
@@ -34,7 +34,7 @@ class LevelsTest {
     void aFollowedMatchAt96CallsOn1000ADayIsLow() {
         Level l = steward.level("goal-api", 96, Level.Bands.of(10, 5));
         assertThat(l.kind()).isEqualTo(Level.Kind.LOW);
-        assertThat(l.times()).isEqualTo(10);
+        assertThat(l.howMany()).isEqualTo(10);
         assertThat(steward.level("goal-api", 150, Level.Bands.of(10, 5)).kind()).isEqualTo(Level.Kind.MEDIUM);
     }
 
@@ -54,9 +54,9 @@ class LevelsTest {
     void insideAsOnAPooledAllowanceItsThePersonsLimit() {
         Steward pooled = new Steward(List.of(PooledTest.pool(100_000)), new MemoryAllowanceStore());
         Level l = Steward.as("anna", () -> pooled.level("scores-api", 10, Level.Bands.of(10, 3)));
-        assertThat(l.times()).isEqualTo(5);
+        assertThat(l.howMany()).isEqualTo(5);
         assertThat(l.kind()).isEqualTo(Level.Kind.MEDIUM);
         assertThat(l.text()).isEqualTo("about 5 a day at 10 calls each");
-        assertThat(pooled.level("scores-api", 10, Level.Bands.of(10, 3)).times()).as("the pool's").isEqualTo(10_000);
+        assertThat(pooled.level("scores-api", 10, Level.Bands.of(10, 3)).howMany()).as("the pool's").isEqualTo(10_000);
     }
 }

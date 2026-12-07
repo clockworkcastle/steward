@@ -4,11 +4,14 @@ package io.github.clockworkcastle.steward;
  * How heavy a piece of work is on an allowance: how many runs of it a period's allowance covers, against the app's own
  * bands. Data only: the words and colours ("High Usage", red) are the app's. From Steward.level.
  *
- * @param times how many runs a period's allowance covers (Long.MAX_VALUE: it costs nothing)
+ * @param howMany how many runs a period's allowance covers (Long.MAX_VALUE: it costs nothing)
  * @param each  what one run costs
  * @param text  e.g. "about 21 a month at 23 credits each"
  */
-public record Level(Kind kind, long times, long each, String text) {
+public record Level(Kind kind, long howMany, long each, String text) {
+
+    /** @deprecated use howMany() (until 1.0) */
+    @Deprecated public long times() { return howMany; }
 
     /** Low: plenty of runs; medium; high: few. */
     public enum Kind { LOW, MEDIUM, HIGH }

@@ -77,7 +77,8 @@ public class Steward {
         }
     }
 
-    /** How many more runs of an action fit now, e.g. "about 3 more (81 calls each, 262 remaining)". */
+    /** @deprecated how many more fit is plan.estimate().howMany() (until 1.0) */
+    @Deprecated
     public record Room(long times, long each, long available, String text) {
     }
 
@@ -165,7 +166,6 @@ public class Steward {
         }
     }
 
-
     /** Runs work at a priority: calls through a guard (or spend without one) inside it count at that priority. */
     public static <T> T at(Priority priority, Supplier<T> work) {
         return ScopedValue.where(PRIORITY, priority).call(work::get);
@@ -218,7 +218,6 @@ public class Steward {
         return ScopedValue.where(USER, (String) null).call(() -> shares.share(allowance(resource), user, available(resource, priority())));
     }
 
-
     /** Every declared allowance's balance, in declared order. */
     public synchronized List<Balance> all() {
         return allowances.keySet().stream().map(this::balance).toList();
@@ -240,7 +239,6 @@ public class Steward {
                 r.remaining() != null && r.checkedAt() != null, history.withRunningOut(a, levels.withForecast(a, r, clock.instant(),
                 watching.warnings(a, unsure.contains(resource), rechecks.failed(resource), clock.instant()))), a.mode());
     }
-
 
     /** Refuses (Steward.Refused: a 503 saying why) a call the allowance can't take now, at the current priority. */
     public void check(String resource, long cost) {
@@ -354,15 +352,23 @@ public class Steward {
         pacer.waiting = w;
     }
 
+    /** @deprecated use run(action.times(units), work) or run(action.every(…).over(…), work) (until 1.0) */
+    @Deprecated
+    public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
+        return run(new Job(action, units, settings), work);
+    }
 
     /**
-     * Runs an action: at its priority, every guarded call and spend inside it counts towards the run, and what the run
-     * spent is recorded under these settings (as the app names them, e.g. "every 2 min"; null: none), so its likely
-     * cost is learnt. An all-or-nothing action is refused (Refused) before it starts unless its most fits; a
-     * step-by-step one stops where the allowance can't take the next call, and says so (Ran.stopped). Only runs that
-     * finish are learnt from.
+     * Runs a job: at its action's priority, every guarded call and spend inside it counts towards the run, and what the
+     * run spent is recorded under the job's key ("every 120 s"), so its actual cost is learnt. An all-or-nothing action
+     * is refused (Refused) before it starts unless its most fits; a step-by-step one stops where the allowance can't
+     * take the next call, and says so (Ran.stopped). Only runs that finish are learnt from.
      */
-    public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
+    public <T> Ran<T> run(Work job, Supplier<T> work) {
+        Job j = job.job();
+        Action action = j.action();
+        long units = j.count();
+        String settings = j.key();
         Run run = new Run(action.resource(), new AtomicLong());
         if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
             check(action.resource(), action.estimatedCost().total(units), action.priority());
@@ -400,33 +406,22 @@ public class Steward {
         return learnt.most(action, units, settings);
     }
 
-    /**
-     * Whether an action fits now at its priority, and its line, number first: "6 calls · 902 left", "up to 75 calls
-     * · 902 left", "about 81 calls · 902 left" (learnt from its runs), or "75 calls needed, 60 left until it resets".
-     * All-or-nothing actions count at their most, step-by-step ones at their likely cost.
-     */
+    /** @deprecated use plan().add(action.times(units)).estimate() (until 1.0) */
+    @Deprecated
     public Estimate estimate(Action action, long units, String settings) {
         recheckIfOld(action.resource());
         return estimates.estimate(action, units, settings);
     }
 
-    /**
-     * How many more runs of an action fit now, at its priority: what's left divided by what a run costs (learnt from
-     * its runs under these settings, once there are 3), e.g. "about 3 more (81 calls each, 262 remaining)". "At least" for
-     * an "up to" action, counted at its most.
-     */
+    /** @deprecated use plan().add(action.times(units)).estimate().howMany() (until 1.0) */
+    @Deprecated
     public Room room(Action action, long units, String settings) {
         recheckIfOld(action.resource());
         return estimates.room(action, units, settings);
     }
 
-    /**
-     * Before work that costs: whether to ask the person first, why, and their choices (Offer). It holds nothing: the
-     * chosen work is checked again when it runs.
-     */
-    public Offer offer(Action action, long units, String settings) {
-        return Offer.of(this, action, units, settings);
-    }
+    /** @deprecated use plan().add(action.times(units)).confirmation() (until 1.0) */
+    @Deprecated public Offer offer(Action action, long units, String settings) { return Offer.of(this, action, units, settings); }
 
     /**
      * How heavy work costing {@code each} is on this allowance: how many runs a period covers, against the app's bands
@@ -436,9 +431,16 @@ public class Steward {
         return levels.level(resource, each, bands);
     }
 
-    /** The same for an action's run, at its likely cost. */
-    public synchronized Level level(Action action, long units, String settings, Level.Bands bands) {
-        return levels.level(action.resource(), likely(action, units, settings), bands);
+    /** The same for a job's run, at its likely cost. */
+    public synchronized Level level(Work job, Level.Bands bands) {
+        Job j = job.job();
+        return levels.level(j.action().resource(), likely(j.action(), j.count(), j.key()), bands);
+    }
+
+    /** @deprecated use level(action.times(units), bands) (until 1.0) */
+    @Deprecated
+    public Level level(Action action, long units, String settings, Level.Bands bands) {
+        return level(new Job(action, units, settings), bands);
     }
 
     /** At the rate spent so far this period: when it would run out (null: it lasts, or too early to tell). */
@@ -447,11 +449,13 @@ public class Steward {
         return levels.forecast(a, current(a), clock.instant());
     }
 
-    /** A plan of actions on this API, to add up before they run. */
-    public Plan plan(String resource) {
-        recheckIfOld(resource);
-        return new Plan(this, resource);
+    /** The work about to be done, job by job, to estimate or confirm before it runs (its allowance is its jobs'). */
+    public Plan plan() {
+        return new Plan(this, estimates);
     }
+
+    /** @deprecated use plan(): its allowance comes from its jobs (until 1.0) */
+    @Deprecated public Plan plan(String resource) { return plan().on(resource); }
 
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
     long planned(Action action, long units, String settings) {
@@ -545,7 +549,6 @@ public class Steward {
         List.copyOf(unsure).forEach(this::catchUp);
     }
 
-
     /** An answer's usage: what it spent and the allowance now. */
     public Usage usage(String resource, long spent) {
         return estimates.usage(resource, spent);
@@ -565,7 +568,6 @@ public class Steward {
         recheckIfOld(resource);
         return estimates.affordable(resource, cost, priority);
     }
-
 
     Allowance allowance(String resource) {
         Allowance a = allowances.get(resource);

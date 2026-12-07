@@ -22,7 +22,7 @@ Checked by: `JobsTest`
 
 #### Scenario: One job
 - **WHEN** "fixtures" costs 1 each and the plan is `add(FIXTURES.times(5))` with 902 calls to spend
-- **THEN** `estimate()` reads "5 calls · 902 remaining"
+- **THEN** `estimate()` reads "5 calls · 902 remaining · fits 180 times"
 
 #### Scenario: Several jobs
 - **WHEN** the plan adds `FIXTURES.times(5)` and `LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))` (2 each), with 902 to spend
@@ -30,11 +30,11 @@ Checked by: `JobsTest`
 
 #### Scenario: Once
 - **WHEN** "daily sync" costs 3 and the plan is `add(DAILY_SYNC)`
-- **THEN** `estimate()` reads "3 calls · 902 remaining"
+- **THEN** `estimate()` reads "3 calls · 902 remaining · fits 300 times"
 
 #### Scenario: How many more fit
-- **WHEN** the plan is one live match that has cost about 81 calls every 120 s, with 707 to spend
-- **THEN** `estimate()` has `cost` 81, `remaining` 707, `fits` true, `howMany` 8, and reads "about 81 calls · 707 remaining · fits 8 times"
+- **WHEN** the plan is one live match that has cost about 81 calls every 120 s, with 659 to spend
+- **THEN** `estimate()` has `cost` 81, `remaining` 659, `fits` true, `howMany` 8, and reads "about 81 calls · 659 remaining · fits 8 times"
 
 #### Scenario: Doesn't fit
 - **WHEN** the plan is `add(BACKFILL.times(1000))` at 1 each with 902 to spend
@@ -58,7 +58,7 @@ Checked by: `JobsTest`
 
 #### Scenario: Same answer
 - **WHEN** the app calls `steward.estimate(FIXTURES, 5, null)` and `steward.plan().add(FIXTURES.times(5)).estimate()`
-- **THEN** both read "5 calls · 902 remaining"
+- **THEN** both have cost 5, 902 remaining and fit; the old one reads "5 calls · 902 remaining"
 
 ## MODIFIED Requirements
 

@@ -2,14 +2,14 @@
 
 ## 1. Jobs in Steward
 
-- [ ] 1.1 `JobsTest`: times, every/over (count 60, rounded down, at least 1), once, refusals, the key ("every 120 s"), plans of one and several jobs, two allowances refused, confirmation
-- [ ] 1.2 `Job` record, `Action.Every`, sealed `Work` (Action and Job), `Action.times/every`
-- [ ] 1.3 `run`, `level`, `Plan.add` and `Plan.afterTheReset` take `Work`; learnt costs keyed by the job
-- [ ] 1.3b `steward.plan()` (allowance from the jobs), `Plan.estimate()` (same `Plan.Total`, one job reads as `estimate` did), `Plan.confirmation()` (same `Offer`)
-- [ ] 1.3c `Plan.Total` gains `remaining` and `howMany` ("fits 8 times"); `Level.howMany()` (`times()` deprecated); `JobsTest` "how many more fit", "doesn't fit"
-- [ ] 1.4 Old `(action, units, settings)` forms of `estimate`/`offer`/`room`/`run`/`level`, `Room`, `Level.times()`, `plan(resource)`, `Plan.add(action, units[, settings])`, `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()` deprecated, one line each, calling the new ones; `JobsTest` "same answer"
-- [ ] 1.5 Keep `Steward.java` ≤ 600 lines (`ClassSizeTest`); move code out rather than raise the limit
-- [ ] 1.6 Existing tests that use the old forms move to jobs (keep one deprecated-form test per method)
+- [x] 1.1 `JobsTest`: times, every/over (count 60, rounded down, at least 1), once, refusals, the key ("every 120 s"), plans of one and several jobs, two allowances refused, confirmation
+- [x] 1.2 `Job` record, `Action.Every`, sealed `Work` (Action and Job), `Action.times/every`
+- [x] 1.3 `run`, `level`, `Plan.add` and `Plan.afterTheReset` take `Work`; learnt costs keyed by the job
+- [x] 1.3b `steward.plan()` (allowance from the jobs), `Plan.estimate()` (same `Plan.Total`, one job reads as `estimate` did), `Plan.confirmation()` (same `Offer`)
+- [x] 1.3c `Plan.Total` gains `remaining` and `howMany` ("fits 8 times"); `Level.howMany()` (`times()` deprecated); `JobsTest` "how many more fit", "doesn't fit"
+- [x] 1.4 Old `(action, units, settings)` forms of `estimate`/`offer`/`room`/`run`/`level`, `Room`, `Level.times()`, `plan(resource)`, `Plan.add(action, units[, settings])`, `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()` deprecated, one line each, calling the new ones; `JobsTest` "same answer"
+- [x] 1.5 Keep `Steward.java` ≤ 600 lines (`ClassSizeTest`); move code out rather than raise the limit
+- [x] 1.6 `ActionsTest`, `OfferTest` and the rest keep the old forms (their coverage until 1.0); `JobsTest` covers jobs and plans; `LevelsTest` reads `howMany()`
 
 ## 2. Docs
 
