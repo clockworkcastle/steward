@@ -1,21 +1,11 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Declared allowances
-An app SHALL declare each outside API's allowance either as an `Allowance` bean or under `steward.allowances` in its
-configuration: its name, unit, period, reset and an optional reserve. An allowance in configuration SHALL be able to
-set every option a bean can, except a usage check that needs something from outside configuration (such as an API
-key kept in the app's database). A wrong value SHALL stop the app at start-up, naming the allowance and the setting.
-A name declared both ways SHALL stop the app at start-up, saying which.
+### Requirement: Every option in configuration
+An allowance under `steward.allowances` SHALL be able to set every option an `Allowance` bean can, with the same
+defaults, except a usage check that needs something from outside configuration (such as a key kept in the app's
+database). A wrong value SHALL stop the app at start-up, naming the setting and its choices.
 
-Checked by: `StewardTest`, `ConfiguredAllowancesTest`
-
-#### Scenario: A daily allowance
-- **WHEN** an app declares the Football Scores API with 1,000 calls a day and 50 kept spare
-- **THEN** it has 950 to spend until midnight UTC
-
-#### Scenario: In configuration
-- **WHEN** `steward.allowances.scores-api` has `limit: 1000`, `period: day`, `reserve: 50` and `headers: x-ratelimit`
-- **THEN** Steward keeps a "scores-api" allowance of 1,000 calls a day, 50 kept spare, read from `X-RateLimit-*`
+Checked by: `ConfiguredAllowancesTest`
 
 #### Scenario: Its own reset header
 - **WHEN** `left-header: x-calls-left`, `reset-header: x-calls-reset` and `reset-format: epoch-seconds`, and a
@@ -49,7 +39,3 @@ Checked by: `StewardTest`, `ConfiguredAllowancesTest`
 #### Scenario: A usage endpoint without headers
 - **WHEN** `usage-url` is set and `headers` is `none` (no own header names either)
 - **THEN** the app doesn't start, and the error says the usage endpoint is read with the allowance's headers
-
-#### Scenario: Declared twice
-- **WHEN** "scores-api" is both a bean and in `steward.allowances`
-- **THEN** the app doesn't start, and the error names "scores-api"

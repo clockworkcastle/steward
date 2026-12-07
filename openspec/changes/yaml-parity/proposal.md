@@ -38,8 +38,8 @@ Released as Steward 0.7.0 (freshness, on hold, moves to a later version).
 
 ### Modified Capabilities
 
-- `api-allowance`: "Declared allowances" – an allowance in configuration has every option a class has, except a
-  usage check that needs a key from outside configuration.
+- `api-allowance`: a new requirement, "Every option in configuration": an allowance in configuration has every option
+  a class has, except a usage check that needs a key from outside configuration.
 
 ## Impact
 
