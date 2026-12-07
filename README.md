@@ -635,13 +635,9 @@ steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls
 steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 remaining"
 ```
 
-- **Units** – how many: here 60 refreshes, spread over the run, not 60 calls at once.
-- **Settings label** – any text naming the settings the cost depends on, or `null`.
 - **The number** – your [estimated cost](#actions) × the units, until runs give an [actual cost](#actual-cost); then
   "about" and the average of recent runs. **"Up to"** – a ranged action, at its most.
 - **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
-
-For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
 
 #### How Many More Fit
 
@@ -680,10 +676,11 @@ steward.plan("scores-api")
 | # | Argument | What it is | Required |
 |---|---|---|---|
 | 1 | `action` | the [action](#actions), such as `LIVE_MATCH` | yes |
-| 2 | `units` | how many this time, such as 60 refreshes | yes |
-| 3 | `settings` | a label for the settings the cost depends on, such as `"refresh 120 s"`, or `null` | no (`add` without it) |
+| 2 | `units` | how many this time, such as 60 refreshes (spread over the run, not 60 calls at once) | yes |
+| 3 | `settings` | any text naming the settings the cost depends on, such as `"refresh 120 s"`, or `null`: actual costs are learnt per label | no (`add` without it) |
 
-`steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead.
+For a single cost with no action, `steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead:
+`steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
 
 #### Fields
 
