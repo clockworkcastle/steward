@@ -2,7 +2,7 @@
 
 ### Requirement: Jobs
 Work SHALL be passed to Steward as a job: an action with how many times (`times(n)`) or a frequency over a span
-(`every(d).over(span)`). An action on its own SHALL count as once. `run`, `room` and `level` SHALL take a job.
+(`every(d).over(span)`). An action on its own SHALL count as once. `run` and `level` SHALL take a job.
 
 Checked by: `JobsTest`
 
@@ -32,6 +32,14 @@ Checked by: `JobsTest`
 - **WHEN** "daily sync" costs 3 and the plan is `add(DAILY_SYNC)`
 - **THEN** `estimate()` reads "3 calls · 902 remaining"
 
+#### Scenario: How many more fit
+- **WHEN** the plan is one live match that has cost about 81 calls every 120 s, with 707 to spend
+- **THEN** `estimate()` has `cost` 81, `remaining` 707, `fits` true, `howMany` 8, and reads "about 81 calls · 707 remaining · fits 8 times"
+
+#### Scenario: Doesn't fit
+- **WHEN** the plan is `add(BACKFILL.times(1000))` at 1 each with 902 to spend
+- **THEN** `estimate()` has `fits` false and `howMany` 0, and reads "1000 calls needed, 902 remaining until it resets"
+
 #### Scenario: Asking the user
 - **WHEN** the plan adds `FIXTURES.times(5)` and is read with `confirmation()`
 - **THEN** it gives the same choices `offer()` gave for that work
@@ -41,7 +49,7 @@ Checked by: `JobsTest`
 - **THEN** the second is refused with an `IllegalArgumentException`
 
 ### Requirement: The old forms until 1.0
-`estimate`, `offer`, `room`, `run` and `level` with `(action, units, settings)`, `plan(resource)`,
+`estimate`, `offer`, `room` (and `Room`), `run` and `level` with `(action, units, settings)`, `Level.times()`, `plan(resource)`,
 `Plan.add(action, units[, settings])`, `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()` SHALL
 keep working, marked deprecated, giving the same result as the matching job or plan, with their settings text stored
 as given.

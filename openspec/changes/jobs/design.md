@@ -33,8 +33,12 @@ worked out for repeated work; old calls still compile until 1.0.
   resource is an `IllegalArgumentException`. Reading an empty plan is an `IllegalStateException`.
 - **`Plan.estimate()`** returns the same `Plan.Total` as `total()` did, and **`Plan.confirmation()`** the same `Offer`
   as `offer()` did, so only the method names move; the type names stay (out of scope).
+- **`Plan.Total` gains `remaining` and `howMany`** (the plan's cost against what's available, at the plan's lowest
+  priority; "about" for learnt costs, counted at the most for "up to"). `available` stays. `howMany` replaces
+  `steward.room`, whose name said nothing; `Level.times` becomes `howMany` so `times` only ever builds a job.
 - **One job's line keeps its wording:** a plan of one job reads as `steward.estimate` did ("5 calls · 902 remaining",
-  "up to 75 calls · …"); two or more read as a plan ("125 calls · fits · 777 to spare").
+  "up to 75 calls · …"); two or more read as a plan ("125 calls · fits · 777 to spare"). How many more fit is added when it is more than
+  1 ("· fits 8 times").
 - **Old forms** become one-line deprecated methods that build a `Job` with the settings string as its key and call the
   new ones. To stay under 600 lines, `likely`/`most` move behind `Learnt` (or into a small `Jobs` helper) rather than
   adding a line limit exception.

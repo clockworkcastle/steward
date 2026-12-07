@@ -26,12 +26,17 @@ repeated work makes the app do the sum itself (`2 * 60 * 60 / seconds`).
   ```
   `steward.plan()` takes its allowance from the jobs (jobs on different allowances are refused). `.estimate()` replaces
   `total()`; `.confirmation()` replaces `offer()`, matching the docs page Confirmation.
-- **Work itself takes a job:** `steward.run(job, work)`, `steward.room(job)`, `steward.level(job, bands)`.
+- **How many more fit is part of the estimate:** `estimate.howMany()` (8: "about 81 calls · 707 remaining · fits 8
+  times"), beside `cost()`, `remaining()` and `fits()`, the words Balance uses. When it doesn't fit, `fits()` is false,
+  `howMany()` 0, and the text says why and until when. `steward.room(...)` and `Room` are deprecated; `Level.times()`
+  becomes `Level.howMany()` (the old name deprecated).
+- **Work itself takes a job:** `steward.run(job, work)`, `steward.level(job, bands)`.
 - **Deprecated until 1.0, still working:** `steward.estimate(action, units, settings)`, `steward.offer(...)`,
-  `room`/`run`/`level` with `(action, units, settings)`, `plan(resource)`, `Plan.add(action, units[, settings])`,
+  `room` (and `Room`), `run`/`level` with `(action, units,
+  settings)`, `Level.times()`, `plan(resource)`, `Plan.add(action, units[, settings])`,
   `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()`. Their settings string is stored as before.
 - **Docs:** Actions gets a **Jobs** section, led by "the action is what one costs; the job is how many". Estimates becomes
-  **Plans** (building a plan and its `estimate()`); Confirmation stays its own page, starting from a plan. Every example uses `count` for how many (a comment says what's counted) and `seconds` for
+  **Plans** (building a plan; its `estimate()`, with how many more fit); Confirmation stays its own page, starting from a plan. Every example uses `count` for how many (a comment says what's counted) and `seconds` for
   a frequency; blocks showing several actions use literals with comments. Examples stay general.
 - **Quartermaster and the betting app** move to jobs and plans. The betting app's learnt costs start again once,
   because its stored settings text ("refresh 120 s") becomes the new key ("every 120 s").
