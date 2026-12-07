@@ -32,7 +32,8 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
 - **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
 - **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
-- **[Ask First](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
+- **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
+  whole won't fit.
 - **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
@@ -118,7 +119,7 @@ flowchart LR
   before it's sent and counted from the response.
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
   [pooled allowance](#pooled-allowances) each person's share.
-- **Before work** – what it will [cost](#estimates), whether it fits, what to [offer the person](#ask-first), and
+- **Before work** – what it will [cost](#estimates), whether it fits, whether to [check with the person](#confirmation), and
   [which calls it's made of](#what-work-calls).
 - **After work** – what runs [really cost](#learnt-costs), and each period as it ended.
 - **Watching** – [warnings](#warnings) when something doesn't add up or won't last, and how heavy your settings are
@@ -253,7 +254,7 @@ sends in [Usage Headers](#usage-headers).
 
 | In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
 |---|---|---|---|---|
-| `ask-above` | `askAbove()` | [ask the person](#ask-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 | `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | no | the name; "calls" |
@@ -592,7 +593,7 @@ You choose the unit: an item, a page, a refresh. Without `.stepByStep()`, an act
 before it starts unless its most fits.
 
 An action is a constant: declare it once, then pass it, with how many units this time, wherever that work comes up:
-[Estimates](#estimates), [Ask First](#ask-first), [Runs](#runs) (which teach [Learnt Costs](#learnt-costs)),
+[Estimates](#estimates), [Confirmation](#confirmation), [Runs](#runs) (which teach [Learnt Costs](#learnt-costs)),
 [Usage Level](#usage-level) and [What Work Calls](#what-work-calls). The calls inside are counted either way.
 
 #### Arguments
@@ -655,10 +656,11 @@ steward.plan("scores-api")
         .total().text();   // "309 calls · fits · 593 to spare"
 ```
 
-### Ask First
+### Confirmation
 
-Before costly work a person starts (a button, a page), ask them first, and offer something smaller if the whole job
-won't fit. Steward says whether to ask, why, and the choices; showing them is your app's job.
+Before costly work a person starts (a button, a page), whether to check with them first, like a "This will use about
+132 calls: go ahead?" dialog, and something smaller if the whole job won't fit. Steward says whether to ask, why, and
+the choices (`steward.offer(...)`); showing them is your app's job.
 
 ```java
 Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
