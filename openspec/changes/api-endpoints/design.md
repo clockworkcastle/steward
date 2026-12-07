@@ -20,13 +20,16 @@ keeps its API data in its own tables and works out by hand what's due and what i
 ## Decisions
 
 ### Endpoints
+- **The API is on an `Endpoints` bean**, not on `Steward`: `endpoints.read`, `endpoints.calls`, `endpoints.evict`,
+  `Endpoints.refetch` and `Endpoints.savedOnly`. Endpoints stay a separate, optional layer (they need Spring's jars),
+  and `Steward.java` stays within its 600 lines. Outside Spring Boot: `new Endpoints(steward, beansByName)`.
 - **The interface is the endpoint list.** In Spring Boot, Steward finds the registered HTTP service groups and adds
   its interceptor to each group's `RestClient` through Spring's group configurer; a group without an allowance of the
-  same name is left alone. Outside Spring Boot, `steward.endpoints(ScoresApi.class, api, values)` registers an
+  same name is left alone. Outside Spring Boot, `endpoints.register(ScoresApi.class, api, "scores-api")` registers an
   interface built by hand, with the values as suppliers.
 - **A call** is a method and its arguments (`fixtures(PL)`). Two methods on one path (extra markets, a bet window)
   are separate calls with separate fetch log entries: different work, different priorities.
-- **Method references, typed:** `steward.calls(ScoresApi::fixtures)` takes a serializable functional interface and
+- **Method references, typed:** `endpoints.calls(ScoresApi::fixtures)` takes a serializable functional interface and
   reads the method from it, as Spring Data's `TypedPropertyPath` does. Two overloads with the same number of
   parameters are refused at start-up, naming them.
 - **`after`** names a method of the same interface as a string (annotations can't hold method references), checked at
@@ -48,8 +51,9 @@ keeps its API data in its own tables and works out by hand what's due and what i
   `api_key`, `token`), which are never stored.
 - **`fresh-for` rules** by path, Spring's `PathPattern`, first match wins. A method with no rule is always due: its
   calls are counted but never skipped. Steward warns at start-up about a method with `@SaveWith` and no rule.
-- **`@SaveWith`**: a repository type (`saveAll` for a collection, `save` otherwise) or a bean method taking the
-  response and, optionally, the call's arguments. Order: the HTTP call (no transaction), then the save and the fetch
+- **`@SaveWith`**: SpEL with the response (`#response`) and the call's arguments by name, such as
+  `"@fixtureRepository.saveAll(#response)"` (a Spring Data repository) or `"@squadSaver.save(#id, #response)"`; one form
+  for every kind of store. Order: the HTTP call (no transaction), then the save and the fetch
   log in one short transaction (`TransactionTemplate`), so SQLite's single writer is never held across a call. A save
   that throws rolls back, logs nothing, and the call stays due; the exception reaches the caller.
 - **Any call of a `@SaveWith` method** saves and logs, whether from `run()`, `read` or the app's own code.
@@ -59,7 +63,7 @@ keeps its API data in its own tables and works out by hand what's due and what i
 - `read(method, args…, reader)` and `readWithInfo` check due (log age, `has`, `FreshnessPolicy`), fetch if due and
   affordable, then run the reader. Due but not affordable: with `stale-if-low` and saved data within it, the reader
   runs on the saved data (`stale()` true); else `Refused` with the usual reason.
-- `Steward.refetch` and `Steward.savedOnly` are ScopedValues, as `Steward.at` is. `evict` removes the log entry.
+- `Endpoints.refetch` and `Endpoints.savedOnly` are ScopedValues, as `Steward.at` is. `evict` removes the log entry.
 - `FreshnessPolicy` is an optional bean: given the method and arguments, it returns a freshness or null (use the rule).
 
 ### Plans
@@ -68,7 +72,7 @@ keeps its API data in its own tables and works out by hand what's due and what i
 - `run()`: checks the plan as `estimate()` does, then makes each due call through the interface (so savers run), in
   `after` order, re-listing values after the call they depend on. All-or-nothing unless the endpoint is
   `@StepByStep`, which stops where the allowance can't take the next call and says so.
-- `forEach(items).times(n)` on `steward.calls(...)`: a call per item, n times each (bet windows: games × windows).
+- `forEach(param, items).times(n)` on `endpoints.calls(...)`: a call per item, n times each (bet windows: games × windows).
 
 ## Risks / Trade-offs
 
@@ -76,8 +80,8 @@ keeps its API data in its own tables and works out by hand what's due and what i
 - **The fetch log and the app's data drifting** (an in-memory cache with `store: database`) → documented pairing, and `has`.
 - **Only HTTP service interfaces get endpoints** → other clients keep the core (`Action`, `Calls`, `spend`); Dropwizard
   apps use Spring's jars for that API's client.
-- **Steward.java's 600-line limit** → endpoints live in their own classes (`Endpoints`, `FetchLog`, `Reads`), reached
-  from a few one-line methods on `Steward`.
+- **Steward.java's 600-line limit** → endpoints live in their own classes (`Endpoint`, `Endpoints`, `EndpointCalls`), with
+  the fetch log in `AllowanceStore` (default methods, so custom stores keep compiling).
 
 ## Migration
 

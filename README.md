@@ -33,6 +33,8 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
   whole won't fit.
 - **[Calls](#calls)** – the calls behind a cost, which are due now, and in what order.
+- **[Endpoints](#endpoints)** – an API described once, as a Spring HTTP interface: every call known, estimates
+  worked out, responses saved with the fetch.
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
@@ -159,13 +161,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.11.0</version>
+  <version>0.12.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.11.0` tag.
+1. **Clone** – this repo, and check out the `v0.12.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -898,10 +900,204 @@ To know whether an allowance will last the period, `steward.forecast("scores-api
 rate spent so far (`runsOutAt`, null when it lasts or it's too early to tell) and what the period would spend in all.
 The same shows as a [warning](#warnings) once it's heading for empty.
 
+## Endpoints
+
+Describe an API once, as a Spring HTTP service interface, and Steward knows every call your app can make: which are
+due, what they'll cost and whether they fit. Estimates then need no counts or costs from you, and "fetched" and
+"saved" stay in step, wherever you keep the data.
+
+```java
+@HttpExchange
+public interface ScoresApi {
+
+    @GetExchange("/fixtures/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
+    @SaveWith("@fixtures.saveAll(#response)")                           // where the response goes
+    List<Fixture> fixtures(@PathVariable String league);
+}
+```
+
+```java
+@Configuration(proxyBeanMethods = false)
+@ImportHttpServices(group = "scores-api", types = ScoresApi.class)     // the group's name is the allowance's
+class ApiConfig { }
+```
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      fetch:
+        - path: /fixtures/**
+          fresh-for: 6h
+```
+
+Your code calls `scoresApi.fixtures("PL")` as usual: Steward checks and counts it, hands the response to the saver,
+and notes when it was fetched. The `Endpoints` bean then reads, and plans take its calls:
+
+```java
+endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));   // fetches first only if due
+steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           // "2 calls · 902 remaining · fits 451 times"
+```
+
+Endpoints need Spring's `spring-web`, `spring-expression` and `spring-tx` jars. In Spring Boot they set themselves up;
+in any other Java app, build the client with `HttpServiceProxyFactory` and hand it over:
+`ScoresApi api = endpoints.register(ScoresApi.class, client, "scores-api")`, with
+`new Endpoints(steward, Map.of("settings", settings, "fixtures", repository))` for the beans its expressions name.
+
+### Each Call's Values
+
+Where each parameter's values come from, as expressions over your beans, read each time they're needed, so a changed
+setting changes the calls:
+
+```java
+@GetExchange("/teams/{id}/squad")
+@ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
+         atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+@StepByStep                                                           // a plan may make some, in order
+Squad squad(@PathVariable long id);
+
+@GetExchange("/results/{league}")
+@ForEach(param = "league", values = "@settings.leagues()")
+@Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+@At(Priority.OPTIONAL)
+Results results(@PathVariable String league, @RequestParam int page);
+
+@GetExchange("/odds/{event}")
+@With(param = "markets", value = "@settings.markets()")              // the same for every call
+@Cost("#markets.size() * #regions.size()")                           // known before the call
+EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+```
+
+- **Not known yet** – with no values yet, `atMost` is counted, as "up to 92 calls"; a plan makes the `after` call
+  first, then lists the real values.
+- **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
+  count is learnt.
+- **Costs** – `@Cost` when you know it before the call; otherwise learnt from the API's headers (1 until then). The
+  headers are read after every call either way, and Steward warns when they disagree with `@Cost`.
+
+### When It's Due
+
+A call is due when it's never been fetched, when it was fetched longer ago than its path's `fresh-for`, or when its
+`has` check says the data is gone. A path with no rule is always due. Freshness that needs logic, such as "a past
+season never changes", is a `FreshnessPolicy` bean, asked before the rules.
+
+### Keeping The Data
+
+Steward never keeps or maps your data: `@SaveWith` hands each response to your code, then notes the fetch, in one
+short transaction after the call. A save that fails notes nothing, so the call stays due. Keep it however suits you:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### Table Rows
+
+Spring Data JDBC maps it to your table, so you can query it:
+
+```java
+@Table("fixture")
+public record Fixture(@Id long id, String league, String home, String away, Instant kickoff) { }
+
+public interface FixtureRepository extends ListCrudRepository<Fixture, Long> {
+    List<Fixture> findByLeague(String league);
+}
+
+@SaveWith("@fixtureRepository.saveAll(#response)")
+```
+
+#### In-Memory Cache
+
+Spring's cache (Caffeine, say), with `has` so a restart that empties it makes the calls due again:
+
+```java
+@SaveWith(value = "@fixtureCache.put(#league, #response)", has = "@fixtureCache.has(#league)")
+```
+
+#### Anything Else
+
+A file, Redis, another service: any bean method that takes the response.
+
+```java
+@SaveWith("@fixtureFiles.write(#league, #response)")
+```
+
+<!-- /tabs -->
+
+Steward's note of what was fetched and your data should last as long as each other: data in tables with
+`steward.store: database`, data in memory with `steward.store: memory`, or a `has` check.
+
+### Reading
+
+`endpoints.read(...)` fetches first only when the call is due and affordable, then runs your reader:
+
+```java
+List<Fixture> pl = endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+
+Endpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+r.age();       // 2h: "updated 2 hours ago"
+r.fetched();   // whether it called the API just now
+r.stale();     // older than fresh-for, because the allowance was low
+```
+
+| To | Write |
+|---|---|
+| fetch whatever its age (a Refresh button) | `Endpoints.refetch(() -> …)` |
+| never fetch (offline, or saving calls) | `Endpoints.savedOnly(() -> …)` |
+| make it due now (you know it changed) | `endpoints.evict(ScoresApi::fixtures, "PL")` |
+| a different freshness this time (match day) | `endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), reader)` |
+
+When only the reserve is left, a due read uses what's saved, up to `stale-if-low` old, rather than refusing.
+
+### Plans From Endpoints
+
+`endpoints.calls(...)` is work a [plan](#plans) takes: every call, the due ones counted.
+
+```java
+Plan refresh = steward.plan()
+        .add(endpoints.calls(ScoresApi::fixtures))
+        .add(endpoints.calls(ScoresApi::squad));
+
+refresh.estimate().text();         // "16 calls · fits · 886 to spare"
+refresh.all().estimate().text();   // "47 calls · fits · 855 to spare": from fresh, for a settings page
+refresh.breakdown();               // each call, due or "fetched 2 h ago"
+refresh.due();                     // the due calls, for code that makes them itself
+refresh.run();                     // makes each due call, saved and noted; the after ones last
+
+endpoints.calls(OddsApi::betWindow).forEach("event", followed).times(3);   // a call per game, 3 windows each
+```
+
+`run()` makes all of them or none, unless every endpoint is `@StepByStep`, which stops where the allowance can't take
+the next call and says why.
+
+Steward warns about calls through the group's client that aren't any of its interface's methods, and about a call
+made again and again while it's fresh: "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where
+it's saved".
+
+### Annotations
+
+| Annotation | What it sets | Required | Default |
+|---|---|---|---|
+| `@At(priority)` | the [priority](#priorities) its calls run at | no | `NORMAL` |
+| `@Cost("…")` | what one call costs: a number, or an expression over its arguments | no | learnt; 1 until then |
+| `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
+| `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
+| `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
+| `@StepByStep` | a plan may make some of its calls, in order | no | all or none |
+| `@With(param, value)` | a parameter the same for every call | no | none |
+
+### Options
+
+| In `application.yaml` | In a class | What it sets | Required | Default |
+|---|---|---|---|---|
+| `fetch` (`path`, `fresh-for`) | `freshFor()` | when a call is due again, by path, first match wins; a duration or `forever` | no | none: always due |
+| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due read may use | no | never |
+
 ## Caching
 
 The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it serves never reaches
 Steward or the API, so it costs nothing.
+
+With [endpoints](#endpoints), Steward already skips calls that are still fresh and hands each response to your saver;
+this page is for calls made any other way.
 
 ```mermaid
 flowchart LR
@@ -1172,6 +1368,8 @@ Steward makes its tables itself at start-up, if they aren't there:
 - **`steward_run`** – what each run of an action cost, for the actual cost.
 - **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
 - **`steward_period`** – each period as it ended (spent, refused, when it ran out), for the "keeps running out" warning.
+- **`steward_fetch`** – when each [endpoint](#endpoints) call was last fetched and saved, so it's due again only after
+  its `fresh-for` (the call as "ScoresApi.fixtures(PL)", never with an API key).
 
 They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,

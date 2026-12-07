@@ -56,6 +56,23 @@ public interface AllowanceStore {
         return List.of();
     }
 
+    /** When an endpoint's call was last fetched and saved, and in how many pages (Endpoints). */
+    record FetchRow(Instant fetchedAt, int pages) {
+    }
+
+    /** When a call ("ScoresApi.fixtures(PL)") was last fetched and saved (default: not kept, so always due). */
+    default Optional<FetchRow> readFetch(String resource, String call) {
+        return Optional.empty();
+    }
+
+    /** Notes a call as fetched and saved (default: not kept). */
+    default void writeFetch(String resource, String call, FetchRow row) {
+    }
+
+    /** Forgets a call's fetch, so it's due (default: nothing kept). */
+    default void evictFetch(String resource, String call) {
+    }
+
     /** Whether what's spent survives a restart (memory: no, so Steward is careful until the API says its count). */
     default boolean keepsAcrossRestarts() {
         return true;

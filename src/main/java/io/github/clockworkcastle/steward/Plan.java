@@ -45,6 +45,8 @@ public final class Plan {
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    private final List<EndpointCalls> endpointWork = new ArrayList<>();   // what run() makes
+    private String other;                                                 // a piece of work run() can't make (null: none)
     private String resource;
     private boolean all;
 
@@ -70,6 +72,11 @@ public final class Plan {
     }
 
     private Plan put(Work work, boolean afterTheReset) {
+        if (work instanceof EndpointCalls ec && !afterTheReset) {
+            endpointWork.add(ec);
+        } else if (other == null) {
+            other = work instanceof Calls c ? c.action().name() : work.job().action().name();
+        }
         if (work instanceof Calls c) {
             List<Calls.Call> calls = c.calls();             // read once: an estimate and a confirmation count the same
             return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset,
@@ -89,6 +96,51 @@ public final class Plan {
         }
         entries.add(new Entry(action, due, all, settings, afterTheReset, calls));
         return this;
+    }
+
+    /** The endpoint calls due now (Endpoints), for an app that makes them itself: {@code for (Call c : plan.due()) …}. */
+    public List<Endpoints.Call> due() {
+        return endpointWork.stream().flatMap(ec -> ec.due().stream()).toList();
+    }
+
+    /**
+     * Makes the plan's due endpoint calls (Endpoints), each saved by its @SaveWith and logged: checked first as
+     * estimate() is; all or none, unless every endpoint is @StepByStep, which stops where the allowance can't take the
+     * next call and says so. A call whose @ForEach waits on another (after) is listed once that one has run.
+     * Gives how many calls it made, what they spent, and why it stopped (null: it didn't).
+     */
+    public Steward.Ran<Integer> run() {
+        if (other != null) {
+            throw new IllegalStateException("run() makes endpoint calls only; " + other + " isn't one (run it with steward.run)");
+        }
+        Total t = estimate();
+        boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(ec -> ec.e.stepByStep);
+        if (!t.fits() && !cut) {
+            return new Steward.Ran<>(0, 0, "Not run: " + t.text());
+        }
+        List<EndpointCalls> ordered = new ArrayList<>(endpointWork.stream().filter(ec -> !waits(ec)).toList());
+        ordered.addAll(endpointWork.stream().filter(this::waits).toList());
+        long before = steward.balance(resource()).spent();
+        int made = 0;
+        String stopped = null;
+        work:
+        for (EndpointCalls ec : ordered) {
+            for (Object[] args : ec.dueArgs()) {
+                try {
+                    ec.fetch(args);
+                    made++;
+                } catch (Steward.Refused low) {
+                    stopped = "Stopped: " + low.getMessage();
+                    break work;
+                }
+            }
+        }
+        return new Steward.Ran<>(made, Math.max(0, steward.balance(resource()).spent() - before), stopped);
+    }
+
+    /** Whether an endpoint's calls wait on another endpoint in this plan (its @ForEach after). */
+    private boolean waits(EndpointCalls ec) {
+        return ec.e.after != null && endpointWork.stream().anyMatch(o -> o.e.api == ec.e.api && o.e.method().equals(ec.e.after));
     }
 
     /** @deprecated use add(action.times(units)) (until 1.0) */

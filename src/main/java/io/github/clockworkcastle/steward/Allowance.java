@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.Map;
 
 /**
  * A limited API's allowance, as a bean of the app's: its calls or credits. How many a period gives, how many to keep
@@ -34,6 +35,19 @@ public interface Allowance {
     /** Kept spare: only essential calls may spend it (e.g. 50 for what a decision depends on). */
     default long reserve() {
         return 0;
+    }
+
+    /**
+     * When an endpoint's calls are due again, by path pattern, first match wins: "/fixtures/**" fresh for 6 hours
+     * (Endpoints). Default: none, so every call is due.
+     */
+    default Map<String, Duration> freshFor() {
+        return Map.of();
+    }
+
+    /** When only the reserve is left, a due read uses what's saved up to this old rather than refusing (default: never). */
+    default Duration staleIfLow() {
+        return null;
     }
 
     /** Optional calls stop once less than this share of the limit is left (default 0.3: 30%). */

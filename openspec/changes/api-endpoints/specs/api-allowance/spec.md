@@ -2,7 +2,7 @@
 
 ### Requirement: Endpoints from HTTP interfaces
 An HTTP service interface registered in a group named like an allowance SHALL be that allowance's endpoints: its
-calls checked, paced and counted as any `RestClient` call is. Outside Spring Boot, `steward.endpoints(...)` SHALL
+calls checked, paced and counted as any `RestClient` call is. Outside Spring Boot, `endpoints.register(...)` SHALL
 register one built by hand.
 
 Checked by: `EndpointsTest`
@@ -16,8 +16,8 @@ Checked by: `EndpointsTest`
 - **THEN** Steward leaves its client alone
 
 #### Scenario: By hand
-- **WHEN** a plain Java app builds `ScoresApi` with `HttpServiceProxyFactory` and calls `steward.endpoints(ScoresApi.class, api, values)`
-- **THEN** `steward.calls(ScoresApi::fixtures)` lists its calls as in Spring Boot
+- **WHEN** a plain Java app builds `ScoresApi` with `HttpServiceProxyFactory` and calls `endpoints.register(ScoresApi.class, api, "scores-api")`
+- **THEN** `endpoints.calls(ScoresApi::fixtures)` lists its calls as in Spring Boot
 
 ### Requirement: Each call's values
 `@ForEach(param, values)` SHALL make one call per value, and `@With(param, value)` SHALL fill a parameter the same for
@@ -63,7 +63,7 @@ Checked by: `EndpointsTest`
 
 #### Scenario: Learnt
 - **WHEN** 3 fetches of `results(PL)` took 3, 3 and 4 pages
-- **THEN** its estimate reads "about 3 calls", not "up to 5 calls"
+- **THEN** its estimate reads "4 calls" (the average, rounded up), not "up to 5 calls"
 
 ### Requirement: A call's cost
 A call SHALL cost its `@Cost` (a number, or an expression over its arguments), else what its endpoint has been learnt
@@ -109,7 +109,7 @@ transaction after the HTTP call; a save that fails SHALL log nothing and leave t
 Checked by: `FetchLogTest`
 
 #### Scenario: Saved
-- **WHEN** `fixtures("PL")` has `@SaveWith(FixtureRepository.class)` and returns 10 fixtures
+- **WHEN** `fixtures("PL")` has `@SaveWith("@fixtureRepository.saveAll(#response)")` and returns 10 fixtures
 - **THEN** the repository saves all 10 and the fetch is logged
 
 #### Scenario: Save fails
@@ -121,7 +121,7 @@ Checked by: `FetchLogTest`
 - **THEN** it's saved and logged as in a plan
 
 ### Requirement: Reads
-`steward.read(method, args, reader)` SHALL fetch first only when the call is due and affordable, then run the reader;
+`endpoints.read(method, args, reader)` SHALL fetch first only when the call is due and affordable, then run the reader;
 when it's due but only the reserve is left, it SHALL run the reader on the saved data within `stale-if-low`, else refuse.
 
 Checked by: `ReadsTest`
@@ -139,17 +139,17 @@ Checked by: `ReadsTest`
 - **THEN** the reader runs with no call, and `readWithInfo` says `stale()` true and `age()` 8h
 
 ### Requirement: Overriding due
-Inside `Steward.refetch` a read SHALL fetch whatever its age; inside `Steward.savedOnly` it SHALL never fetch;
-`steward.evict(method, args)` SHALL make a call due; a read's own freshness and a `FreshnessPolicy` SHALL replace the rule.
+Inside `Endpoints.refetch` a read SHALL fetch whatever its age; inside `Endpoints.savedOnly` it SHALL never fetch;
+`endpoints.evict(method, args)` SHALL make a call due; a read's own freshness and a `FreshnessPolicy` SHALL replace the rule.
 
 Checked by: `ReadsTest`
 
 #### Scenario: A Refresh button
-- **WHEN** PL was fetched 10 minutes ago and a read runs inside `Steward.refetch`
+- **WHEN** PL was fetched 10 minutes ago and a read runs inside `Endpoints.refetch`
 - **THEN** PL is fetched, saved and logged
 
 #### Scenario: Offline
-- **WHEN** ELC is due and a read runs inside `Steward.savedOnly`
+- **WHEN** ELC is due and a read runs inside `Endpoints.savedOnly`
 - **THEN** no call is made and the reader runs on what's saved
 
 #### Scenario: Match day
@@ -157,8 +157,8 @@ Checked by: `ReadsTest`
 - **THEN** PL is due
 
 ### Requirement: Plans from endpoints
-`steward.calls(method)` SHALL be work a plan takes: its due calls counted (all of them after `all()`), listed by
-`breakdown()` with each call's state, and returned by `due()`; `forEach(items).times(n)` SHALL be n calls per item.
+`endpoints.calls(method)` SHALL be work a plan takes: its due calls counted (all of them after `all()`), listed by
+`breakdown()` with each call's state, and returned by `due()`; `forEach(param, items).times(n)` SHALL be n calls per item.
 
 Checked by: `EndpointPlansTest`
 
@@ -172,7 +172,7 @@ Checked by: `EndpointPlansTest`
 
 #### Scenario: Bet windows
 - **WHEN** 2 games are followed, with 3 windows each, and a window costs 4 credits
-- **THEN** `calls(OddsApi::betWindow).forEach(games).times(3)` is 6 calls, "24 credits"
+- **THEN** `calls(OddsApi::betWindow).forEach("eventId", games).times(3)` is 6 calls, "24 credits"
 
 ### Requirement: Running a plan
 `plan.run()` SHALL check the plan as `estimate()` does, then make each due call through the interface (so its saver

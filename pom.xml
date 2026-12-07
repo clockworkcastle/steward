@@ -8,7 +8,7 @@
   -->
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.11.0</version>
+  <version>0.12.0</version>
   <name>Steward</name>
   <description>Keeps your app within its API allowances</description>
   <packaging>jar</packaging>
@@ -46,6 +46,18 @@
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-web</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- endpoints (Endpoints, 0.12): expressions in @ForEach, @With, @Cost, @SaveWith, and saving with the fetch in one
+         transaction: only for apps that describe an API as a Spring HTTP service interface -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-expression</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-tx</artifactId>
       <optional>true</optional>
     </dependency>
     <!-- who a call is for, from the signed-in user (StewardUserFilter, 0.5): only for servlet web apps -->
@@ -90,4 +102,17 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- parameter names in tests' HTTP interfaces (@PathVariable without a name), as Spring Boot apps compile -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

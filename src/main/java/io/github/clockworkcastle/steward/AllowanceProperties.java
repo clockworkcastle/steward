@@ -1,6 +1,7 @@
 package io.github.clockworkcastle.steward;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * An allowance in the app's configuration, under {@code steward.allowances.<name>}: no class needed. Only
@@ -27,6 +28,10 @@ import java.time.Duration;
  *       mode: pooled             # one allowance for everyone (default: individual)
  *       per-user-limit: 50       # pooled: each person's ceiling ...
  *       per-user-period: day     # ... a day (default: the allowance's period)
+ *       fetch:                   # endpoints (Endpoints): when a call is due again, by path, first match wins
+ *         - path: /fixtures/**
+ *           fresh-for: 6h        # a duration, or forever
+ *       stale-if-low: 24h        # only the reserve left: a due read uses what's saved up to this old
  * </pre>
  */
 public record AllowanceProperties(String label, String unit, Long limit, Allowance.Period period, Long reserve,
@@ -34,5 +39,10 @@ public record AllowanceProperties(String label, String unit, Long limit, Allowan
                                   String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
                                   Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod,
                                   String resetHeader, String resetFormat, Duration paceWait, Integer usedUpStatus,
-                                  Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader) {
+                                  Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader,
+                                  List<FetchRule> fetch, Duration staleIfLow) {
+
+    /** When an endpoint's calls are due again: a path pattern, fresh for a duration ("6h") or "forever". */
+    public record FetchRule(String path, String freshFor) {
+    }
 }

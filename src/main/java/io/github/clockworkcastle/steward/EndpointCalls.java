@@ -1,0 +1,123 @@
+package io.github.clockworkcastle.steward;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * An endpoint's calls, as work a plan takes: one per value of its @ForEach (or per item given), each due or not. A plan
+ * counts the due ones (all after plan.all()), lists them in its breakdown, and makes them in plan.run().
+ * <pre>
+ * steward.plan().add(endpoints.calls(ScoresApi::fixtures)).add(endpoints.calls(ScoresApi::squad)).estimate();
+ * endpoints.calls(OddsApi::betWindow).forEach("eventId", followed).times(3);   // 3 windows a game
+ * </pre>
+ * Its cost is the endpoint's (its @Cost, or learnt), "up to" while its values aren't known yet, its pages aren't
+ * learnt, or it's @StepByStep.
+ */
+public final class EndpointCalls implements Calls {
+
+    private final Endpoints endpoints;
+    final Endpoint e;
+    private final String param;
+    private final Collection<?> items;
+    private final int times;
+
+    EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times) {
+        this.endpoints = endpoints;
+        this.e = e;
+        this.param = param;
+        this.items = items;
+        this.times = times;
+    }
+
+    /** One call per item for this parameter, instead of the endpoint's @ForEach: {@code forEach("eventId", followed)}. */
+    public EndpointCalls forEach(String param, Collection<?> items) {
+        e.index(param, "forEach");
+        return new EndpointCalls(endpoints, e, param, List.copyOf(items), times);
+    }
+
+    /** Each call this many times: a bet window's call per game, 3 windows each. */
+    public EndpointCalls times(int n) {
+        if (n < 0) {
+            throw new IllegalArgumentException(e.name + ": times can't be negative (" + n + ")");
+        }
+        return new EndpointCalls(endpoints, e, param, items, n);
+    }
+
+    @Override
+    public Action action() {
+        List<Object[]> all = args();
+        Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
+        Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, first))).at(e.priority);
+        boolean unknown = all.isEmpty() && e.atMost != null;
+        boolean pagesGuessed = e.pages() && all.stream().anyMatch(x -> !endpoints.pagesLearnt(e, x));
+        return unknown || pagesGuessed || e.stepByStep ? a.ranged() : a;
+    }
+
+    @Override
+    public List<Call> calls() {
+        List<Object[]> all = args();
+        List<Call> out = new ArrayList<>();
+        if (all.isEmpty() && e.atMost != null) {
+            long most = endpoints.atMost(e);
+            String why = e.after != null ? "list known after " + e.after : "list not known yet";
+            for (long i = 1; i <= most; i++) {
+                out.add(new Call(e.name + " (up to " + most + ", " + why + ")", null, null, true));
+            }
+            return out;
+        }
+        for (Object[] a : all) {
+            Endpoints.State s = endpoints.state(e, a, null);
+            long pages = endpoints.pages(e, a);
+            for (long p = 1; p <= pages; p++) {
+                out.add(new Call(e.key(a) + (pages > 1 ? " page " + p : ""), null, null, s.due(), s.due() ? null : s.why()));
+            }
+        }
+        return out;
+    }
+
+    /** The due calls now, by name and arguments: for an app that makes them itself. */
+    List<Endpoints.Call> due() {
+        return dueArgs().stream().map(a -> new Endpoints.Call(e.name, e.argMap(a))).toList();
+    }
+
+    /** The due calls' arguments, listed now (so after the call they depend on has run, its values are known). */
+    List<Object[]> dueArgs() {
+        return args().stream().filter(a -> endpoints.state(e, a, null).due()).toList();
+    }
+
+    /** Makes one call as Steward does: pages looped, the response saved, the fetch logged. */
+    void fetch(Object[] args) {
+        endpoints.fetch(e, args);
+    }
+
+    /** Each call's arguments: the endpoint's @With filled, one per value (or item), each {@code times} times. */
+    private List<Object[]> args() {
+        int index;
+        Collection<?> values;
+        if (param != null) {
+            index = e.index(param, "forEach");
+            values = items;
+        } else if (e.forEachIndex >= 0) {
+            index = e.forEachIndex;
+            values = endpoints.values(e);
+        } else {
+            index = -1;
+            values = java.util.Collections.singletonList(null);
+        }
+        List<Object[]> out = new ArrayList<>();
+        for (Object v : values) {
+            for (int t = 0; t < times; t++) {
+                Object[] a = endpoints.withs(e);
+                if (index >= 0) {
+                    a[index] = v;
+                }
+                if (e.pages()) {
+                    a[e.pageIndex] = 1;
+                }
+                out.add(a);
+            }
+        }
+        return out;
+    }
+}

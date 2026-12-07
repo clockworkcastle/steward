@@ -123,6 +123,56 @@ public class StewardAutoConfiguration {
         }
     }
 
+    /**
+     * Endpoints (0.12), in an app with Spring's HTTP service clients: each HTTP service group named like an allowance
+     * is counted for it, its interfaces' clients are Steward's (calls saved and logged), and every endpoint is checked
+     * once the app's beans are ready.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = {"org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer",
+            "org.springframework.expression.spel.standard.SpelExpressionParser",
+            "org.springframework.transaction.support.TransactionOperations"})
+    static class HttpEndpoints {
+
+        @Bean
+        @ConditionalOnMissingBean
+        Endpoints stewardEndpoints(Steward steward, org.springframework.beans.factory.BeanFactory beans,
+                                   ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactions,
+                                   ObjectProvider<FreshnessPolicy> policy) {
+            var tm = transactions.getIfUnique();
+            Endpoints e = new Endpoints(steward, new org.springframework.context.expression.BeanFactoryResolver(beans),
+                    tm == null ? org.springframework.transaction.support.TransactionOperations.withoutTransaction()
+                            : new org.springframework.transaction.support.TransactionTemplate(tm));
+            policy.ifAvailable(e::use);
+            return e;
+        }
+
+        @Bean
+        org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer stewardHttpServiceGroups(ObjectProvider<Endpoints> endpoints) {
+            return groups -> groups.forEachClient((group, builder) ->
+                    endpoints.getObject().configureGroup(group.name(), group.httpServiceTypes(), builder));
+        }
+
+        @Bean
+        static org.springframework.beans.factory.config.BeanPostProcessor stewardEndpointClients(ObjectProvider<Endpoints> endpoints) {
+            return new org.springframework.beans.factory.config.BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String name) {
+                    if (!java.lang.reflect.Proxy.isProxyClass(bean.getClass())
+                            || java.util.Arrays.stream(bean.getClass().getInterfaces()).noneMatch(Endpoint::isApi)) {
+                        return bean;
+                    }
+                    return endpoints.getObject().wrapIfEndpoint(bean);
+                }
+            };
+        }
+
+        @Bean
+        org.springframework.beans.factory.SmartInitializingSingleton stewardEndpointChecks(ObjectProvider<Endpoints> endpoints) {
+            return () -> endpoints.getObject().check();
+        }
+    }
+
     /** /actuator/steward, in an app with Spring Boot Actuator (the app decides whether to expose it). */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")

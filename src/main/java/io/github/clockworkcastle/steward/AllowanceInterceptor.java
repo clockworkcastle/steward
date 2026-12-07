@@ -38,6 +38,7 @@ public class AllowanceInterceptor implements ClientHttpRequestInterceptor {
 
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+        long cost = Declared.cost(this.cost);   // an endpoint's own (@Cost, or learnt), else this
         steward.check(resource, cost);   // at Steward.priority(): refused before anything's sent
         steward.pace(resource);          // waits for a free slot, if the API has a speed limit too
         ClientHttpResponse response = execution.execute(request, body);

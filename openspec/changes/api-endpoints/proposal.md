@@ -26,14 +26,14 @@ step. Where the data is kept (table rows, a cache, JSON, anything) stays the app
 - **`@SaveWith`**: after a successful response Steward hands it to the app's saver (a Spring Data repository, or a
   bean method), then logs the fetch, together. A failed save logs nothing and leaves the call due. An optional `has`
   check says whether the saved data is still there. Steward never maps or stores the data itself.
-- **Reading:** `steward.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"))` fetches first only if due,
+- **Reading:** `endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"))` fetches first only if due,
   then runs the app's reader; `readWithInfo` also gives the age and whether it fetched or is stale. Overrides:
-  `Steward.refetch(...)`, `Steward.savedOnly(...)`, `steward.evict(...)`, a freshness for one read, a
+  `Endpoints.refetch(...)`, `Endpoints.savedOnly(...)`, `endpoints.evict(...)`, a freshness for one read, a
   `FreshnessPolicy` bean. `stale-if-low`: when only the reserve is left, a due read uses the saved data.
-- **Plans from endpoints:** `steward.plan().add(steward.calls(ScoresApi::fixtures))`: every call, the due ones
+- **Plans from endpoints:** `steward.plan().add(endpoints.calls(ScoresApi::fixtures))`: every call, the due ones
   counted (all with `all()`); `estimate()`, `breakdown()` and `confirmation()` as now; `due()` lists the due calls;
   `run()` fetches and saves each due one, in `after` order. `@StepByStep` lets a run or What Fits cut an endpoint's
-  calls in order. Repeated work keeps `every(...).over(...)`; `forEach(items).times(n)` for a call repeated per item.
+  calls in order. Repeated work keeps `every(...).over(...)`; `forEach(param, items).times(n)` for a call repeated per item.
 - **Warnings:** a call through the client that isn't any interface method; a not-due endpoint called directly again
   and again; a `@Cost` that disagrees with the API's headers.
 - **Docs:** a usage section for endpoints, with the data kept three ways (table rows with Spring Data JDBC, an

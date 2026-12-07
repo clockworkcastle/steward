@@ -40,7 +40,8 @@ class StewardBoundaryTest {
     /** The classes that are only for Spring apps: the rest is the core, which any Java app can use. */
     static final List<String> SPRING_ONLY = List.of("AllowanceInterceptor.java", "StewardGuard.java", "AllowanceRepository.java",
             "AllowanceProperties.java", "ConfiguredAllowance.java", "RefusedAdvice.java", "SpendsPostProcessor.java",
-            "StewardAutoConfiguration.java", "StewardEndpoint.java", "StewardMetrics.java", "StewardUserFilter.java");
+            "StewardAutoConfiguration.java", "StewardEndpoint.java", "StewardMetrics.java", "StewardUserFilter.java",
+            "Endpoint.java", "Endpoints.java");   // endpoints (0.12) need Spring's HTTP interfaces, SpEL and transactions
 
     @Test
     void theCoreUsesNothingOfSpringOrMicrometer() throws IOException {

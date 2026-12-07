@@ -83,6 +83,25 @@ public class JdbcAllowanceStore implements AllowanceStore {
     }
 
     @Override
+    public Optional<FetchRow> readFetch(String api, String call) {
+        return query("SELECT fetched_at, pages FROM steward_fetch WHERE api = ? AND request = ?",
+                rs -> new FetchRow(time(rs.getString(1)), rs.getInt(2)), api, call).stream().filter(r -> r.fetchedAt() != null).findFirst();
+    }
+
+    @Override
+    public void writeFetch(String api, String call, FetchRow r) {
+        int changed = update("UPDATE steward_fetch SET fetched_at = ?, pages = ? WHERE api = ? AND request = ?", text(r.fetchedAt()), r.pages(), api, call);
+        if (changed == 0) {
+            update("INSERT INTO steward_fetch (api, request, fetched_at, pages) VALUES (?, ?, ?, ?)", api, call, text(r.fetchedAt()), r.pages());
+        }
+    }
+
+    @Override
+    public void evictFetch(String api, String call) {
+        update("DELETE FROM steward_fetch WHERE api = ? AND request = ?", api, call);
+    }
+
+    @Override
     public Optional<ShareRow> readShare(String api, String who) {
         return query("SELECT spent, resets_at FROM steward_share WHERE api = ? AND who = ?",
                 rs -> new ShareRow(rs.getLong(1), time(rs.getString(2))), api, who).stream().findFirst();

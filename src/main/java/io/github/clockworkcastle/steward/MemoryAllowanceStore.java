@@ -20,6 +20,22 @@ public class MemoryAllowanceStore implements AllowanceStore {
     private final Map<String, Deque<Long>> runs = new ConcurrentHashMap<>();
     private final Map<String, ShareRow> shares = new ConcurrentHashMap<>();
     private final Map<String, Deque<PeriodRow>> periods = new ConcurrentHashMap<>();
+    private final Map<String, FetchRow> fetches = new ConcurrentHashMap<>();
+
+    @Override
+    public Optional<FetchRow> readFetch(String resource, String call) {
+        return Optional.ofNullable(fetches.get(resource + "\n" + call));
+    }
+
+    @Override
+    public void writeFetch(String resource, String call, FetchRow row) {
+        fetches.put(resource + "\n" + call, row);
+    }
+
+    @Override
+    public void evictFetch(String resource, String call) {
+        fetches.remove(resource + "\n" + call);
+    }
 
     @Override
     public Optional<Row> read(String resource) {

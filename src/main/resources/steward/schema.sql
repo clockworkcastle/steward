@@ -38,3 +38,13 @@ CREATE TABLE IF NOT EXISTS steward_period (
     refused    INTEGER NOT NULL,  -- what was asked for but refused
     ran_out_at TEXT               -- when it first ran out (null: it didn't)
 );
+
+-- When each endpoint call was last fetched and saved (0.12: Endpoints), so it's due again only after its fresh-for.
+-- request: "ScoresApi.fixtures(PL)", never with an API key.
+CREATE TABLE IF NOT EXISTS steward_fetch (
+    api        TEXT NOT NULL,
+    request    TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,     -- ISO-8601 UTC
+    pages      INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (api, request)
+);
