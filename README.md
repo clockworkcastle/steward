@@ -665,8 +665,7 @@ steward.plan("scores-api")
 ### Confirmation
 
 Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the
-whole job won't fit (`steward.offer(...)`). Who confirms is your app's choice: the person who asked for it, an admin,
-or a rule of your own.
+whole job won't fit (`steward.offer(...)`).
 
 ```java
 Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
