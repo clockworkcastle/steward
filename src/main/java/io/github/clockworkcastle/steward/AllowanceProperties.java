@@ -4,7 +4,8 @@ import java.time.Duration;
 
 /**
  * An allowance in the app's configuration, under {@code steward.allowances.<name>}: no class needed. Only
- * {@code limit} and {@code period} are required. A usage check needs code, so an allowance with one is a bean.
+ * {@code limit} and {@code period} are required. Every option a bean has can be set here; only a usage check that
+ * needs something from outside configuration (a key kept in the app's database, say) needs a bean.
  * <pre>
  * steward:
  *   allowances:
@@ -14,7 +15,14 @@ import java.time.Duration;
  *       period: day              # or month
  *       reserve: 50
  *       headers: x-ratelimit     # or ietf, ietf-structured, none; or left-header, limit-header, used-header, cost-header
+ *       reset-header: x-calls-reset    # its own header saying when it starts again ...
+ *       reset-format: epoch-seconds    # ... as epoch-seconds, seconds-from-now or iso-8601
  *       pace: 10/minute          # or 2/second
+ *       pace-wait: 5s            # refused rather than waiting longer for a slot
+ *       used-up-status: 401      # a response that means used up (default 429) ...
+ *       used-up-retry-after: 0s  # ... when its Retry-After is further away than this (default 60s; 0s: any)
+ *       usage-url: https://api.football-scores.example/usage   # its usage endpoint, read with its headers
+ *       usage-cost: 0            # what a usage check costs
  *       ask-above: 0.1           # ask the person before work costing more than 10% of what's left (0: always)
  *       mode: pooled             # one allowance for everyone (default: individual)
  *       per-user-limit: 50       # pooled: each person's ceiling ...
@@ -24,5 +32,7 @@ import java.time.Duration;
 public record AllowanceProperties(String label, String unit, Long limit, Allowance.Period period, Long reserve,
                                   Double optionalFloor, String headers, String leftHeader, String limitHeader,
                                   String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
-                                  Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod) {
+                                  Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod,
+                                  String resetHeader, String resetFormat, Duration paceWait, Integer usedUpStatus,
+                                  Duration usedUpRetryAfter, String usageUrl, Long usageCost) {
 }

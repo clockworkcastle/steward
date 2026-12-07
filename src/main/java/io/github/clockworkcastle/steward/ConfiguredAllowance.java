@@ -1,6 +1,12 @@
 package io.github.clockworkcastle.steward;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +21,8 @@ final class ConfiguredAllowance implements Allowance {
     private final AllowanceProperties p;
     private final Headers headers;
     private final Pace pace;
+    private final URI usageUrl;
+    private HttpClient usageClient;   // made on the first usage check
 
     /** Every allowance under steward.allowances, in name order. */
     static List<Allowance> from(Environment env) {
@@ -34,10 +42,21 @@ final class ConfiguredAllowance implements Allowance {
             throw new IllegalStateException("steward.allowances." + resource + ".per-user-limit needs mode: pooled");
         }
         this.headers = headers(resource, p);
-        this.pace = pace(resource, p.pace());
+        this.pace = pace(resource, p.pace(), p.paceWait());
+        this.usageUrl = usageUrl(resource, p.usageUrl(), headers);
     }
 
     private static Headers headers(String resource, AllowanceProperties p) {
+        Headers h = namedHeaders(resource, p);
+        if (p.resetHeader() != null) {
+            h = h.withReset(p.resetHeader(), resetFormat(resource, p.resetFormat()));
+        } else if (p.resetFormat() != null) {
+            throw new IllegalStateException("steward.allowances." + resource + ".reset-format needs a reset-header");
+        }
+        return h;
+    }
+
+    private static Headers namedHeaders(String resource, AllowanceProperties p) {
         if (p.leftHeader() != null) {
             Headers h = Headers.left(p.leftHeader());
             h = p.limitHeader() == null ? h : h.withLimit(p.limitHeader());
@@ -55,11 +74,32 @@ final class ConfiguredAllowance implements Allowance {
         };
     }
 
-    /** "10/minute" or "2/second". */
-    private static Pace pace(String resource, String text) {
+    /** epoch-seconds (the default), seconds-from-now or iso-8601. */
+    private static Headers.Reset resetFormat(String resource, String text) {
+        String f = text == null ? "epoch-seconds" : text.trim().toLowerCase();
+        return switch (f) {
+            case "epoch-seconds" -> Headers.Reset.EPOCH_SECONDS;
+            case "seconds-from-now" -> Headers.Reset.SECONDS_FROM_NOW;
+            case "iso-8601" -> Headers.Reset.ISO_8601;
+            default -> throw new IllegalStateException("steward.allowances." + resource
+                    + ".reset-format is epoch-seconds, seconds-from-now or iso-8601, not " + text);
+        };
+    }
+
+    /** "10/minute" or "2/second", waiting at most {@code wait} for a slot if given. */
+    private static Pace pace(String resource, String text, Duration wait) {
         if (text == null || text.isBlank()) {
+            if (wait != null) {
+                throw new IllegalStateException("steward.allowances." + resource + ".pace-wait needs a pace");
+            }
             return Pace.NONE;
         }
+        Pace pace = pace(resource, text);
+        return wait == null ? pace : pace.waitingAtMost(wait);
+    }
+
+    /** "10/minute" or "2/second". */
+    private static Pace pace(String resource, String text) {
         String[] parts = text.trim().split("/");
         try {
             int calls = Integer.parseInt(parts[0].trim());
@@ -74,6 +114,70 @@ final class ConfiguredAllowance implements Allowance {
             // said below
         }
         throw new IllegalStateException("steward.allowances." + resource + ".pace is like 10/minute or 2/second, not " + text);
+    }
+
+    /** An http(s) address, read with the allowance's own headers (so it needs some). */
+    private static URI usageUrl(String resource, String text, Headers headers) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        URI uri;
+        try {
+            uri = URI.create(text.trim());
+        } catch (IllegalArgumentException e) {
+            uri = null;
+        }
+        if (uri == null || uri.getHost() == null || !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))) {
+            throw new IllegalStateException("steward.allowances." + resource + ".usage-url is an http or https address, not " + text);
+        }
+        if (!headers.any()) {
+            throw new IllegalStateException("steward.allowances." + resource
+                    + ".usage-url is read with the allowance's headers: set headers (or left-header) too");
+        }
+        return uri;
+    }
+
+    /**
+     * The API's count from its usage endpoint: a GET, outside the guard (so not counted as a call), read with the
+     * allowance's headers. Throws if it doesn't answer 2xx or doesn't say what's left (Steward warns).
+     */
+    @Override
+    public Count usage() {
+        if (usageUrl == null) {
+            return null;
+        }
+        HttpResponse<Void> r;
+        try {
+            r = client().send(HttpRequest.newBuilder(usageUrl).timeout(Duration.ofSeconds(10)).GET().build(),
+                    HttpResponse.BodyHandlers.discarding());
+        } catch (IOException e) {
+            throw new IllegalStateException(resource + "'s usage check failed: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(resource + "'s usage check was interrupted", e);
+        }
+        if (r.statusCode() / 100 != 2) {
+            throw new IllegalStateException(resource + "'s usage check answered " + r.statusCode());
+        }
+        java.util.function.Function<String, String> header = name -> r.headers().firstValue(name).orElse(null);
+        Long left = Headers.number(Headers.value(header, headers.left()));
+        if (left == null) {
+            throw new IllegalStateException(resource + "'s usage check didn't say what's left");
+        }
+        Long limit = Headers.number(Headers.value(header, headers.limit()));
+        Long used = Headers.number(Headers.value(header, headers.used()));
+        if (limit == null && used != null) {
+            limit = left + used;                           // what's left and used, not the limit
+        }
+        Instant resets = Headers.resetOf(Headers.value(header, headers.reset()), headers.resetIs(), Instant.now());
+        return new Count(left, limit, resets);
+    }
+
+    private synchronized HttpClient client() {
+        if (usageClient == null) {
+            usageClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        }
+        return usageClient;
     }
 
     public String resource() { return resource; }
@@ -93,4 +197,15 @@ final class ConfiguredAllowance implements Allowance {
         return p.perUserLimit() == null ? null : new PerUser(p.perUserLimit(), p.perUserPeriod() != null ? p.perUserPeriod() : p.period());
     }
     public Duration recheckAfter() { return p.recheckAfter() != null ? p.recheckAfter() : Allowance.super.recheckAfter(); }
+    public long usageCost() { return p.usageCost() != null ? p.usageCost() : Allowance.super.usageCost(); }
+
+    /** used-up-status and used-up-retry-after; with neither, the interface's own rule. */
+    public boolean usedUp(int status, Long retryAfterSeconds) {
+        if (p.usedUpStatus() == null && p.usedUpRetryAfter() == null) {
+            return Allowance.super.usedUp(status, retryAfterSeconds);
+        }
+        int usedUp = p.usedUpStatus() != null ? p.usedUpStatus() : 429;
+        long over = p.usedUpRetryAfter() != null ? p.usedUpRetryAfter().toSeconds() : 60;
+        return status == usedUp && (over == 0 || retryAfterSeconds != null && retryAfterSeconds > over);
+    }
 }

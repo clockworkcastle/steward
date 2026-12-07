@@ -1,10 +1,16 @@
 package io.github.clockworkcastle.steward;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -84,5 +90,163 @@ class ConfiguredAllowancesTest {
                     assertThat(context.getStartupFailure()).rootCause()
                             .hasMessage("steward.allowances.scores-api needs a limit and a period (day or month)");
                 });
+    }
+
+    // yaml-parity: every option a bean has
+
+    @Test
+    void itsOwnResetHeader() {
+        app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
+                        "steward.allowances.scores-api.left-header=x-calls-left",
+                        "steward.allowances.scores-api.reset-header=x-calls-reset",
+                        "steward.allowances.scores-api.reset-format=epoch-seconds")
+                .run(context -> {
+                    Steward steward = context.getBean(Steward.class);
+                    steward.answered("scores-api", Map.of("x-calls-left", "412", "x-calls-reset", "1796688000")::get, 1);
+                    Steward.Now n = steward.now("scores-api");
+                    assertThat(n.left()).isEqualTo(412);
+                    assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-08T00:00:00Z"));
+                });
+    }
+
+    @Test
+    void aResetHeaderReplacesANamedSetsOwn() {
+        Allowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
+                .withProperty("steward.allowances.scores-api.reset-header", "x-calls-reset")
+                .withProperty("steward.allowances.scores-api.reset-format", "iso-8601"));
+        assertThat(a.headers()).isEqualTo(Headers.X_RATELIMIT.withReset("x-calls-reset", Headers.Reset.ISO_8601));
+    }
+
+    @Test
+    void aWrongResetFormatStopsTheStart() {
+        app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
+                        "steward.allowances.scores-api.left-header=x-calls-left",
+                        "steward.allowances.scores-api.reset-header=x-calls-reset",
+                        "steward.allowances.scores-api.reset-format=unix")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).rootCause().hasMessage("steward.allowances.scores-api.reset-format "
+                            + "is epoch-seconds, seconds-from-now or iso-8601, not unix");
+                });
+    }
+
+    @Test
+    void howLongACallWaitsForThePace() {
+        Allowance a = one(env().withProperty("steward.allowances.scores-api.pace", "10/minute")
+                .withProperty("steward.allowances.scores-api.pace-wait", "5s"));
+        assertThat(a.pace()).isEqualTo(Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5)));
+    }
+
+    @Test
+    void aPaceWaitNeedsAPace() {
+        assertThatThrownBy(() -> one(env().withProperty("steward.allowances.scores-api.pace-wait", "5s")))
+                .hasMessage("steward.allowances.scores-api.pace-wait needs a pace");
+    }
+
+    @Test
+    void itsOwnUsedUpRule() {
+        Allowance a = one(env().withProperty("steward.allowances.scores-api.used-up-status", "401")
+                .withProperty("steward.allowances.scores-api.used-up-retry-after", "0s"));
+        assertThat(a.usedUp(401, null)).isTrue();
+        assertThat(a.usedUp(429, 3600L)).isFalse();
+    }
+
+    @Test
+    void withoutAUsedUpRuleTheDefault() {
+        Allowance a = one(env());
+        assertThat(a.usedUp(429, 3600L)).isTrue();                   // over a minute: used up
+        assertThat(a.usedUp(429, 30L)).isFalse();                    // a speed limit's
+        assertThat(a.usedUp(401, null)).isFalse();
+    }
+
+    @Test
+    void aUsageEndpoint() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        HttpServer api = usageEndpoint(asked, 200);
+        try {
+            app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
+                            "steward.allowances.scores-api.headers=x-ratelimit",
+                            "steward.allowances.scores-api.usage-url=http://127.0.0.1:" + api.getAddress().getPort() + "/usage")
+                    .run(context -> {
+                        Steward steward = context.getBean(Steward.class);
+                        steward.catchUp("scores-api");
+                        assertThat(steward.now("scores-api").left()).isEqualTo(587);   // the check itself isn't counted
+                        assertThat(steward.now("scores-api").limit()).isEqualTo(1000);
+                        assertThat(asked).hasValue(1);
+                    });
+        } finally {
+            api.stop(0);
+        }
+    }
+
+    @Test
+    void aUsageEndpointsCost() throws Exception {
+        HttpServer api = usageEndpoint(new AtomicInteger(), 200);
+        try {
+            app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
+                            "steward.allowances.scores-api.headers=x-ratelimit", "steward.allowances.scores-api.usage-cost=1",
+                            "steward.allowances.scores-api.usage-url=http://127.0.0.1:" + api.getAddress().getPort() + "/usage")
+                    .run(context -> {
+                        Steward steward = context.getBean(Steward.class);
+                        steward.catchUp("scores-api");
+                        assertThat(steward.now("scores-api").left()).isEqualTo(586);   // 1 counted for the check
+                    });
+        } finally {
+            api.stop(0);
+        }
+    }
+
+    @Test
+    void aFailingUsageEndpointSaysSo() throws Exception {
+        HttpServer api = usageEndpoint(new AtomicInteger(), 500);
+        try {
+            Allowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
+                    .withProperty("steward.allowances.scores-api.usage-url", "http://127.0.0.1:" + api.getAddress().getPort() + "/usage"));
+            assertThatThrownBy(a::usage).hasMessage("scores-api's usage check answered 500");
+            app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
+                            "steward.allowances.scores-api.headers=x-ratelimit",
+                            "steward.allowances.scores-api.usage-url=http://127.0.0.1:" + api.getAddress().getPort() + "/usage")
+                    .run(context -> {
+                        Steward steward = context.getBean(Steward.class);
+                        steward.catchUp("scores-api");                       // never thrown: warned
+                        assertThat(steward.now("scores-api").warnings()).extracting(Steward.Warning::text)
+                                .anyMatch(t -> t.startsWith("Couldn't read the API's count"));
+                    });
+        } finally {
+            api.stop(0);
+        }
+    }
+
+    @Test
+    void aUsageEndpointNeedsHeaders() {
+        assertThatThrownBy(() -> one(env().withProperty("steward.allowances.scores-api.usage-url", "https://api.football-scores.example/usage")))
+                .hasMessage("steward.allowances.scores-api.usage-url is read with the allowance's headers: set headers (or left-header) too");
+    }
+
+    /** The one allowance these properties declare. */
+    private static Allowance one(MockEnvironment env) {
+        List<Allowance> all = ConfiguredAllowance.from(env);
+        assertThat(all).hasSize(1);
+        return all.getFirst();
+    }
+
+    private static MockEnvironment env() {
+        return new MockEnvironment()
+                .withProperty("steward.allowances.scores-api.limit", "1000")
+                .withProperty("steward.allowances.scores-api.period", "day");
+    }
+
+    /** A stand-in usage endpoint on this machine: 587 of 1,000 left. Never a real API. */
+    private static HttpServer usageEndpoint(AtomicInteger asked, int status) throws Exception {
+        HttpServer api = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        api.createContext("/usage", exchange -> {
+            asked.incrementAndGet();
+            exchange.getResponseHeaders().add("X-RateLimit-Remaining", "587");
+            exchange.getResponseHeaders().add("X-RateLimit-Limit", "1000");
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        api.start();
+        return api;
     }
 }
