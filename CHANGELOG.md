@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The docs are about APIs only:** no database, AI agent or other clients, for now.
+
 ## 0.11.0 (7 December 2026)
 
 - **`plan.breakdown()`**: a plan read piece by piece, in the order added: for calls, every call, the due ones numbered

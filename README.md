@@ -12,12 +12,10 @@
 
 #### What It Is
 
-Steward is a lightweight Java library for managing the usage of strictly limited resources. Use it to:
+Steward is a lightweight Java library for managing the usage of strictly limited APIs. Use it to:
 
 - Stay within a free API tier, often restricted to a small number of requests a day or a month.
-- Keep a free database plan within its limit on reads and writes.
-- Cap AI token usage at a monthly allowance, or a budget you set.
-- Stop a billed service before you start paying, or before it gets too expensive.
+- Stop a billed API before you start paying, or before it gets too expensive.
 
 #### What It Isn't
 
@@ -50,8 +48,8 @@ An allowance is one of two modes, set with its `mode` option; everything else wo
   that nobody else uses.
 - **[Pooled](#pooled-allowances)** – one key shared by many people, each person's share counted and capped.
 
-An app can mix them, one per allowance: a paid API's key shared by everyone (pooled), beside a free database plan's
-reads that only the app itself spends (individual).
+An app can mix them, one per allowance: a paid API's key shared by everyone (pooled), beside a free API's key that
+only the app itself spends (individual).
 
 ### How It Works
 
@@ -134,7 +132,7 @@ Every example in these docs is one football app calling an external API: a made-
 1,000 calls a day.
 
 - **Its responses** carry `X-RateLimit-*` headers saying what's remaining.
-- **Football is only there for concrete numbers.** Swap in your own API (weather, maps, an AI model) and everything
+- **Football is only there for concrete numbers.** Swap in your own API (weather, maps, prices) and everything
   works the same.
 
 | Endpoint | Gives | Costs |
@@ -187,7 +185,7 @@ examples here use the [Football App Example](#example).
 
 ### Allowances
 
-An allowance is how much you may use of one API (or anything with a limit: database reads, AI tokens), such as 1,000
+An allowance is how much you may use of one API, such as 1,000
 calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
 or as a plain Java class. All three have the same [options](#options). Only a usage check that needs something
 from outside your configuration, such as a key kept in your app's database, needs a class.
@@ -260,7 +258,7 @@ sends in [Usage Headers](#usage-headers).
 | `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 | `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
-| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | no | the name; "calls" |
+| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
 | `mode` | `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
@@ -360,14 +358,12 @@ Connect whatever makes the calls, once. Steward watches the calls **your app mak
 each is checked before it runs, and counted after. In Spring Boot, `steward` below is the bean the jar gives you: ask
 for it in a constructor.
 
-#### API
-
-Connect its HTTP client where you can: only the client sees each response's usage headers, and every request through
-it is counted.
+Connect the API's HTTP client where you can: only the client sees each response's usage headers, and every request
+through it is counted.
 
 <!-- tabs: on the docs site, these are tabs -->
 
-##### RestClient
+#### RestClient
 
 ```java
 RestClient scores = restClientBuilder
@@ -377,7 +373,7 @@ RestClient scores = restClientBuilder
 scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
 ```
 
-##### Java's HttpClient
+#### Java's HttpClient
 
 Wrapped once, it's still an `HttpClient`, and every request is checked and counted, `sendAsync` too:
 
@@ -386,7 +382,7 @@ HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward,
 scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
 ```
 
-##### Vendor SDK
+#### Vendor SDK
 
 A vendor's SDK, Jersey, OkHttp: wrap each call in `spend`. A reactive `WebClient` only with `.block()` inside
 `spend`, as it counts when the call returns.
@@ -395,7 +391,7 @@ A vendor's SDK, Jersey, OkHttp: wrap each call in `spend`. A reactive `WebClient
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
 ```
 
-##### Annotations
+#### Annotations
 
 Or mark the method that makes the call. It's counted once per method call, at the cost you declare.
 
@@ -405,70 +401,6 @@ public Fixtures fixtures(String league) { ... }   // checked, run, counted
 ```
 
 <!-- /tabs -->
-
-#### Database
-
-A free database plan's reads, or its queries a day.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In Code
-
-Check up to a most first, then count the rows it really read:
-
-```java
-List<Result> rows = steward.spend("football-db", 100,                    // up to 100 rows checked first
-        () -> repo.results(team), List::size);                            // then the rows it read are counted
-```
-
-##### Annotations
-
-Or mark a repository's method, at a fixed cost: one query each.
-
-```java
-@Spends(resource = "football-db", cost = 1)
-public List<Result> results(String team) { ... }   // checked, run, counted
-```
-
-<!-- /tabs -->
-
-#### AI Agent
-
-An AI model's tokens: check up to a most first, then count the tokens the response says it used. For an agent that
-calls tools, Spring AI's usage covers every model call in the loop, so one `spend` counts the whole run; an API a
-tool calls is counted by its own client.
-
-```java
-ChatResponse r = steward.spend("ai-tokens", 2_000,                       // up to 2,000 tokens checked first
-        () -> chat.prompt().user(question).call().chatResponse(),
-        res -> res.getMetadata().getUsage().getTotalTokens());           // then the tokens it used are counted
-```
-
-A streamed response's tokens arrive only at its end, one of Steward's [limitations](#limitations).
-
-#### Other
-
-Anything else with a limit: texts or emails a day, money a month. Here, a text-message service.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In Code
-
-```java
-MessageId id = steward.spend("texts", 1, () -> sms.send(to, text));   // checked, sent, counted
-```
-
-##### Annotations
-
-```java
-@Spends(resource = "texts", cost = 1)
-public MessageId send(String to, String text) { ... }   // checked, sent, counted
-```
-
-<!-- /tabs -->
-
-Each needs an [allowance](#allowances) of its own: `football-db` in reads a day, `ai-tokens` in tokens a month,
-`texts` a day.
 
 #### Arguments
 
@@ -486,7 +418,7 @@ In the order each call takes them:
 | `steward` | the `Steward` (in Spring Boot, the bean) | yes |
 | `client` | the `HttpClient` it wraps | yes |
 | `resource` | which allowance the calls spend (such as `"scores-api"`) | yes |
-| `cost` | what each call costs, until the API says (such as `1`); after `most`, a function working it out from the response (such as `List::size`, or the tokens used) | yes |
+| `cost` | what each call costs, until the API says (such as `1`); after `most`, a function working it out from the response (such as nothing for an empty one) | yes |
 | `most` | the most it may cost, checked before it runs (such as `100`) | yes |
 | `call` | the work itself, such as `() -> sdk.fixtures("PL")` | yes |
 
@@ -1401,9 +1333,7 @@ API said.
 Where Steward falls short, and what to do about it:
 
 - **Reactive and streaming calls** – `spend` counts when a call returns, so a reactive `WebClient` (whose `Mono`
-  returns before anything is sent) needs `.block()` inside `spend`, and a streamed AI response's tokens arrive only
-  in its last chunk: pass them on yourself with `steward.said(...)`, or don't stream. There's no reactive
-  interceptor yet.
+  returns before anything is sent) needs `.block()` inside `spend`. There's no reactive interceptor yet.
 - **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 remaining and
   sends nothing, so no response comes back with the new numbers. It catches up when the period resets, or sooner if the
   API has a usage check (asked again once its number is 15 minutes old).
