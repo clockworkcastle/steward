@@ -3,7 +3,7 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [Set Up](#set-up)<br>
-**Guide:** [Modes](#modes) · [Usage](#usage) · [How Calls Are Counted](#how-calls-are-counted) ·
+**Guide:** [Usage](#usage) · [Caching](#caching) · [How Calls Are Counted](#how-calls-are-counted) ·
 [Rate Limits](#rate-limits) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **Reference:** [Warnings](#warnings) · [Limitations](#limitations) ·
 [Example Projects](#example-projects)
@@ -35,11 +35,19 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Ask First](#ask-first)** – checks with the person, and offers a smaller job if the whole won't fit.
 - **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
 - **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
-- **[Pooled Allowances](#pooled)** – one key for everyone: who used what, a ceiling per person, and
+- **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
 - **[Learnt Costs](#learnt-costs)** – estimates improve from real runs.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
 - **[Caching](#caching)** – a cached response uses none of the limit.
+
+### Modes
+
+An allowance is one of two modes, set with its `mode` option; everything else works the same in both:
+
+- **Individual** (the default) – one account, with nobody's share counted: a person's own key, or a service's key
+  that nobody else uses.
+- **[Pooled](#pooled-allowances)** – one key shared by many people, each person's share counted and capped.
 
 ### How It Works
 
@@ -109,7 +117,7 @@ flowchart LR
 - **Guard** – every call through a connected [client](#clients) (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
   before it's sent and counted from the response.
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
-  [pooled allowance](#pooled) each person's share.
+  [pooled allowance](#pooled-allowances) each person's share.
 - **Before work** – what it will [cost](#estimates), whether it fits, what to [offer the person](#ask-first), and
   [which calls it's made of](#what-work-calls).
 - **After work** – what runs [really cost](#learnt-costs), and each period as it ended.
@@ -251,7 +259,7 @@ sends in [Usage Headers](#usage-headers).
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits", "tokens", "reads" | no | the name; "calls" |
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
 | `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
-| `mode` | `mode()` | [`individual`](#individual) (one person's or app's key) or [`pooled`](#pooled) (one key for everyone) | no | `individual` |
+| `mode` | `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
 | `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
 | `pace` | `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
 | `pace-wait` | `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
@@ -507,47 +515,6 @@ Content-Type: application/problem+json
 
 {"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 remaining (50 kept spare) until it resets"}
 ```
-
-## Modes
-
-An allowance is individual or pooled: whose it is, and so whose its calls are. Everything in [Usage](#usage) works
-the same in both.
-
-### Individual
-
-The default: one person's or one app's own key, so every call counts towards the one allowance, whoever makes it. For
-an app where each person brings their own key (a desktop app where each user enters their own), or a
-service with a key of its own. Nothing to set.
-
-### Pooled
-
-One paid key serves everyone (a hosted app). Mark its allowance pooled (`mode: pooled`), give each person a ceiling if
-you want one (`per-user-limit: 50` a day), and run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's:
-
-```java
-Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
-
-Steward.Share s = steward.share("scores-api", "user-42");
-s.remaining();        // 10 (of their 50 today)
-s.available();   // 6: the pool can only give 6 now, so that's what they can do
-```
-
-- **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
-  so every check, offer, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
-  give.
-- **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
-- **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
-  signed-in user (the principal's name). Pass an id, never personal data: it's kept in `steward_share`.
-- **Only need "N a day each"?** That's a table and a check; you may not need Steward for it. Pooled allowances earn
-  their place for keeping the pool in step with the API, priorities across people, and every answer being per person.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `mode` | `mode()` | `individual` or `pooled` | no | `individual` |
-| `per-user-limit`, `per-user-period` | `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
-| `steward.pooled.user-from-principal` | – | run each web request as its signed-in user | no | `false` |
 
 ## Usage
 
@@ -817,6 +784,36 @@ Steward learns from the runs it has seen under the same settings label; you only
 - **Only estimates change** – never a limit, the reserve or your settings.
 - **Known costs need no learning** – 5 items = 5 calls: give it its exact units.
 
+### Pooled Allowances
+
+One paid key serves everyone (a hosted app). Mark its allowance pooled (`mode: pooled`), give each person a ceiling if
+you want one (`per-user-limit: 50` a day), and run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's:
+
+```java
+Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
+
+Steward.Share s = steward.share("scores-api", "user-42");
+s.remaining();        // 10 (of their 50 today)
+s.available();   // 6: the pool can only give 6 now, so that's what they can do
+```
+
+- **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
+  so every check, offer, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
+  give.
+- **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
+- **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
+  signed-in user (the principal's name). Pass an id, never personal data: it's kept in `steward_share`.
+- **Only need "N a day each"?** That's a table and a check; you may not need Steward for it. Pooled allowances earn
+  their place for keeping the pool in step with the API, priorities across people, and every answer being per person.
+
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Required | Default |
+|---|---|---|---|---|
+| `mode` | `mode()` | `individual` or `pooled` | no | `individual` |
+| `per-user-limit`, `per-user-period` | `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
+| `steward.pooled.user-from-principal` | – | run each web request as its signed-in user | no | `false` |
+
 ### Spare Capacity
 
 Background work that only needs to run when the calls are there (refreshing data nobody asked for yet, backfilling)
@@ -831,7 +828,28 @@ if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset 
 - **`yes()`** – there's plenty remaining at that priority.
 - **`useItOrLoseIt()`** – lots is unused and the reset is near: it would go to waste anyway.
 
-### Caching
+### Usage Level
+
+To show a person how heavy their settings are on an allowance ("High Usage"), give Steward what one run costs and your
+own bands, in runs per period. Steward answers the level and a line; the words and colours are yours.
+
+```java
+Level l = steward.level("scores-api", 132, Level.Bands.of(10, 5));   // a live match: about 132 calls
+l.kind();    // MEDIUM (10 or more a day is LOW, 5 or more MEDIUM, fewer HIGH)
+l.times();   // 7
+l.text();    // "about 7 a day at 132 calls each"
+
+steward.level(LIVE_MATCH, refreshes, settings, Level.Bands.of(10, 5));   // at a run's likely cost
+```
+
+- **A run that costs nothing** is LOW.
+- **Inside `Steward.as`** on a pooled allowance with a per-user limit, it's the person's limit that's covered.
+
+To know whether an allowance will last the period, `steward.forecast("scores-api")` gives when it would run out at the
+rate spent so far (`runsOutAt`, null when it lasts or it's too early to tell) and what the period would spend in all.
+The same shows as a [warning](#warnings) once it's heading for empty.
+
+## Caching
 
 The cheapest call is the one you don't make. Your cache sits in front of Steward: a call it serves never reaches
 Steward or the API, so it costs nothing.
@@ -875,27 +893,6 @@ public List<Result> results(String league, String season) {
     return fetched;
 }
 ```
-
-### Usage Level
-
-To show a person how heavy their settings are on an allowance ("High Usage"), give Steward what one run costs and your
-own bands, in runs per period. Steward answers the level and a line; the words and colours are yours.
-
-```java
-Level l = steward.level("scores-api", 132, Level.Bands.of(10, 5));   // a live match: about 132 calls
-l.kind();    // MEDIUM (10 or more a day is LOW, 5 or more MEDIUM, fewer HIGH)
-l.times();   // 7
-l.text();    // "about 7 a day at 132 calls each"
-
-steward.level(LIVE_MATCH, refreshes, settings, Level.Bands.of(10, 5));   // at a run's likely cost
-```
-
-- **A run that costs nothing** is LOW.
-- **Inside `Steward.as`** on a pooled allowance with a per-user limit, it's the person's limit that's covered.
-
-To know whether an allowance will last the period, `steward.forecast("scores-api")` gives when it would run out at the
-rate spent so far (`runsOutAt`, null when it lasts or it's too early to tell) and what the period would spend in all.
-The same shows as a [warning](#warnings) once it's heading for empty.
 
 ## How Calls Are Counted
 
