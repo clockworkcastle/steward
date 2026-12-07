@@ -3,7 +3,8 @@
 ### Requirement: Jobs
 Work SHALL be passed to Steward as a job: an action with how many times (`times(n)`) or a frequency over a span
 (`every(d).over(span)`). An action on its own SHALL count as once.
-`estimate`, `room`, `offer`, `run`, `level` and `plan(...).add` SHALL take a job.
+`estimate`, `room`, `offer`, `run`, `level`, `plan(...).add` and `afterTheReset` SHALL take a job, and a plan
+SHALL be read with `estimate()`.
 
 Checked by: `JobsTest`
 
@@ -19,13 +20,17 @@ Checked by: `JobsTest`
 - **WHEN** "daily sync" costs 3 and the app estimates `DAILY_SYNC` on its own
 - **THEN** it reads "3 calls · 902 remaining"
 
+#### Scenario: A plan
+- **WHEN** the app adds `FIXTURES.times(5)` and `LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))` and calls `estimate()`, with 902 to spend
+- **THEN** it reads "125 calls · fits · 777 to spare"
+
 #### Scenario: Not a job
 - **WHEN** the app passes `times(-1)`, `every(Duration.ZERO)` or `over(Duration.ZERO)`
 - **THEN** it's refused with an `IllegalArgumentException`
 
 ### Requirement: The old forms until 1.0
-The `(action, units, settings)` forms of `estimate`, `room`, `offer`, `run` and `level`, and `Plan.add(action,
-units[, settings])`, SHALL keep working, marked deprecated, giving the same result as the matching job, with their
+The `(action, units, settings)` forms of `estimate`, `room`, `offer`, `run` and `level`, `Plan.add(action, units[, settings])`,
+`Plan.afterTheReset(action, units, settings)` and `Plan.total()` SHALL keep working, marked deprecated, giving the same result as the matching job, with their
 settings text stored as given.
 
 Checked by: `JobsTest`

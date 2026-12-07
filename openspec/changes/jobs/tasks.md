@@ -5,7 +5,8 @@
 - [ ] 1.1 `JobsTest`: times, every/over (count 60, rounded down, at least 1), once, refusals, the key ("every 120 s")
 - [ ] 1.2 `Job` record, `Action.Every`, sealed `Work` (Action and Job), `Action.times/every`
 - [ ] 1.3 `estimate`, `room`, `offer`, `run`, `level` and `Plan.add` take `Work`; learnt costs keyed by the job
-- [ ] 1.4 Old `(action, units, settings)` forms and `Plan.add(action, units[, settings])` deprecated, one line each, calling the new ones; `JobsTest` "same answer"
+- [ ] 1.3b `Plan.estimate()` (same `Plan.Total`), `Plan.afterTheReset(job)`; `JobsTest` "a plan"
+- [ ] 1.4 Old `(action, units, settings)` forms , `Plan.add(action, units[, settings])`, `afterTheReset(action, units, settings)` and `total()` deprecated, one line each, calling the new ones; `JobsTest` "same answer"
 - [ ] 1.5 Keep `Steward.java` ≤ 600 lines (`ClassSizeTest`); move code out rather than raise the limit
 - [ ] 1.6 Existing tests that use the old forms move to jobs (keep one deprecated-form test per method)
 

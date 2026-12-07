@@ -27,6 +27,8 @@ worked out for repeated work; old calls still compile until 1.0.
   betting app's commentary on/off already is). So no `with`/`costing`; added later only if a real case needs it.
 - **An action on its own is once:** `Action` and `Job` both implement a sealed `Work` interface with `job()`;
   Steward's new methods take `Work`. So `estimate(DAILY_SYNC)` and `estimate(FIXTURES.times(5))` are one method.
+- **`Plan.estimate()`** returns the same `Plan.Total` as `total()` did (its fields don't change), so only the method
+  name moves; `total()` becomes a deprecated one-liner.
 - **Old forms** become one-line deprecated methods that build a `Job` with the settings string as its key and call the
   new ones. To stay under 600 lines, `likely`/`most` move behind `Learnt` (or into a small `Jobs` helper) rather than
   adding a line limit exception.

@@ -17,6 +17,9 @@ repeated work makes the app do the sum itself (`2 * 60 * 60 / seconds`).
     action (as commentary on/off already is). Steward needs no settings argument.
 - **Every place that took `(action, units, settings)` takes a job:** `estimate`, `room`, `offer`, `run`, `level`,
   `plan(...).add(...)`. An action on its own counts as once: `steward.estimate(DAILY_SYNC)`.
+- **A plan reads like one job:** `steward.plan("scores-api").add(FIXTURES.times(5)).add(...).estimate()`, as
+  `steward.estimate(job)` is for one, and `.offer()` as `steward.offer(job)`. `afterTheReset(job)` takes a job too.
+  `total()` stays, deprecated, until 1.0.
 - **The old forms keep working until 1.0, marked deprecated:** `estimate(action, units, settings)` and the rest, and
   `Plan.add(action, units[, settings])`. Their settings string is stored as before.
 - **Docs:** Actions gets a **Jobs** section, led by "the action is what one costs; the job is how many". Every example
