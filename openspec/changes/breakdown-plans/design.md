@@ -2,28 +2,32 @@
 
 ## Context
 
-`Breakdown` is a public interface (`action()`, `calls()`), made with `Breakdown.of(action, supplier)` or as a Spring
-bean, answered with `answer(steward)`. `Work` is sealed: `Action` and `Job`. `Plan.add`, `afterTheReset`, `run` and
-`level` take `Work`.
+`Breakdown` is a public interface (`action()`, `calls()`, `answer(steward)`, nested `Call`, `Answer`, `Item`), made with
+`Breakdown.of(action, supplier)` or declared as a Spring bean (the Actuator endpoint finds them). `Work` is sealed:
+`Action` and `Job`. `Plan` adds each item's cost as it's added.
 
 ## Goals / Non-Goals
 
-**Goals:** a breakdown is work, counted by its due calls, or all of them; nothing else changes.
+**Goals:** a list of calls is work; a plan counts due calls, or all with `all()`; the name says what it is.
 
-**Non-Goals:** changing what a breakdown's answer says, or how What Fits cuts.
+**Non-Goals:** changing a list's answer, or how What Fits cuts.
 
 ## Decisions
 
-- **`Breakdown extends Work`** and `Work` permits it; `Breakdown` becomes `non-sealed`, so apps keep implementing it.
-  Its `job()` is `action().times(due calls)`; its learnt-cost key is empty, as for `times`.
-- **`all()`** returns a breakdown of the same action whose calls are all due (their labels and groups kept), so its
-  answer, plans and runs count every call. Its `answer()` lists them all as due.
-- **The calls are read once per `add`**, when the job is made, so a plan's estimate and its confirmation count the same
-  calls even if the app's data changes in between.
-- **Apps** move a settings page's costs onto `breakdown.all()` where a
-  part has a breakdown; parts without one keep `times(count)`.
+- **`Calls` is the new public interface** (non-sealed, extends `Work`) with what `Breakdown` has: `action()`,
+  `calls()`, `answer(steward)`, `Calls.of(...)`, and the nested `Call`, `Answer`, `Item`. `Breakdown` becomes a
+  deprecated interface extending `Calls` (its nested types kept as deprecated aliases where Java allows; otherwise
+  apps change `Breakdown.Call` to `Calls.Call`, noted in the changelog). Spring beans of either type are found.
+- **`job()`** of a list is `action().times(due calls)`, key empty, as for `times`.
+- **A plan keeps what it was given** (each added work, and for a list its due and total counts, read once when added),
+  and adds up when it's read, so `all()` can come anywhere before `estimate()` or `confirmation()`. A list's calls are
+  read once per `add`, so an estimate and a confirmation of the same plan count the same calls.
+- **`all()`** switches the whole plan; for a job it changes nothing. What Fits for a list cuts its calls in order, as
+  today.
+- **`run(calls, work)`** runs the due calls' count (a run is what's due now).
 
 ## Risks / Trade-offs
 
-- A breakdown that lists calls slowly (it reads the app's data) is now read on each `add` as well as each answer →
-  documented: `calls()` should read what's saved, never call the API (as today).
+- Renaming a public interface touches every app that declares breakdowns → `Breakdown` stays, deprecated, until 1.0.
+- A list built slowly (from the app's data) is now read on each `add` as well as each answer → documented: build it
+  from what's saved, never call the API (as today).
