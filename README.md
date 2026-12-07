@@ -664,9 +664,9 @@ steward.plan("scores-api")
 
 ### Confirmation
 
-Before costly work a person starts (a button, a page), whether to check with them first, like a "This will use about
-132 calls: go ahead?" dialog, and something smaller if the whole job won't fit. Steward says whether to ask, why, and
-the choices (`steward.offer(...)`); showing them is your app's job.
+Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the
+whole job won't fit (`steward.offer(...)`). Who confirms is your app's choice: the person who asked for it, an admin,
+or a rule of your own.
 
 ```java
 Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
@@ -691,7 +691,7 @@ Otherwise `ask()` is false, and the one choice is all of it. The choices:
   important parts: 137 calls".
 - **`NOT_NOW`** – always: "Not now: starts again at 00:00 UTC".
 
-Each choice has its `units()` (or a plan's `items()`) to run. An offer holds nothing: whatever the person picks is
+Each choice has its `units()` (or a plan's `items()`) to run. An offer holds nothing: whatever is picked is
 checked again when it runs, so if other work spent the calls meanwhile, the run is refused with its reason.
 
 In a web app, that's two requests: one for the offer, one to run the choice.
