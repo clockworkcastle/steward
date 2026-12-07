@@ -644,7 +644,7 @@ For a single cost with no action: `steward.estimate("scores-api", 12).text()` gi
 #### How Many More Fit
 
 For a line like "you can do this about 6 more times today": what's remaining at the action's priority, divided by what
-one run costs (the learnt cost once there is one).
+one run costs (the actual cost once there is one).
 
 ```java
 steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 remaining)"
@@ -743,7 +743,7 @@ Declared as a Spring bean, a breakdown is also on the [Actuator Endpoint](#actua
 
 ### Runs
 
-Run work through Steward, so every call inside counts towards it and its real cost is learnt.
+Run work through Steward, so every call inside counts towards it and its actual cost is learnt.
 
 ```java
 Steward.Ran<Match> ran = steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));
