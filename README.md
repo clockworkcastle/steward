@@ -461,13 +461,23 @@ Each needs an [allowance](#allowances) of its own: `football-db` in reads a day,
 
 #### Arguments
 
-What the client and `spend` take.
+In the order each call takes them:
 
-| In code | What it sets | Required | Default |
-|---|---|---|---|
-| `cost` | what each call costs, until the API says (such as `1`) | yes | – |
-| `resource` | which allowance the calls spend (such as `"scores-api"`) | yes | – |
-| `spend(resource, most, call, cost)` | the cost worked out from the response (such as `List::size`, the tokens used) | no | the given cost |
+| Call | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| `new AllowanceInterceptor(...)` | `steward` | `resource` | `cost` | |
+| `new AllowanceHttpClient(...)` | `client` | `steward` | `resource` | `cost` |
+| `steward.spend(...)` | `resource` | `cost` | `call` | |
+| `steward.spend(...)`, the cost from the response | `resource` | `most` | `call` | `cost` |
+
+| Argument | What it is | Required |
+|---|---|---|
+| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
+| `client` | the `HttpClient` it wraps | yes |
+| `resource` | which allowance the calls spend (such as `"scores-api"`) | yes |
+| `cost` | what each call costs, until the API says (such as `1`); after `most`, a function working it out from the response (such as `List::size`, or the tokens used) | yes |
+| `most` | the most it may cost, checked before it runs (such as `100`) | yes |
+| `call` | the work itself, such as `() -> sdk.fixtures("PL")` | yes |
 
 #### Annotations
 
@@ -622,11 +632,13 @@ An action is a constant: declare it once, then pass it, with how many units this
 
 #### Arguments
 
-| In code | What it sets | Required | Default |
+In the order `Action.of(...)` takes them:
+
+| # | Argument | What it sets | Required |
 |---|---|---|---|
-| `cost` | what it costs: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit) | yes | – |
-| `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes | – |
-| `resource` | which allowance it spends (such as `"scores-api"`) | yes | – |
+| 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
+| 2 | `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes |
+| 3 | `cost` | what it costs: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit) | yes |
 
 #### Options
 
