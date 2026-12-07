@@ -555,8 +555,8 @@ One part per feature, each the same in either [mode](#modes). The numbers are th
 
 ### Priorities
 
-Run work at a priority, and when a limit runs low the less important work stops first: the live score someone is
-watching goes on, a backfill of last season's results waits.
+Run work at a priority, and when a limit runs low the less important work stops first: what a person is waiting for
+goes on, background work waits.
 
 ```java
 Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
@@ -566,9 +566,9 @@ Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pag
 Every call made inside `Steward.at(...)`, however deep in your code, is checked at that priority. Calls outside it
 are `NORMAL`.
 
-- **`ESSENTIAL`** – goes while anything's remaining, the reserve too. The live score of the match being watched.
-- **`NORMAL`** (default) – goes while more than the reserve is remaining. This week's fixtures.
-- **`OPTIONAL`** – goes while more than 30% is remaining. Last season's results, as a one-off backfill.
+- **`ESSENTIAL`** – goes while anything's remaining, the reserve too. What a person is waiting for right now.
+- **`NORMAL`** (default) – goes while more than the reserve is remaining. Everyday work.
+- **`OPTIONAL`** – goes while more than 30% is remaining. Work that can wait, such as a one-off backfill.
 
 With 1,000 a day, 50 kept spare and optional work stopping at 30%, each priority may spend down to its own line:
 
@@ -611,7 +611,7 @@ steward.all();   // every allowance's balance, in the order declared
 ### Actions
 
 Name each kind of work once, with your estimate of what it costs per unit, and Steward can price it, check it and learn what it
-really costs. Most work is more than one call: a refresh across five competitions, following a match for two hours.
+really costs. Most work is more than one call: a batch across several items, or a job that keeps calling for an hour or two.
 
 ```java
 static final Action FIXTURES    = Action.of("scores-api", "fixtures", Cost.each(1));    // 1 per competition
@@ -621,7 +621,7 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
         .stepByStep();
 ```
 
-You choose the unit: a competition, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
+You choose the unit: an item, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
 before it starts unless its most fits.
 
 An action is a constant: declare it once, then pass it, with how many units this time, wherever that work comes up:
@@ -660,7 +660,7 @@ steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls
 steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 remaining"
 ```
 
-- **Units** – how many: here 60 refreshes, spread over the match, not 60 calls at once.
+- **Units** – how many: here 60 refreshes, spread over the run, not 60 calls at once.
 - **Settings label** – any text naming the settings the cost depends on, or `null`.
 - **"Up to"** – a ranged action, at its most. **"About"** – a [learnt cost](#learnt-costs).
 - **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
@@ -669,7 +669,7 @@ For a single cost with no action: `steward.estimate("scores-api", 12).text()` gi
 
 #### How Many More Fit
 
-For a line like "you can watch about 6 more matches today": what's remaining at the action's priority, divided by what
+For a line like "you can do this about 6 more times today": what's remaining at the action's priority, divided by what
 one run costs (the learnt cost once there is one).
 
 ```java
@@ -741,7 +741,7 @@ Match follow(@PathVariable long id, @RequestParam long units) {
 
 ### What Work Calls
 
-When a person wants to see what makes up a cost ("42 calls per squads refresh"), list the calls your work would make.
+When a person wants to see what makes up a cost ("42 calls for this refresh"), list the calls your work would make.
 Only your app knows them; Steward answers the rest: the action's priority, the unit, how many are due, their order and
 what the due ones cost. Showing it is your app's job.
 
@@ -792,9 +792,9 @@ steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));   // holds 
 
 ### Learnt Costs
 
-The actual cost of work, learnt from its runs, in place of your estimated cost, for work that can't be costed in advance. A live match is 2 calls a
-refresh (`/live` and `/stats`), but each goal, card or substitution needs one more (`/events/{n}`), and nobody knows
-how many there will be.
+The actual cost of work, learnt from its runs, in place of your estimated cost, for work that can't be costed in advance: how many calls it makes depends on what happens while it runs. In the
+example, a live match is 2 calls a refresh (`/live` and `/stats`), plus one for each event (`/events/{n}`), and nobody
+knows how many there will be.
 
 ```java
 steward.likely(LIVE_MATCH, refreshes, settings);   // 132: the average of recent runs
@@ -803,19 +803,19 @@ steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a ca
 
 Steward learns from the runs it has seen under the same settings label; you only read the result:
 
-| | Actual cost | Estimate for the next match |
+| | Actual cost | Estimate for the next run |
 |---|---|---|
-| Before any match | | **120**: your estimated cost, 2 × 60 refreshes |
-| Match 1 (9 goals, cards and subs) | 129 | 120: fewer than 3 runs, still your estimate |
-| Match 2 (21) | 141 | 120 |
-| Match 3 (6) | 126 | **about 132**: the average of 129, 141 and 126 |
-| Match 11 on | | the average of the last 10 matches |
+| Before any run | | **120**: your estimated cost, 2 × 60 refreshes |
+| Run 1 (9 events) | 129 | 120: fewer than 3 runs, still your estimate |
+| Run 2 (21) | 141 | 120 |
+| Run 3 (6) | 126 | **about 132**: the average of 129, 141 and 126 |
+| Run 11 on | | the average of the last 10 runs |
 
 - **New settings** – change them (refresh every 60 s, a new label) and it starts again from your estimated cost.
-- **An estimate, never a promise** – a busy match costs more than the average, a quiet one less. The calls *remaining* are
+- **An estimate, never a promise** – a busy run costs more than the average, a quiet one less. The calls *remaining* are
   exact; what work *will* cost is not. That's why the lines say "about", and why the reserve exists.
 - **Only estimates change** – never a limit, the reserve or your settings.
-- **Known costs need no learning** – 5 competitions = 5 calls: give it its exact units.
+- **Known costs need no learning** – 5 items = 5 calls: give it its exact units.
 
 ### Spare Capacity
 
@@ -1260,7 +1260,7 @@ sentence for a person, saying what looks wrong. Warnings never block a call; the
 
 Where to see them:
 
-- **In code** – `steward.now("scores-api").warnings()`.
+- **In code** – `steward.balance("scores-api").warnings()`.
 - **Actuator** – `/actuator/steward`.
 - **Metrics** – the `steward.warnings` meter.
 - **[Quartermaster](https://github.com/clockworkcastle/quartermaster)** – under each API's usage bar.
