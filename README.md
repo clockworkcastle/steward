@@ -623,7 +623,8 @@ In the order `Action.of(...)` takes them:
 
 ### Estimates
 
-What work will cost before it runs, and whether it fits: for a button's label, or a job's check.
+What work will cost before it runs, and whether it fits: for a button's label, or a job's check. Asking is free: it
+never spends anything, though it may ask the API's usage check first if Steward's number is over 15 minutes old.
 
 ```java
 int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
@@ -636,7 +637,8 @@ steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 call
 
 - **Units** – how many: here 60 refreshes, spread over the run, not 60 calls at once.
 - **Settings label** – any text naming the settings the cost depends on, or `null`.
-- **"Up to"** – a ranged action, at its most. **"About"** – the [actual cost](#actual-cost) of recent runs.
+- **The number** – your [estimated cost](#actions) × the units, until runs give an [actual cost](#actual-cost); then
+  "about" and the average of recent runs. **"Up to"** – a ranged action, at its most.
 - **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
 
 For a single cost with no action: `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
@@ -661,6 +663,46 @@ steward.plan("scores-api")
         .add(LIVE_MATCH, refreshes, settings).add(LIVE_MATCH, refreshes, settings)
         .total().text();   // "309 calls · fits · 593 to spare"
 ```
+
+Work that will run after the allowance starts again counts against the next period, not this one:
+
+```java
+steward.plan("scores-api")
+        .add(FIXTURES, 5)
+        .afterTheReset(LAST_SEASON, 40, null)   // tonight's backfill, after midnight UTC
+        .total().afterTheReset();               // 40: checked against tomorrow's 950
+```
+
+#### Arguments
+
+`estimate`, `room` and a plan's `add` and `afterTheReset` all take them in this order:
+
+| # | Argument | What it is | Required |
+|---|---|---|---|
+| 1 | `action` | the [action](#actions), such as `LIVE_MATCH` | yes |
+| 2 | `units` | how many this time, such as 60 refreshes | yes |
+| 3 | `settings` | a label for the settings the cost depends on, such as `"refresh 120 s"`, or `null` | no (`add` without it) |
+
+`steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead.
+
+#### Fields
+
+| Returned by | Field | What it is |
+|---|---|---|
+| `estimate` | `fits()` | whether it fits now, at the action's priority |
+| `estimate` | `cost()` | what it would cost |
+| `estimate` | `remaining()` | what's available to it now |
+| `estimate` | `text()` | its line, such as "about 132 calls · 902 remaining" |
+| `room` | `times()` | how many more runs fit |
+| `room` | `each()` | what one run costs |
+| `room` | `available()` | what's available to them |
+| `room` | `text()` | its line, such as "about 6 more (132 calls each, 902 remaining)" |
+| `plan(...).total()` | `cost()` | what the plan costs now |
+| `plan(...).total()` | `available()` | what's available to it now |
+| `plan(...).total()` | `fits()` | whether all of it fits, the next period's part and the optional part too |
+| `plan(...).total()` | `afterTheReset()` | what it costs after the reset |
+| `plan(...).total()` | `optional()` | how much of it is optional work |
+| `plan(...).total()` | `text()` | its line, such as "309 calls · fits · 593 to spare" |
 
 ### Confirmation
 

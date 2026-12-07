@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A plan of actions on one resource, added up against what's left: e.g. a day's refreshes and feeds before they run.
+ * A plan of actions on one resource, added up against what's remaining: e.g. a day's refreshes and feeds before they run.
  * All-or-nothing actions count at their most, step-by-step ones at their likely cost (learnt once there are runs);
  * optional actions must also fit what optional work may spend; items after the reset count against the next period. Made by steward.plan(resource).
  */
@@ -61,7 +61,7 @@ public final class Plan {
         return Offer.of(steward, this, resource);
     }
 
-    /** The plan added up against what's left now less the reserve (and the next period, for items after the reset). */
+    /** The plan added up against what's remaining now less the reserve (and the next period, for items after the reset). */
     public Total total() {
         Steward.Balance n = steward.balance(resource);
         long can = steward.available(resource, Priority.NORMAL);
