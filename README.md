@@ -31,7 +31,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
 - **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
-- **[Estimates](#estimates)** – what work will cost before it runs, and whether it fits.
+- **[Plans](#plans)** – what work will cost before it runs, whether it fits and how many times.
 - **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
   whole won't fit.
 - **[What Work Calls](#what-work-calls)** – the calls behind a cost, which are due now, and in what order.
@@ -92,12 +92,12 @@ The whole picture: what's in Steward around that call, and where each part shows
 flowchart LR
     subgraph App["Your app"]
         Work["Your work<br/>actions and runs"]
-        Screens["Your screens<br/>costs, offers, usage"]
+        Screens["Your screens<br/>costs, confirmations, usage"]
     end
     subgraph S["Steward"]
         Guard["Guard<br/>every call checked and counted"]
         Allow["Allowances<br/>limit, reserve, priorities, shares"]
-        Before["Before work<br/>estimates, offers, What Fits, breakdowns"]
+        Before["Before work<br/>plans, confirmations, What Fits, breakdowns"]
         After["After work<br/>actual costs, history"]
         Watch["Watching<br/>warnings, forecast, usage level"]
     end
@@ -122,7 +122,7 @@ flowchart LR
   before it's sent and counted from the response.
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
   [pooled allowance](#pooled-allowances) each person's share.
-- **Before work** – what it will [cost](#estimates), whether it fits, whether to [check with the person](#confirmation), and
+- **Before work** – what it will [cost](#plans), whether it fits, whether to [check with the person](#confirmation), and
   [which calls it's made of](#what-work-calls).
 - **After work** – what runs [really cost](#actual-cost), and each period as it ended.
 - **Watching** – [warnings](#warnings) when something doesn't add up or won't last, and how heavy your settings are
@@ -161,13 +161,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.8.0</version>
+  <version>0.9.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.8.0` tag.
+1. **Clone** – this repo, and check out the `v0.9.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -584,7 +584,7 @@ To ask the API itself now, call `steward.catchUp("scores-api")`. It asks the all
 
 ### Actions
 
-Name each kind of work once, with your estimate of what it costs per unit, and Steward can price it, check it and learn what it
+Name each kind of work once, with your estimate of what one costs, and Steward can price it, check it and learn what it
 really costs. Most work is more than one call: a batch across several items, or a job that keeps calling for an hour or two.
 
 ```java
@@ -595,12 +595,31 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
         .stepByStep();
 ```
 
-You choose the unit: an item, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
+You choose what one is: an item, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
 before it starts unless its most fits.
 
-An action is a constant: declare it once, then pass it, with how many units this time, wherever that work comes up:
-[Estimates](#estimates), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
+An action is a constant: declare it once, then say how many times as a [job](#jobs) wherever that work comes up:
+[Plans](#plans), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
 [Usage Level](#usage-level) and [What Work Calls](#what-work-calls). The calls inside are counted either way.
+
+#### Jobs
+
+The action is what one costs; the job is how many:
+
+```java
+int count = 5;                                                  // how many this time: 5 competitions
+FIXTURES.times(count);
+
+int seconds = 120;                                              // refresh every 120 s
+LIVE_MATCH.every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2));   // for 2 hours: 60 refreshes
+```
+
+- **Once** – an action on its own counts as one: `.add(DAILY_SYNC)`.
+- **Repeated work** – `every(...).over(...)` works out the count (rounded down, at least 1), and its
+  [actual cost](#actual-cost) is learnt separately for each frequency.
+- **A setting that changes how many** – work out the count in your app and pass it to `times(count)`.
+- **A setting that changes what one costs** – declare another action, such as one with full detail and one without, and
+  pick the one the setting asks for.
 
 #### Arguments
 
@@ -609,108 +628,98 @@ In the order `Action.of(...)` takes them:
 | # | Argument | What it sets | Required |
 |---|---|---|---|
 | 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
-| 2 | `name` | its name, shown in estimates, offers and breakdowns (such as `"live match"`) | yes |
-| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 per unit), `Cost.each(1).plus(2)` (2 plus 1 per unit); runs then learn the [actual cost](#actual-cost) | yes |
+| 2 | `name` | its name, shown in estimates, confirmations and breakdowns (such as `"live match"`) | yes |
+| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 each), `Cost.each(1).plus(2)` (2 plus 1 each); runs then learn the [actual cost](#actual-cost) | yes |
 
 #### Options
 
 | In code | What it sets | Required | Default |
 |---|---|---|---|
 | `.at(priority)` | the [priority](#priorities) it runs at | no | `NORMAL` |
-| `.ranged()` | the units are the most: "up to 40 calls" | no | exactly the units |
+| `.every(frequency).over(span)` | a job: repeated at this frequency for this long | no | once |
+| `.ranged()` | the count is the most: "up to 40 calls" | no | exactly the count |
 | `.reserved()` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
 | `.stepByStep()` | each call checked; it stops when the next won't fit | no | all-or-nothing |
+| `.times(count)` | a job: this many | no | once |
 
-### Estimates
+### Plans
 
-What work will cost before it runs, and whether it fits the allowance: to check a job before starting it, or to show
-its cost in your app.
+The work you're about to do, job by job: what it will cost, whether it fits and how many times, before it runs. To
+check work before starting it, or to show its cost in your app.
 
-Asking for an estimate is free: it never spends anything. If Steward's number is more than 15 minutes old, it may
-first ask the API's [usage endpoint](#where-remaining-comes-from). Most APIs don't count that against the allowance,
-but check yours, and set [`usage-cost`](#options) if it does.
+Reading a plan is free: it never spends anything. If Steward's number is more than 15 minutes old, it may first ask
+the API's [usage endpoint](#where-remaining-comes-from). Most APIs don't count that against the allowance, but check
+yours, and set [`usage-cost`](#options) if it does.
 
 ```java
-int refreshes = 120 / 2;               // a 2-hour match, one refresh every 2 minutes: 60 refreshes (2 calls each)
-String settings = "refresh 120 s";     // what the cost depends on: refreshing every 60 s would cost more
-
-steward.estimate(FIXTURES, 5, null).text();                   // "5 calls · 902 remaining"
-steward.estimate(LAST_SEASON, 40, null).text();               // "up to 40 calls · 652 remaining" (optional: above 30%)
-steward.estimate(LIVE_MATCH, refreshes, settings).text();     // "about 132 calls · 902 remaining"
+steward.plan().add(FIXTURES.times(5)).estimate().text();           // "5 calls · 902 remaining · fits 180 times"
+steward.plan().add(LAST_SEASON.times(40)).estimate().text();       // "up to 40 calls · 652 remaining · fits 16 times"
+steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .estimate().text();                                        // "about 132 calls · 902 remaining · fits 6 times"
 ```
 
 - **"About"** – the [actual cost](#actual-cost) of recent runs. **"Up to"** – a ranged action, at its most.
-- **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", and `estimate(...).fits()` is `false`.
-
-#### How Many More Fit
-
-For a line like "you can do this about 6 more times today": what's remaining at the action's priority, divided by what
-one run costs (the actual cost once there is one).
-
-```java
-steward.room(LIVE_MATCH, refreshes, settings).text();         // "about 6 more (132 calls each, 902 remaining)"
-steward.room(LIVE_MATCH, refreshes, settings).times();        // 6
-```
+- **Fits N times** – how many more times it fits in what's remaining at its priority, also `estimate().howMany()`.
+- **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", `fits()` is `false` and `howMany()` 0.
 
 #### A Day's Work
 
-Before starting several jobs, check they all fit together:
+Add every job to the same plan to check they all fit together:
 
 ```java
-steward.plan("scores-api")
-        .add(FIXTURES, 5).add(LAST_SEASON, 40)
-        .add(LIVE_MATCH, refreshes, settings).add(LIVE_MATCH, refreshes, settings)
-        .total().text();   // "309 calls · fits · 593 to spare"
+steward.plan()
+        .add(FIXTURES.times(5))
+        .add(LAST_SEASON.times(40))
+        .add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .estimate().text();   // "309 calls · fits · 593 to spare"
 ```
 
 Work that will run after the allowance starts again counts against the next period, not this one:
 
 ```java
-steward.plan("scores-api")
-        .add(FIXTURES, 5)
-        .afterTheReset(LAST_SEASON, 40, null)   // tonight's backfill, after midnight UTC
-        .total().afterTheReset();               // 40: checked against tomorrow's 950
+steward.plan()
+        .add(FIXTURES.times(5))
+        .afterTheReset(LAST_SEASON.times(40))   // tonight's backfill, after midnight UTC
+        .estimate().afterTheReset();            // 40: checked against tomorrow's 950
 ```
+
+Every job in a plan must be on the same allowance; read the same plan with [`confirmation()`](#confirmation) to ask
+the person first.
 
 #### Arguments
 
-`estimate`, `room` and a plan's `add` and `afterTheReset` all take them in this order:
-
-| # | Argument | What it is | Required |
-|---|---|---|---|
-| 1 | `action` | the [action](#actions), such as `LIVE_MATCH` | yes |
-| 2 | `units` | how many this time, such as 60 refreshes (spread over the run, not 60 calls at once) | yes |
-| 3 | `settings` | any text naming the settings the cost depends on, such as `"refresh 120 s"`, or `null`: [actual costs](#actual-cost) are learnt per label | no (`add` without it) |
+| Method | Takes | What it adds |
+|---|---|---|
+| `add` | a [job](#jobs), or an action on its own (once) | work to do now |
+| `afterTheReset` | a [job](#jobs), or an action on its own (once) | work to do after the allowance starts again |
 
 For a single cost with no action, `steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead:
 `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
 
 #### Fields
 
-| Returned by | Field | What it is |
-|---|---|---|
-| `estimate` | `fits()` | whether it fits now, at the action's priority |
-| `estimate` | `cost()` | what it would cost |
-| `estimate` | `remaining()` | what's available to it now |
-| `estimate` | `text()` | its line, such as "about 132 calls · 902 remaining" |
-| `room` | `times()` | how many more runs fit |
-| `room` | `each()` | what one run costs |
-| `room` | `available()` | what's available to them |
-| `room` | `text()` | its line, such as "about 6 more (132 calls each, 902 remaining)" |
-| `plan(...).total()` | `cost()` | what the plan costs now |
-| `plan(...).total()` | `available()` | what's available to it now |
-| `plan(...).total()` | `fits()` | whether all of it fits, the next period's part and the optional part too |
-| `plan(...).total()` | `afterTheReset()` | what it costs after the reset |
-| `plan(...).total()` | `optional()` | how much of it is optional work |
-| `plan(...).total()` | `text()` | its line, such as "309 calls · fits · 593 to spare" |
+What `estimate()` returns:
+
+| Field | What it is |
+|---|---|
+| `afterTheReset()` | what it costs after the reset |
+| `cost()` | what it costs now |
+| `fits()` | whether all of it fits, the next period's part and the optional part too |
+| `howMany()` | how many times it fits in what's remaining (0: it doesn't) |
+| `optional()` | how much of it is optional work |
+| `remaining()` | what's remaining to it now, at its priority |
+| `text()` | its line: one job's, such as "about 132 calls · 902 remaining · fits 6 times", or several jobs' together, such as "309 calls · fits · 593 to spare" |
 
 ### Confirmation
 
 Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the
-whole job won't fit (`steward.offer(...)`).
+whole job won't fit. Build the [plan](#plans) as for an estimate, then read it with `confirmation()`:
 
 ```java
-Offer offer = steward.offer(LIVE_MATCH, refreshes, settings);
+Offer offer = steward.plan()
+        .add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .confirmation();
 offer.ask();       // true
 offer.why();       // "about 132 calls is 15% of the 902 remaining"
 offer.choices();   // "about 132 calls · 902 remaining"
@@ -726,26 +735,26 @@ It asks when:
 Otherwise `ask()` is false, and the one choice is all of it. The choices:
 
 - **`ALL`** – when it fits: "about 132 calls · 902 remaining".
-- **`WHAT_FITS`** – when an "up to" or step-by-step action doesn't fit whole: "20 of the 40 · 20 calls". For a plan,
-  its parts in order (optional ones last), cutting down the one that can be: "902 calls · squads 302 of the 500".
-- **`IMPORTANT_ONLY`** – when a plan doesn't fit, but does without its optional work (`plan.offer()`): "Only the
-  important parts: 137 calls".
+- **`WHAT_FITS`** – when an "up to" or step-by-step job doesn't fit whole: "20 of the 40 · 20 calls". For several jobs,
+  their parts in order (optional ones last), cutting down the one that can be: "902 calls · squads 302 of the 500".
+- **`IMPORTANT_ONLY`** – when several jobs don't fit, but do without their optional work: "Only the important parts:
+  137 calls".
 - **`NOT_NOW`** – always: "Not now: starts again at 00:00 UTC".
 
-Each choice has its `units()` (or a plan's `items()`) to run. An offer holds nothing: whatever is picked is
+Each choice has its `units()` (or several jobs' `items()`) to run. Confirming holds nothing: whatever is picked is
 checked again when it runs, so if other work spent the calls meanwhile, the run is refused with its reason.
 
-In a web app, that's two requests: one for the offer, one to run the choice.
+In a web app, that's two requests: one for the choices, one to run the one picked.
 
 ```java
-@GetMapping("/api/matches/{id}/follow/offer")       // the pop-up: why, and the choices
-Offer offer(@PathVariable long id) {
-    return steward.offer(LIVE_MATCH, refreshes, settings);
+@GetMapping("/api/matches/{id}/follow/confirmation")   // the pop-up: why, and the choices
+Offer confirmation(@PathVariable long id) {
+    return steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2))).confirmation();
 }
 
-@PostMapping("/api/matches/{id}/follow")            // the person chose: run it
-Match follow(@PathVariable long id, @RequestParam long units) {
-    return steward.run(LIVE_MATCH, units, settings, () -> followMatch(id, units)).result();
+@PostMapping("/api/matches/{id}/follow")               // the person chose: run it
+Match follow(@PathVariable long id, @RequestParam long count) {
+    return steward.run(LIVE_MATCH.times(count), () -> followMatch(id, count)).result();
 }
 ```
 
@@ -788,7 +797,8 @@ Declared as a Spring bean, a breakdown is also on the [Actuator Endpoint](#actua
 Run work through Steward, so every call inside counts towards it and its actual cost is learnt.
 
 ```java
-Steward.Ran<Match> ran = steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));
+Job match = LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2));   // a 2-hour match, 60 refreshes
+Steward.Ran<Match> ran = steward.run(match, () -> followMatch(id));
 ran.spent();     // 129
 ran.stopped();   // null, or "Stopped: 1 call needed, 0 remaining (50 kept spare) until it resets"
 ```
@@ -803,7 +813,7 @@ Work that mustn't stop half way can hold its likely cost while it runs, so other
 ```java
 static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each(2)).stepByStep().reserved();
 
-steward.run(LIVE_MATCH, refreshes, settings, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
+steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
 
 ### Actual Cost
@@ -813,11 +823,11 @@ example, a live match is 2 calls a refresh (`/live` and `/stats`), plus one for 
 knows how many there will be.
 
 ```java
-steward.likely(LIVE_MATCH, refreshes, settings);   // 132: the average of recent runs
-steward.most(LIVE_MATCH, refreshes, settings);     // 141: the highest, for a cautious "does a busy one fit?"
+steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .estimate().cost();   // 132: the average of recent runs
 ```
 
-Steward learns from the runs it has seen under the same settings label; you only read the result:
+Steward learns from the runs it has seen at the same frequency; you only read the result:
 
 | | Actual cost | Estimate for the next run |
 |---|---|---|
@@ -827,11 +837,11 @@ Steward learns from the runs it has seen under the same settings label; you only
 | Run 3 (6) | 126 | **about 132**: the average of 129, 141 and 126 |
 | Run 11 on | | the average of the last 10 runs |
 
-- **New settings** – change them (refresh every 60 s, a new label) and it starts again from your estimated cost.
+- **A new frequency** – refresh every 60 s instead, and it starts again from your estimated cost.
 - **An estimate, never a promise** – a busy run costs more than the average, a quiet one less. The calls *remaining* are
   exact; what work *will* cost is not. That's why the lines say "about", and why the reserve exists.
 - **Only estimates change** – never a limit, the reserve or your settings.
-- **Known costs need no learning** – 5 items = 5 calls: give it its exact units.
+- **Known costs need no learning** – 5 items = 5 calls: give it its exact count.
 
 ### Pooled Allowances
 
@@ -847,7 +857,7 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
 ```
 
 - **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
-  so every check, offer, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
+  so every check, confirmation, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
   give.
 - **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
 - **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
@@ -885,10 +895,10 @@ own bands, in runs per period. Steward answers the level and a line; the words a
 ```java
 Level l = steward.level("scores-api", 132, Level.Bands.of(10, 5));   // a live match: about 132 calls
 l.kind();    // MEDIUM (10 or more a day is LOW, 5 or more MEDIUM, fewer HIGH)
-l.times();   // 7
+l.howMany(); // 7
 l.text();    // "about 7 a day at 132 calls each"
 
-steward.level(LIVE_MATCH, refreshes, settings, Level.Bands.of(10, 5));   // at a run's likely cost
+steward.level(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)), Level.Bands.of(10, 5));   // at a run's likely cost
 ```
 
 - **A run that costs nothing** is LOW.

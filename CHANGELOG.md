@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 (7 December 2026)
+
+- **Jobs:** the action is what one costs, the job is how many: `FIXTURES.times(5)`, or for repeated work
+  `LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))`, which works out the count (60) and learns the
+  actual cost per frequency. An action on its own is once.
+- **Plans are the way to ask before work**, for one job or several: `steward.plan().add(job).add(job).estimate()`,
+  or `.confirmation()` for the choices to put to the person. The allowance comes from the jobs.
+- **How many more fit is part of the estimate:** `howMany()`, and "· fits 8 times" in a job's line.
+  `Level.times()` is `Level.howMany()`.
+- **`run(job, work)` and `level(job, bands)`** take a job.
+- **Deprecated until 1.0, still working:** `estimate`, `offer`, `room`, `run` and `level` with
+  `(action, units, settings)`; `Room`; `plan(resource)`, `Plan.add(action, units[, settings])`,
+  `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()`; `Level.times()`.
+- Actual costs learnt under a settings text are kept for the old forms; jobs learn under their frequency ("every 120 s"),
+  so an app moving to jobs starts learning again once.
+
 ## 0.8.0 (7 December 2026)
 
 - **`steward.balance(resource)`** gives a `Steward.Balance`: spent, remaining, the reserve, what's available, when it
