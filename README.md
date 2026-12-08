@@ -149,6 +149,8 @@ Every example in these docs is one football app calling an external API: a made-
 1,000 calls a day.
 
 - **Its responses** carry `X-RateLimit-*` headers saying what's remaining.
+- **Its own Java library**, `ScoresSdk`, comes from the API's makers, for apps that would rather use it than call
+  the API's endpoints ([The API's Own SDK](#the-apis-own-sdk)).
 - **Football is only there for concrete numbers.** Swap in your own API (weather, maps, prices) and everything
   works the same.
 
@@ -372,7 +374,7 @@ The calls, the same with or without Spring Boot:
 ```java
 class ScoresClient {
     private final Steward steward;
-    private final ScoresSdk sdk;
+    private final ScoresSdk sdk;                    // the API's own library, not yours or Steward's
 
     ScoresClient(Steward steward, ScoresSdk sdk) { this.steward = steward; this.sdk = sdk; }
 
@@ -583,7 +585,8 @@ Give the SDK the key the way it asks for one, read when you build it or on each 
 **without**, the same:
 
 ```java
-ScoresSdk sdk = ScoresSdk.builder().apiKey(settings.apiKey("scores-api")).build();
+ScoresSdk sdk = ScoresSdk.builder().apiKey(                     // the API's own library
+        settings.apiKey("scores-api")).build();
 Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));
 ```
 
