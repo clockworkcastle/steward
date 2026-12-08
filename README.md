@@ -144,9 +144,10 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 
 ### Endpoints
 
-Define each endpoint of the API you're using. Every call your app makes to it then goes through Steward. This lets you
-[estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation) with the
-user before spending, and [run](#run) the task, making only the calls that are due (stale).
+Define each endpoint of the API you're using. Every call your app makes to it goes through Steward, which stops any call
+that would go over your [allowance](#allowances) and saves the last of it for [important](#priorities) calls. You can
+then [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation)
+with the user before spending, and [run](#run) only the calls whose data is stale and needs fetching again.
 
 Define them in one of three ways:
 
