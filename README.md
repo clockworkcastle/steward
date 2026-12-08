@@ -344,6 +344,8 @@ record OddsRequest(String event, List<String> markets, List<String> regions) { }
 
 <sub>Example: [Football Scores API](#example)</sub>
 
+###### Methods
+
 | Method | What it says | Default |
 |---|---|---|
 | `steward.call(resource, name)` | which allowance its calls spend, and its name (Steward's record of when it was fetched, and `call:` [rules](#when-its-due)) | – |
@@ -434,6 +436,8 @@ record OddsRequest(String event, List<String> markets, List<String> regions) { }
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
+
+###### Methods
 
 | Method | What it says | Default |
 |---|---|---|
