@@ -483,18 +483,6 @@ EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
 Live live = scoresClient.live(9001);
 ```
 
-##### When It Needs Care
-
-`spend` counts a call when the SDK's method returns. That fits most SDKs, where one method is one request. A few need
-care:
-
-| The SDK… | What goes wrong | What to do |
-|---|---|---|
-| is asynchronous (returns a `CompletableFuture` or `Mono`) | counted before the call has happened | wait inside `spend`: `.join()` or `.block()` |
-| fetches pages as you go through a list | later pages are fetched after `spend` returns, and aren't counted | go through the list inside `spend`, or wrap each page |
-| retries failed calls, or makes several requests per method | counted once; the API counts each | give the real cost, or turn its retries off |
-| hides the API's usage numbers | Steward can't correct its count from them, so it can drift | pass them to `steward.said(...)` if it shows them, or give the allowance a [usage endpoint](#not-in-a-header) |
-
 #### Java's HttpClient
 
 For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all.
