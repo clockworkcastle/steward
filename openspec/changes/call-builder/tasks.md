@@ -36,5 +36,5 @@
 
 ## 7. Docs and release
 
-- [ ] 7.1 README: the Vendor SDK and Java's HttpClient tabs define their calls with the builder, its methods listed under the example; the only difference noted: cost learning needs an SDK that shows the API's numbers (`.countFrom`)
-- [ ] 7.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
+- [x] 7.1 README: the Vendor SDK and Java's HttpClient tabs define their calls with the builder, its methods listed under the example; the only difference noted: cost learning needs an SDK that shows the API's numbers (`.countFrom`)
+- [x] 7.2 CHANGELOG (0.12); site rebuilt; `.\run test` green

@@ -283,110 +283,97 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 #### Java's HttpClient
 
-For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all.
-
-With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
-works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
-save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
+For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Wrapped by Steward, every request is
+checked and counted from the API's own numbers, `sendAsync` too.
 
 ##### Define The API's Endpoints
 
-Each endpoint you use, as a method of a class of your own:
+Each endpoint you use, defined once with `steward.call`, with what's true of it:
 
 ```java
-class ScoresClient {
+class ScoresCalls {
     private static final String BASE = "https://api.football-scores.example";
     private final HttpClient http;
     private final JsonMapper json;
 
-    ScoresClient(HttpClient http, JsonMapper json) {
+    final HandCall<String, List<Fixture>> fixtures;
+    final HandCall<String, Results> results;
+    final HandCall<Long, Squad> squad;
+    final HandCall<OddsRequest, EventOdds> odds;
+    final HandCall<Long, Live> live;
+
+    ScoresCalls(Steward steward, HttpClient http, JsonMapper json) {
         this.http = http;
         this.json = json;
-    }
-
-    List<Fixture> fixtures(String league) {
-        return get("/fixtures/" + league, new TypeReference<>() {});
-    }
-
-    Results results(String league, int page) {                      // one page: your own loop for the rest
-        return Steward.at(Priority.OPTIONAL,                         // only while plenty is left
-                () -> get("/results/" + league + "?page=" + page, new TypeReference<>() {}));
-    }
-
-    Squad squad(long id) {
-        return get("/teams/" + id + "/squad", new TypeReference<>() {});
-    }
-
-    EventOdds odds(String event, List<String> markets, List<String> regions) {   // checked at 1, the headers say more
-        return get("/odds/" + event + "?markets=" + String.join(",", markets)
-                + "&regions=" + String.join(",", regions), new TypeReference<>() {});
-    }
-
-    Live live(long id) {
-        return get("/matches/" + id + "/live", new TypeReference<>() {});
-    }
-
-    Stats stats(long id) {
-        return get("/matches/" + id + "/stats", new TypeReference<>() {});
-    }
-
-    MatchEvent event(long id, int n) {
-        return get("/matches/" + id + "/events/" + n, new TypeReference<>() {});
+        fixtures = steward.call("scores-api", "fixtures")
+                .fetch((String league) -> get("/fixtures/" + league, new TypeReference<List<Fixture>>() {}))
+                .staleAfter(Duration.ofHours(6));
+        results = steward.call("scores-api", "results")
+                .fetchPage((String league, Integer page) -> get("/results/" + league + "?page=" + page, new TypeReference<Results>() {}))
+                .pages(5, r -> r.page() >= r.totalPages())
+                .importance(Priority.OPTIONAL)
+                .staleAfter(StalenessPolicy.FOREVER);
+        squad = steward.call("scores-api", "squad")
+                .fetch((Long id) -> get("/teams/" + id + "/squad", new TypeReference<Squad>() {}))
+                .staleAfter(Duration.ofDays(1));
+        odds = steward.call("scores-api", "odds")
+                .fetch((OddsRequest o) -> get("/odds/" + o.event() + "?markets=" + String.join(",", o.markets())
+                        + "&regions=" + String.join(",", o.regions()), new TypeReference<EventOdds>() {}))
+                .cost(o -> (long) o.markets().size() * o.regions().size())
+                .staleAfter(Duration.ofMinutes(10));
+        live = steward.call("scores-api", "live")                  // live: no stale-after, so every call goes out
+                .fetch((Long id) -> get("/matches/" + id + "/live", new TypeReference<Live>() {}));
     }
 
     private <T> T get(String path, TypeReference<T> type) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path)).build();
         try {
-            return json.readValue(http.send(request, BodyHandlers.ofString()).body(), type);   // checked, sent, counted
+            return json.readValue(http.send(request, BodyHandlers.ofString()).body(), type);
         } catch (IOException | InterruptedException e) {
             throw new IllegalStateException(e);
         }
     }
 }
+
+record OddsRequest(String event, List<String> markets, List<String> regions) { }
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Importance carries over from the interface, with `Steward.at`. What doesn't: there's no `@StaleAfter`, so every call
-is sent; no `@Pages` (loop over the pages yourself); and each request is checked at the one cost the client was given,
-so `odds`, whose cost depends on its arguments, is put right by the API's headers only after it's sent.
+| Method | What it says | Default |
+|---|---|---|
+| `steward.call(resource, name)` | which allowance its calls spend, and its name (Steward's record of when it was fetched, and `call:` [rules](#when-its-due)) | – |
+| `.cost(2)`, `.cost(arg -> …)` | what one call costs: a number, or worked out from its argument | learnt from the API's numbers; 1 until then |
+| `.fetch(arg -> …)`, `.fetchPage((arg, page) -> …)` | the call itself, from its argument (a record when it needs several values) | – |
+| `.importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `.pages(5, response -> …)` | with `fetchPage`: at most this many pages, until a response says it's the last | one page |
+| `.staleAfter(Duration.ofHours(6))` | how long after it's fetched its data goes stale and it's due again (`StalenessPolicy.FOREVER`: never) | always due |
+
+The rest of what an endpoint has (`.forEach`, `.saveWith`, `.has`, `.after`, `.stepByStep`) names your app's own code:
+see [Without An Interface](#without-an-interface) in Fetching.
 
 ##### Register It
 
-Give it Java's `HttpClient` wrapped by Steward. Wrapped once, it's still an `HttpClient`, and every request is checked
-and counted, `sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
-
-```java
-new AllowanceHttpClient(client, steward, resource, cost)
-```
-
-| Argument | What it is | Required |
-|---|---|---|
-| `client` | the `HttpClient` it wraps | yes |
-| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
-| `resource` | which allowance the requests spend (such as `"scores-api"`) | yes |
-| `cost` | what each request costs, until the API's headers say (such as `1`) | yes |
+Give it Java's `HttpClient` wrapped by Steward, so each request is counted from the API's own numbers (and not counted
+again by the call). The wrapper takes the `HttpClient`, the `Steward`, the allowance and what a request costs until
+the API says (`1`; a call's own `.cost` comes first).
 
 <!-- tabs: on the docs site, these are tabs -->
 
 ###### In Spring Boot
 
-Make it a bean with the wrapped client:
-
 ```java
 @Bean
-ScoresClient scoresClient(Steward steward, JsonMapper json) {
-    return new ScoresClient(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
+ScoresCalls scoresCalls(Steward steward, JsonMapper json) {
+    return new ScoresCalls(steward, new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
 }
 ```
 
 ###### Without Spring Boot
 
-Wrap it where you create it:
-
 ```java
-HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
-ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build());
+HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
+ScoresCalls scores = new ScoresCalls(steward, http, JsonMapper.builder().build());
 ```
 
 <!-- /tabs -->
@@ -394,89 +381,70 @@ ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build())
 ##### Call It
 
 ```java
-List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, sent, counted
-EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
-Live live = scoresClient.live(9001);
+List<Fixture> fixtures = scores.fixtures.call("PL");                     // checked, sent, counted
+Results results = scores.results.call("PL");                             // every page
+EventOdds odds = scores.odds.call(new OddsRequest("ev-123", List.of("h2h"), List.of("uk")));
+Live live = scores.live.call(9001L);
 ```
+
+To fetch only what's due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
 #### Vendor SDK
 
 A vendor's SDK is the API's own Java library, from the API's makers (such as Stripe's or AWS's). Use this when you'd
-rather call that than define the API's endpoints.
-
-With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
-works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
-save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
+rather call that than define the API's endpoints. Everything works as with the interface, but one thing: an SDK
+usually hides the API's own numbers, so costs are learnt only when it shows them (`.countFrom`).
 
 ##### Define The API's Endpoints
 
-You never see the SDK's HTTP requests, so Steward can't watch them. Instead, wrap each SDK call you use in
-`steward.spend`: it checks the call fits before it runs, and counts it after.
+Each endpoint you use, defined once with `steward.call`, its `fetch` calling the SDK:
 
 ```java
-steward.spend(resource, cost, call)
-steward.spend(resource, cost, priority, call)      // at this priority
-steward.spend(resource, most, call, cost)          // the cost worked out from the response
-```
+class ScoresCalls {
+    final HandCall<String, List<Fixture>> fixtures;
+    final HandCall<String, Results> results;
+    final HandCall<Long, Squad> squad;
+    final HandCall<OddsRequest, EventOdds> odds;
+    final HandCall<Long, Live> live;
 
-| Argument | What it is | Required |
-|---|---|---|
-| `resource` | which allowance the call spends (such as `"scores-api"`) | yes |
-| `cost` | what the call costs (such as `1`); in the last form, a function working it out from the response (such as nothing for an empty one) | yes |
-| `priority` | how important the call is: the [priority](#priorities) it runs at (such as `Priority.OPTIONAL`) | no: `Priority.NORMAL` |
-| `most` | the most it may cost, checked before it runs (such as `100`) | yes, in the last form |
-| `call` | the SDK call itself, such as `() -> sdk.fixtures("PL")` | yes |
-
-Each endpoint you use, as a method of a class of your own:
-
-```java
-class ScoresClient {
-    private final Steward steward;
-    private final ScoresSdk sdk;                    // the API's own library, not yours or Steward's
-
-    ScoresClient(Steward steward, ScoresSdk sdk) {
-        this.steward = steward;
-        this.sdk = sdk;
-    }
-
-    List<Fixture> fixtures(String league) {
-        return steward.spend("scores-api", 1, () -> sdk.fixtures(league));
-    }
-
-    Results results(String league, int page) {                      // one page: your own loop for the rest
-        return steward.spend("scores-api", 1, Priority.OPTIONAL,     // only while plenty is left
-                () -> sdk.results(league, page));
-    }
-
-    Squad squad(long id) {
-        return steward.spend("scores-api", 1, () -> sdk.squad(id));
-    }
-
-    EventOdds odds(String event, List<String> markets, List<String> regions) {
-        return steward.spend("scores-api", markets.size() * regions.size(),   // its cost, known before
-                () -> sdk.odds(event, markets, regions));
-    }
-
-    Live live(long id) {
-        return steward.spend("scores-api", 1, () -> sdk.live(id));
-    }
-
-    Stats stats(long id) {
-        return steward.spend("scores-api", 1, () -> sdk.stats(id));
-    }
-
-    MatchEvent event(long id, int n) {
-        return steward.spend("scores-api", 1, () -> sdk.event(id, n));
+    ScoresCalls(Steward steward, ScoresSdk sdk) {               // ScoresSdk: the API's own library
+        fixtures = steward.call("scores-api", "fixtures")
+                .fetch((String league) -> sdk.fixtures(league))
+                .staleAfter(Duration.ofHours(6));
+        results = steward.call("scores-api", "results")
+                .fetchPage((String league, Integer page) -> sdk.results(league, page))
+                .pages(5, r -> r.page() >= r.totalPages())
+                .importance(Priority.OPTIONAL)
+                .staleAfter(StalenessPolicy.FOREVER);
+        squad = steward.call("scores-api", "squad")
+                .fetch((Long id) -> sdk.squad(id))
+                .staleAfter(Duration.ofDays(1));
+        odds = steward.call("scores-api", "odds")
+                .fetch((OddsRequest o) -> sdk.odds(o.event(), o.markets(), o.regions()))
+                .cost(o -> (long) o.markets().size() * o.regions().size())
+                .staleAfter(Duration.ofMinutes(10));
+        live = steward.call("scores-api", "live")                  // live: no stale-after, so every call goes out
+                .fetch((Long id) -> sdk.live(id));
     }
 }
+
+record OddsRequest(String event, List<String> markets, List<String> regions) { }
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Cost and importance carry over from the interface. What doesn't: there's no `@StaleAfter`, so every call is sent
-(keep your own "fetched at" if you want to skip some), and no `@Pages` (loop over the pages yourself).
+| Method | What it says | Default |
+|---|---|---|
+| `steward.call(resource, name)` | which allowance its calls spend, and its name (Steward's record of when it was fetched, and `call:` [rules](#when-its-due)) | – |
+| `.cost(2)`, `.cost(arg -> …)` | what one call costs: a number, or worked out from its argument | learnt from the API's numbers (with `.countFrom`); 1 until then |
+| `.countFrom(response -> …)` | where the SDK's response says the API's remaining count, if it does: costs are learnt from it | not learnt |
+| `.fetch(arg -> …)`, `.fetchPage((arg, page) -> …)` | the SDK call, from its argument (a record when it needs several values) | – |
+| `.importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `.pages(5, response -> …)` | with `fetchPage`: at most this many pages, until a response says it's the last | one page |
+| `.staleAfter(Duration.ofHours(6))` | how long after it's fetched its data goes stale and it's due again (`StalenessPolicy.FOREVER`: never) | always due |
 
-A reactive `WebClient` works only with `.block()` inside `spend`, as it counts when the call returns.
+The rest of what an endpoint has (`.forEach`, `.saveWith`, `.has`, `.after`, `.stepByStep`) names your app's own code:
+see [Without An Interface](#without-an-interface) in Fetching.
 
 ##### Register It
 
@@ -484,55 +452,17 @@ A reactive `WebClient` works only with `.block()` inside `spend`, as it counts w
 
 ###### In Spring Boot
 
-Make it a bean with the `Steward` bean:
-
 ```java
 @Bean
-ScoresClient scoresClient(Steward steward, ScoresSdk sdk) {
-    return new ScoresClient(steward, sdk);
+ScoresCalls scoresCalls(Steward steward, ScoresSdk sdk) {
+    return new ScoresCalls(steward, sdk);
 }
 ```
-
-Or mark its methods with `@Spends` instead of wrapping them: the same, counted once per method call, at a fixed cost.
-So `odds`, whose cost depends on its arguments, is better with `spend`.
-
-```java
-@Service
-class ScoresClient {
-    private final ScoresSdk sdk;
-
-    ScoresClient(ScoresSdk sdk) {
-        this.sdk = sdk;
-    }
-
-    @Spends(resource = "scores-api")
-    List<Fixture> fixtures(String league) {                          // checked, run, counted
-        return sdk.fixtures(league);
-    }
-
-    @Spends(resource = "scores-api", priority = Priority.OPTIONAL)
-    Results results(String league, int page) {
-        return sdk.results(league, page);
-    }
-
-    // ... and the same on each other method
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-| Annotation | What it sets | Required | Default |
-|---|---|---|---|
-| `@Spends(cost = 1)` | what each call costs | no | 1 |
-| `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | `Priority.NORMAL` |
-| `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
 
 ###### Without Spring Boot
 
-With the `Steward` you created (`@Spends` needs Spring, so it's `spend` here):
-
 ```java
-ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
+ScoresCalls scores = new ScoresCalls(steward, new ScoresSdk());
 ```
 
 <!-- /tabs -->
@@ -540,10 +470,23 @@ ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
 ##### Call It
 
 ```java
-List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, run, counted
-EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
-Live live = scoresClient.live(9001);
+List<Fixture> fixtures = scores.fixtures.call("PL");                     // checked, run, counted
+Results results = scores.results.call("PL");                             // every page
+EventOdds odds = scores.odds.call(new OddsRequest("ev-123", List.of("h2h"), List.of("uk")));
+Live live = scores.live.call(9001L);
 ```
+
+To fetch only what's due and plan a day's calls, see [Fetching](#fetching).
+
+For a single call you don't need to define, `steward.call` without a name checks and counts it:
+
+```java
+EventOdds odds = steward.call("scores-api").cost(2).importance(Priority.OPTIONAL).run(() -> sdk.odds("ev-1", markets, regions));
+List<Fixture> found = steward.call("scores-api").costAtMost(1)
+        .run(() -> sdk.search("Arsenal"), r -> r.isEmpty() ? 0 : 1);     // the cost from the response: nothing when empty
+```
+
+In Spring Boot, `@Spends(resource = "scores-api", cost = 2)` on a method of a bean does the same as a single call.
 
 <!-- /tabs -->
 
@@ -604,7 +547,7 @@ Give the SDK the key the way it asks for one, read when you build it or on each 
 ```java
 ScoresSdk sdk = ScoresSdk.builder().apiKey(                     // the API's own library
         settings.apiKey("scores-api")).build();
-Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));
+Fixtures f = steward.call("scores-api").run(() -> sdk.fixtures("PL"));
 ```
 
 <!-- /tabs -->
@@ -1654,6 +1597,60 @@ Steward warns about calls through the group's client that aren't any of its inte
 made again and again while it's fresh: "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where
 it's saved".
 
+### Without An Interface
+
+Calls defined with `steward.call` (a [vendor SDK](#vendor-sdk)'s, or [Java's HttpClient](#javas-httpclient)) do
+everything here too. What the annotations say is said with the builder, from your own code:
+
+```java
+fixtures = steward.call("scores-api", "fixtures")
+        .fetch((String league) -> sdk.fixtures(league))
+        .forEach(settings::leagues)                                   // @ForEach
+        .staleAfter(Duration.ofHours(6))                              // @StaleAfter
+        .saveWith((league, list) -> fixtureRepository.saveAll(list)); // @SaveWith
+
+squad = steward.call("scores-api", "squad")
+        .fetch((Long id) -> sdk.squad(id))
+        .forEach(settings::teamIds).upTo(settings.clubCount())       // @ForEach values, atMost
+        .after(fixtures)                                              // @ForEach after
+        .stepByStep()                                                 // @StepByStep
+        .staleAfter(Duration.ofDays(1))
+        .saveWith((id, s) -> squadSaver.save(id, s));
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+And used the same ways:
+
+```java
+fixtures.read("PL", () -> fixtureRepository.findByLeague("PL"));           // fetched only when it's stale
+fixtures.readWithInfo("PL", () -> fixtureRepository.findByLeague("PL"));   // with how old it is
+fixtures.evict("PL");                                                       // due now
+steward.plan().add(fixtures.calls()).add(squad.calls()).estimate();        // "2 calls · 852 remaining · fits 426 times"
+steward.plan().add(fixtures.calls()).add(squad.calls()).run();             // fixtures first, then the squads
+```
+
+| Method | Same as | What it says | Default |
+|---|---|---|---|
+| `.after(otherCall)` | `@ForEach(after)` | its values come from what that call saves: a plan makes it first | – |
+| `.forEach(() -> values)` | `@ForEach(values)` | one call per value, asked each time they're needed | one call |
+| `.has(arg -> …)` | `@SaveWith(has)` | whether its data is still where it was saved: false makes it due | – |
+| `.saveWith((arg, response) -> …)` | `@SaveWith` | where the response goes: your code | not saved |
+| `.stepByStep()` | `@StepByStep` | a plan may make some of its calls, in order | all or none |
+| `.staleAfter(arg -> …)` | a `StalenessPolicy` | when it goes stale, from its argument, asked first (null: as the rules say) | – |
+| `.upTo(n)` | `@ForEach(atMost)` | while its values aren't known yet, at most this many | – |
+
+A `stale-after` rule in `application.yaml` names the call instead of a path:
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      fetch:
+        - call: fixtures
+          stale-after: 30m
+```
+
 ### Annotations
 
 | Annotation | What it sets | Required | Default |
@@ -1756,7 +1753,7 @@ public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 When only your app can tell, count from the response:
 
 ```java
-steward.spend("scores-api", 1, () -> client.results(team), r -> r.isEmpty() ? 0 : 1);
+steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
 ```
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
