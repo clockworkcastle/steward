@@ -249,7 +249,7 @@ public interface ScoresApi {
 }
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 ###### Annotations
 
@@ -409,7 +409,7 @@ class ScoresClient {
 }
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 Cost and importance carry over from the interface. What doesn't: there's no `@StaleAfter`, so every call is sent
 (keep your own "fetched at" if you want to skip some), and no `@Pages` (loop over the pages yourself).
@@ -457,7 +457,7 @@ class ScoresClient {
 }
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
@@ -559,7 +559,7 @@ class ScoresClient {
 }
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 Importance carries over from the interface, with `Steward.at`. What doesn't: there's no `@StaleAfter`, so every call
 is sent; no `@Pages` (loop over the pages yourself); and each request is checked at the one cost the client was given,
@@ -1512,7 +1512,7 @@ public interface ScoresApi {
 }
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 These are Steward's annotations, added to the methods of Spring's interface, as `@Cacheable` or `@Transactional` are
 added to a method: Spring reads its own (the path, the parameters) and Steward reads its own. Without them, the
@@ -1548,7 +1548,7 @@ Results results(@PathVariable String league, @RequestParam int page);
 EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **Not known yet** – with no values yet, `atMost` is counted, as "up to 92 calls"; a plan makes the `after` call
   first, then lists the real values.
@@ -1579,7 +1579,7 @@ List<Fixture> fixtures(@PathVariable String league);
 Results results(@PathVariable String league, @RequestParam int page);
 ```
 
-<sub>Source: [Football Example](#example)</sub>
+<sub>Example: [Football Scores API](#example)</sub>
 
 To change it without a rebuild (busier on match days, say), an allowance's `fetch` rule overrides it, by path:
 
