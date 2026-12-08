@@ -546,14 +546,37 @@ The app needs Spring's `spring-web`, `spring-expression` and `spring-tx` jars: t
 
 #### Use It
 
-Call it like any other client:
+Three ways, for the three kinds of call:
 
 ```java
-scoresApi.fixtures("PL");                                  // checked, sent, counted, saved
+// Read: fetched first only if it's due, saved, then read back from where you keep it
+List<Fixture> fixtures = endpoints.read(ScoresApi::fixtures, "PL", () -> fixtureRepository.findByLeague("PL"));
+Squad squad = endpoints.read(ScoresApi::squad, 57L, () -> squadSaver.find(57L));
+EventOdds odds = endpoints.read(ScoresApi::odds, "ev-123", settings.markets(), settings.regions(),
+        () -> oddsRepository.find("ev-123"));
+
+// Plan: every call that's due, in order (fixtures before squads and odds), if they all fit
+Steward.Ran<Integer> ran = steward.plan()
+        .add(endpoints.calls(ScoresApi::fixtures))
+        .add(endpoints.calls(ScoresApi::results))               // each league's pages
+        .add(endpoints.calls(ScoresApi::squad))
+        .add(endpoints.calls(ScoresApi::odds))
+        .run();
+
+// Directly: sent every time, checked and counted, such as a live match's refreshes
+Live live = scoresApi.live(9001);
+Stats stats = scoresApi.stats(9001);
+MatchEvent goal = scoresApi.event(9001, 3);
 ```
 
-To fetch only what's due, [read](#reading) through the `Endpoints` bean, or run a [plan](#plans-from-endpoints) of its
-calls. Most APIs need a key: [API Keys](#api-keys).
+- **Read** when a page or job needs the data: it's fetched only when it's due ([Reading](#reading)).
+- **Plan** to fetch everything that's due in one go, such as each morning, and to show what it would cost first
+  ([Plans From Endpoints](#plans-from-endpoints)).
+- **Directly** for calls that are never kept, such as live scores. A call with `@SaveWith` made directly is still
+  saved and noted, but it's sent even when it isn't due.
+
+`endpoints` is the `Endpoints` bean (or the one you made without Spring Boot), and `steward` the `Steward`. Most APIs
+need a key: [API Keys](#api-keys).
 
 ### API Keys
 
