@@ -131,7 +131,7 @@ flowchart LR
     Watch --> Ops
 ```
 
-- **Endpoints** – the API's calls as an [interface](#describe-the-api): which are due (Steward's note of what was fetched), what
+- **Endpoints** – the API's calls as an [interface](#describe-the-external-api): which are due (Steward's note of what was fetched), what
   they cost, and your saver for each response.
 - **Guard** – every call through a connected [client](#clients) (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
   before it's sent and counted from the response.
@@ -163,7 +163,7 @@ Every example in these docs is one football app calling an external API: a made-
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
 | `GET /usage` | calls remaining today (read by the [allowance](#not-in-a-header), not the interface) | free |
 
-Described once as an [interface](#describe-the-api), with where each call's values come from and where its response goes:
+Described once as an [interface](#describe-the-external-api), with where each call's values come from and where its response goes:
 
 ```java
 @HttpExchange
@@ -449,7 +449,7 @@ they cost, and makes [plans](#plans-from-endpoints) from them, with no costs or 
 Can't describe it as an interface, such as a vendor's SDK? See [Other Clients](#other-clients): its calls are checked
 and counted, but nothing more.
 
-#### Describe The API
+#### Describe The External API
 
 One method per call, with where each call's values come from and where its response goes
 ([annotations](#annotations)):
@@ -1433,7 +1433,7 @@ Asking about an allowance that isn't declared, such as `steward.balance("scores-
 
 ## Endpoints
 
-With the API's calls [described as an interface](#describe-the-api), Steward knows every call your app can make: which are due,
+With the API's calls [described as an interface](#describe-the-external-api), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
 in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
 and plans take its calls:
