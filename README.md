@@ -353,7 +353,7 @@ You never see the SDK's HTTP requests, so Steward can't watch them. Instead, wra
 
 ```java
 steward.spend(resource, cost, call)
-steward.spend(resource, cost, priority, call)      // at this priority, not the caller's
+steward.spend(resource, cost, priority, call)      // at this priority
 steward.spend(resource, most, call, cost)          // the cost worked out from the response
 ```
 
