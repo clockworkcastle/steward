@@ -242,202 +242,9 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 After [installing](#install), set up the following steps. Every call your app makes is then checked and counted. The
 examples here use the [Football App Example](#example).
 
-1. **[Allowances](#allowances)** – how much you may use of each API, its [usage headers](#usage-headers), and how long
+1. **[Clients](#clients)** – describe the API's calls once, as an interface, and add its [API key](#api-keys).
+2. **[Allowances](#allowances)** – how much you may use of each API, its [usage headers](#usage-headers), and how long
    its calls stay fresh.
-2. **[Clients](#clients)** – describe the API's calls once, as an interface, and add its [API key](#api-keys).
-
-### Allowances
-
-An allowance is how much you may use of one API, such as 1,000
-calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
-or as a plain Java class. All three have the same [options](#options). Only a usage check that needs something
-from outside your configuration, such as a key kept in your app's database, needs a class.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-#### In application.yaml
-
-The simplest way, with no code (Spring Boot only). Under `steward.allowances`, by its name:
-
-```yaml
-steward:
-  allowances:
-    scores-api:                  # its name, used everywhere else
-      label: Football Scores API
-      limit: 1000                # a day: the fallback until the API says its own
-      period: day                # starts again at midnight UTC
-      reserve: 50                # only essential work may spend these
-      headers: x-ratelimit       # where its responses say what's remaining
-      fetch:                     # when an endpoint's calls are due again (no rule: always due)
-        - path: /fixtures/**
-          fresh-for: 6h
-        - path: /results/**
-          fresh-for: forever     # last season never changes
-        - path: /teams/*/squad
-          fresh-for: 1d
-        - path: /odds/**
-          fresh-for: 10m
-      stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
-```
-
-#### As A Spring Bean
-
-A class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
-
-```java
-@Component
-class ScoresAllowance implements Allowance {
-    public String resource() { return "scores-api"; }          // its name, used everywhere else
-    public String label()    { return "Football Scores API"; }
-    public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
-    public Period period()   { return Period.DAY; }            // starts again at midnight UTC
-    public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
-    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
-        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
-                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
-    }
-    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
-}
-```
-
-#### As A Plain Java Class
-
-In plain Java, Dropwizard, Quarkus or any other app without Spring: the same class without `@Component`. Create
-Steward with it once, and keep it for the app's life:
-
-```java
-class ScoresAllowance implements Allowance {
-    public String resource() { return "scores-api"; }          // its name, used everywhere else
-    public String label()    { return "Football Scores API"; }
-    public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
-    public Period period()   { return Period.DAY; }            // starts again at midnight UTC
-    public long reserve()    { return 50; }                    // only essential work may spend these
-    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
-    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
-        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
-                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
-    }
-    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
-}
-
-JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
-store.createTable();                                              //   new MemoryAllowanceStore()
-Steward steward = new Steward(List.of(new ScoresAllowance()), store);
-```
-
-The other steps work the same, with [Java's own `HttpClient`](#other-clients). Without Spring there's
-no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [limitations](#limitations).
-
-<!-- /tabs -->
-
-`headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
-sends in [Usage Headers](#usage-headers). `fetch` says how long each [endpoint](#endpoints)'s calls stay fresh, by path
-(first match wins; a duration or `forever`); a path with no rule is always due. (`freshFor()` in a class keeps the
-order you give with a `LinkedHashMap`.)
-
-#### Options
-
-| In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
-|---|---|---|---|---|
-| `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
-| `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-| `fetch` (`path`, `fresh-for`) | `freshFor()` | when an [endpoint](#endpoints)'s calls are due again, by path, first match wins: a duration or `forever` | no | none: always due |
-| `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
-| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
-| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
-| `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
-| `mode` | `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
-| `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
-| `pace` | `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
-| `pace-wait` | `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
-| `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
-| `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
-| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
-| `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
-| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
-| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
-
-
-### Usage Headers
-
-Many APIs say in every response how much is remaining, in its HTTP headers. Steward reads them, so its count matches the
-API's. Without them, Steward counts each call itself, which can [drift](#where-remaining-comes-from) from the API's
-count.
-
-#### Which Headers
-
-Check your API's documentation for which it sends, and set `headers` on its [allowance](#allowances):
-
-| In `application.yaml` | In a class | What the API sends |
-|---|---|---|
-| `x-ratelimit` | `Headers.X_RATELIMIT` | `X-RateLimit-Remaining`, `-Limit`, `-Reset`: a convention many APIs follow (GitHub's, for one), not a formal standard |
-| `ietf-structured` | `Headers.IETF_STRUCTURED` | `RateLimit: "default";r=15;t=23`: the IETF's draft standard in its current form |
-| `ietf` | `Headers.IETF` | `RateLimit-Remaining`, `-Limit`, `-Reset`: the draft's earlier form |
-| `none` (default) | `Headers.NONE` | nothing: Steward counts each call itself |
-
-Name the headers for the **day's or month's** allowance, not a per-minute [rate limit](#rate-limits)'s.
-
-#### Its Own Header Names
-
-An API with its own names: name each one it sends. Every part is optional.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In application.yaml
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      remaining-header: x-calls-remaining    # what's remaining
-      limit-header: x-calls-limit  # the limit
-      used-header: x-calls-used    # or what's used: limit = remaining + used
-      cost-header: x-call-cost     # what this one call cost
-      reset-header: x-calls-reset  # when it starts again ...
-      reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
-```
-
-##### In A Class
-
-```java
-public Headers headers() {
-    return Headers.remaining("x-calls-remaining")                                   // what's remaining
-            .withLimit("x-calls-limit")                                   // the limit
-            .withUsed("x-calls-used")                                     // or what's used: limit = remaining + used
-            .withReset("x-calls-reset", Headers.Reset.EPOCH_SECONDS)      // when it starts again
-            .withCost("x-call-cost");                                     // what this one call cost
-}
-```
-
-`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
-
-<!-- /tabs -->
-
-An API that reports what's remaining and used, but not the limit, names both: the limit is the two added up.
-
-#### Not In A Header
-
-Some APIs say what's remaining in the response body instead. The interceptor can't see the body, so pass the numbers on
-yourself; Steward treats them exactly like headers:
-
-```java
-Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);
-steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
-```
-
-An API that says nothing in its responses can still have a [usage endpoint](#options), or
-Steward counts the calls itself.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
-| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
-| `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
 ### Clients
 
@@ -503,7 +310,7 @@ public interface ScoresApi {
 
 ##### In Spring Boot
 
-Put the interface in an HTTP service group named like its allowance, with the API's address:
+Put the interface in an HTTP service group named like its [allowance](#allowances) (the next step), with the API's address:
 
 ```java
 @Configuration(proxyBeanMethods = false)
@@ -534,7 +341,7 @@ RestClient client = RestClient.builder()
 ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client)).build()
         .createClient(ScoresApi.class);
 
-Endpoints endpoints = new Endpoints(steward, Map.of(
+Endpoints endpoints = new Endpoints(steward, Map.of(                      // steward: see Allowances
         "settings", settings, "fixtureRepository", fixtures, "resultRepository", results,
         "squadSaver", squads, "oddsRepository", odds));
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   // use this one, not raw
@@ -897,6 +704,200 @@ In the order each call takes them:
 | `@Spends(cost = 1)` | what each call costs | no | 1 |
 | `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | the caller's, else `NORMAL` |
 | `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
+
+
+### Allowances
+
+An allowance is how much you may use of one API, such as 1,000
+calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
+or as a plain Java class. All three have the same [options](#options). Only a usage check that needs something
+from outside your configuration, such as a key kept in your app's database, needs a class.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+The simplest way, with no code (Spring Boot only). Under `steward.allowances`, by its name:
+
+```yaml
+steward:
+  allowances:
+    scores-api:                  # its name, used everywhere else
+      label: Football Scores API
+      limit: 1000                # a day: the fallback until the API says its own
+      period: day                # starts again at midnight UTC
+      reserve: 50                # only essential work may spend these
+      headers: x-ratelimit       # where its responses say what's remaining
+      fetch:                     # when an endpoint's calls are due again (no rule: always due)
+        - path: /fixtures/**
+          fresh-for: 6h
+        - path: /results/**
+          fresh-for: forever     # last season never changes
+        - path: /teams/*/squad
+          fresh-for: 1d
+        - path: /odds/**
+          fresh-for: 10m
+      stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
+```
+
+#### As A Spring Bean
+
+A class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
+
+```java
+@Component
+class ScoresAllowance implements Allowance {
+    public String resource() { return "scores-api"; }          // its name, used everywhere else
+    public String label()    { return "Football Scores API"; }
+    public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
+    public Period period()   { return Period.DAY; }            // starts again at midnight UTC
+    public long reserve()    { return 50; }                    // only essential work may spend these
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
+    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
+                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
+    }
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
+}
+```
+
+#### As A Plain Java Class
+
+In plain Java, Dropwizard, Quarkus or any other app without Spring: the same class without `@Component`. Create
+Steward with it once, and keep it for the app's life:
+
+```java
+class ScoresAllowance implements Allowance {
+    public String resource() { return "scores-api"; }          // its name, used everywhere else
+    public String label()    { return "Football Scores API"; }
+    public long limit()      { return 1000; }                  // a day: the fallback until the API says its own
+    public Period period()   { return Period.DAY; }            // starts again at midnight UTC
+    public long reserve()    { return 50; }                    // only essential work may spend these
+    public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
+    public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
+                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
+    }
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
+}
+
+JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
+store.createTable();                                              //   new MemoryAllowanceStore()
+Steward steward = new Steward(List.of(new ScoresAllowance()), store);
+```
+
+This `steward` is the one the [clients](#clients) are given (Without Spring Boot). Without Spring there's
+no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [limitations](#limitations).
+
+<!-- /tabs -->
+
+`headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
+sends in [Usage Headers](#usage-headers). `fetch` says how long each [endpoint](#endpoints)'s calls stay fresh, by path
+(first match wins; a duration or `forever`); a path with no rule is always due. (`freshFor()` in a class keeps the
+order you give with a `LinkedHashMap`.)
+
+#### Options
+
+| In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
+|---|---|---|---|---|
+| `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+| `fetch` (`path`, `fresh-for`) | `freshFor()` | when an [endpoint](#endpoints)'s calls are due again, by path, first match wins: a duration or `forever` | no | none: always due |
+| `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
+| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
+| `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
+| `mode` | `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
+| `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
+| `pace` | `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
+| `pace-wait` | `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
+| `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
+| `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
+| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
+| `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
+| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
+| `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
+
+
+### Usage Headers
+
+Many APIs say in every response how much is remaining, in its HTTP headers. Steward reads them, so its count matches the
+API's. Without them, Steward counts each call itself, which can [drift](#where-remaining-comes-from) from the API's
+count.
+
+#### Which Headers
+
+Check your API's documentation for which it sends, and set `headers` on its [allowance](#allowances):
+
+| In `application.yaml` | In a class | What the API sends |
+|---|---|---|
+| `x-ratelimit` | `Headers.X_RATELIMIT` | `X-RateLimit-Remaining`, `-Limit`, `-Reset`: a convention many APIs follow (GitHub's, for one), not a formal standard |
+| `ietf-structured` | `Headers.IETF_STRUCTURED` | `RateLimit: "default";r=15;t=23`: the IETF's draft standard in its current form |
+| `ietf` | `Headers.IETF` | `RateLimit-Remaining`, `-Limit`, `-Reset`: the draft's earlier form |
+| `none` (default) | `Headers.NONE` | nothing: Steward counts each call itself |
+
+Name the headers for the **day's or month's** allowance, not a per-minute [rate limit](#rate-limits)'s.
+
+#### Its Own Header Names
+
+An API with its own names: name each one it sends. Every part is optional.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+##### In application.yaml
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      remaining-header: x-calls-remaining    # what's remaining
+      limit-header: x-calls-limit  # the limit
+      used-header: x-calls-used    # or what's used: limit = remaining + used
+      cost-header: x-call-cost     # what this one call cost
+      reset-header: x-calls-reset  # when it starts again ...
+      reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
+```
+
+##### In A Class
+
+```java
+public Headers headers() {
+    return Headers.remaining("x-calls-remaining")                                   // what's remaining
+            .withLimit("x-calls-limit")                                   // the limit
+            .withUsed("x-calls-used")                                     // or what's used: limit = remaining + used
+            .withReset("x-calls-reset", Headers.Reset.EPOCH_SECONDS)      // when it starts again
+            .withCost("x-call-cost");                                     // what this one call cost
+}
+```
+
+`Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
+
+<!-- /tabs -->
+
+An API that reports what's remaining and used, but not the limit, names both: the limit is the two added up.
+
+#### Not In A Header
+
+Some APIs say what's remaining in the response body instead. The interceptor can't see the body, so pass the numbers on
+yourself; Steward treats them exactly like headers:
+
+```java
+Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);
+steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
+```
+
+An API that says nothing in its responses can still have a [usage endpoint](#options), or
+Steward counts the calls itself.
+
+#### Options
+
+| In `application.yaml` | In a class | What it sets | Required | Default |
+|---|---|---|---|---|
+| `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
+| `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
 ## Usage
 
