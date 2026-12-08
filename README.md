@@ -161,8 +161,8 @@ Define them in one of three ways:
 
 ##### Define The API's Endpoints
 
-The external API's endpoints you use, one method each: Spring's annotations for the HTTP call, and Steward's for
-what's true of each endpoint (when its data goes stale, what it costs). Nothing from your app.
+One method for each endpoint you use. Spring's annotations describe the request, and Steward's describe the endpoint:
+what a call costs, how important it is, and when its data goes stale.
 
 ```java
 @HttpExchange
@@ -288,12 +288,11 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 #### Java's HttpClient
 
-For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Wrapped by Steward, every request is
-checked and counted from the API's own numbers, `sendAsync` too.
-
 ##### Define The API's Endpoints
 
-Each endpoint you use, defined once with `steward.call`, with what's true of it:
+Each endpoint you use, defined once with `steward.call`: the request it sends through Java's `HttpClient`, and what's
+true of it (what a call costs, how important it is, when its data goes stale). Steward wraps the client, so every
+request, `sendAsync` too, is checked and counted from the API's own numbers.
 
 ```java
 class ScoresCalls {
@@ -396,13 +395,11 @@ To fetch only what's due and plan a day's calls, see [Fetching](#fetching). Most
 
 #### Vendor SDK
 
-A vendor's SDK is the API's own Java library, from the API's makers (such as Stripe's or AWS's). Use this when you'd
-rather call that than define the API's endpoints. Everything works as with the interface, but one thing: an SDK
-usually hides the API's own numbers, so costs are learnt only when it shows them (`.countFrom`).
-
 ##### Define The API's Endpoints
 
-Each endpoint you use, defined once with `steward.call`, its `fetch` calling the SDK:
+Each endpoint you use, defined once with `steward.call`: the SDK method it calls, and what's true of it (what a call
+costs, how important it is, when its data goes stale). An SDK usually hides the API's own numbers, so Steward learns
+real costs only if it shows them (`.countFrom`).
 
 ```java
 class ScoresCalls {
