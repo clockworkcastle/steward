@@ -4,7 +4,7 @@
 
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `atMost` and `after`), `@With`, `@Pages`,
-  `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@StaleAfter`, `@At`,
+  `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@StaleAfter`, `@Importance`,
   `@StepByStep`.
 - **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `@StaleAfter` on the method says when
   it's due again, and an allowance's `fetch` rules (`path`, `stale-after`) override it without a rebuild. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed

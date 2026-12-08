@@ -140,6 +140,13 @@ class EndpointsTest {
     }
 
     @Test
+    void anEndpointWithoutImportanceRunsAtItsCallersPriority() {
+        steward.spent("scores-api", 702);                                    // 200 of 950 left: under the 30% floor
+        assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL, () -> api.odds("e1", List.of("h2h", "totals"))))
+                .as("odds has no @Importance: the caller's OPTIONAL, not NORMAL").isInstanceOf(Steward.Refused.class);
+    }
+
+    @Test
     void aBadStaleAfterStopsTheStart() {
         assertThatThrownBy(() -> endpoints.register(BadStaleness.class, proxy(BadStaleness.class), "scores-api"))
                 .hasMessage("BadStaleness.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often");

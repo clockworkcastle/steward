@@ -48,7 +48,7 @@ public final class EndpointCalls implements Calls {
     public Action action() {
         List<Object[]> all = args();
         Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
-        Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, first))).at(e.priority);
+        Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, first))).at(e.priority());
         boolean unknown = all.isEmpty() && e.atMost != null;
         boolean pagesGuessed = e.pages() && all.stream().anyMatch(x -> !endpoints.pagesLearnt(e, x));
         return unknown || pagesGuessed || e.stepByStep ? a.ranged() : a;

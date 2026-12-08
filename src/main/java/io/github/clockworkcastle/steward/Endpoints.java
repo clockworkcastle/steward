@@ -300,7 +300,7 @@ public final class Endpoints {
             noteDirect(e, key, args);
         }
         long cost = cost(e, args);
-        Action action = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority);
+        Action action = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
         Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)
                 .where(Declared.CALL, e.name).call(() -> invoke(e.method, client, args))).result();
         if (e.fixedCost == null && e.cost == null) {

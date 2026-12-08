@@ -14,6 +14,7 @@
 - [x] 2.2 `steward_fetch` (JDBC, created with Steward's tables) and the memory map; `stale-after` rules by `PathPattern` in `AllowanceProperties`
 - [x] 2.3 `@SaveWith` (repository type or bean method) and `has`; the HTTP call outside any transaction, then save + log in one (`TransactionTemplate`)
 - [x] 2.4 `@StaleAfter` on the method (a duration or `forever`; the allowance's `fetch` rule overrides it; a bad value stops the start); `EndpointsTest`: own freshness, a rule overriding it, a bad value
+- [x] 2.5 `@At` becomes `@Importance`; without it, a call runs at its caller's priority (`Steward.at`), not always NORMAL; `EndpointsTest`: an OPTIONAL caller refused under the floor
 
 ## 3. Not known yet and pages
 

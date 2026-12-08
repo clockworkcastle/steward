@@ -20,12 +20,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.util.pattern.PathPatternParser;
 
-import io.github.clockworkcastle.steward.endpoint.At;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
+import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
+import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import io.github.clockworkcastle.steward.endpoint.With;
 
@@ -45,7 +45,7 @@ final class Endpoint {
     final String name;               // "ScoresApi.fixtures"
     final String path;               // "/fixtures/{league}"
     final String[] params;
-    final Priority priority;
+    final Priority priority;         // @Importance (null: the caller's)
     final boolean stepByStep;
     final String after;
     final Long fixedCost;
@@ -66,8 +66,8 @@ final class Endpoint {
         for (int i = 0; i < ps.length; i++) {
             params[i] = paramName(ps[i]);
         }
-        At at = method.getAnnotation(At.class);
-        this.priority = at != null ? at.value() : Priority.NORMAL;
+        Importance importance = method.getAnnotation(Importance.class);
+        this.priority = importance != null ? importance.value() : null;
         this.stepByStep = method.isAnnotationPresent(StepByStep.class);
         ForEach each = method.getAnnotation(ForEach.class);
         this.forEachIndex = each != null ? index(each.param(), "@ForEach") : -1;
@@ -116,6 +116,11 @@ final class Endpoint {
             }
         }
         return false;
+    }
+
+    /** The priority its calls run at: its @Importance, else the caller's (Steward.at), else NORMAL. */
+    Priority priority() {
+        return priority != null ? priority : Steward.priority();
     }
 
     boolean pages() {

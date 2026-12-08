@@ -180,7 +180,7 @@ public interface ScoresApi {
     @GetExchange("/results/{league}")
     @ForEach(param = "league", values = "@settings.leagues()")
     @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
-    @At(Priority.OPTIONAL)                                               // only while plenty is left
+    @Importance(Priority.OPTIONAL)                                       // only while plenty is left
     @StaleAfter("forever")                                                 // last season never changes
     @SaveWith("@resultRepository.saveAll(#response.results())")
     Results results(@PathVariable String league, @RequestParam int page);
@@ -1401,7 +1401,7 @@ Squad squad(@PathVariable long id);
 @GetExchange("/results/{league}")
 @ForEach(param = "league", values = "@settings.leagues()")
 @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
-@At(Priority.OPTIONAL)
+@Importance(Priority.OPTIONAL)
 Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/odds/{event}")
@@ -1561,9 +1561,9 @@ it's saved".
 
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
-| `@At(priority)` | the [priority](#priorities) its calls run at | no | `NORMAL` |
 | `@Cost("…")` | what one call costs: a number, or an expression over its arguments | no | learnt; 1 until then |
 | `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
+| `@Importance(priority)` | the [priority](#priorities) its calls run at | no | the caller's (`Steward.at`), else `NORMAL` |
 | `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
 | `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale: a duration or `forever` | no | always due |

@@ -120,6 +120,16 @@ Checked by: `EndpointsTest`
 - **WHEN** a method has `@StaleAfter("often")`
 - **THEN** the start stops: "BadStaleness.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often"
 
+### Requirement: How important a call is
+An endpoint's calls SHALL run at its `@Importance` priority; without one, at its caller's (`Steward.at`), else NORMAL.
+
+Checked by: `EndpointsTest`
+
+#### Scenario: The caller's priority
+- **WHEN** 200 of 950 are left (under the 30% floor) and `odds`, which has no `@Importance`, is called inside
+  `Steward.at(Priority.OPTIONAL, ...)`
+- **THEN** the call is refused before it's sent
+
 ### Requirement: Saved with the fetch
 After a successful call of a `@SaveWith` method, Steward SHALL pass the response to the saver and log the fetch in one
 transaction after the HTTP call; a save that fails SHALL log nothing and leave the call due.
