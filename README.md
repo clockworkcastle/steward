@@ -543,100 +543,185 @@ Spring's `spring-web`, `spring-expression` and `spring-tx` jars: the libraries, 
 
 #### RestClient
 
-For calls written by hand with Spring's `RestClient`. Each call through it costs the same.
+For calls written by hand with Spring's `RestClient`. Every call through it is checked and counted, at the cost you
+give (1 here); the API's headers correct the count after each call.
 
-**In Spring Boot**, build it from the `RestClient.Builder` bean:
+The calls, the same with or without Spring Boot:
 
 ```java
-@Bean
-RestClient scores(RestClient.Builder builder, Steward steward) {
-    return builder.baseUrl("https://api.football-scores.example")
-            .requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1))   // 1 call each
-            .build();
+class ScoresClient {
+    private final RestClient scores;
+
+    ScoresClient(RestClient scores) { this.scores = scores; }
+
+    List<Fixture> fixtures(String league) {
+        return scores.get().uri("/fixtures/{league}", league).retrieve().body(new ParameterizedTypeReference<>() {});
+    }
+
+    Results results(String league, int page) {                            // your own loop over the pages
+        return scores.get().uri("/results/{league}?page={page}", league, page).retrieve().body(Results.class);
+    }
+
+    Squad squad(long id) {
+        return scores.get().uri("/teams/{id}/squad", id).retrieve().body(Squad.class);
+    }
+
+    EventOdds odds(String event, List<String> markets, List<String> regions) {   // checked at 1, the headers say more
+        return scores.get().uri(b -> b.path("/odds/{event}").queryParam("markets", markets)
+                .queryParam("regions", regions).build(event)).retrieve().body(EventOdds.class);
+    }
+
+    Live live(long id)              { return scores.get().uri("/matches/{id}/live", id).retrieve().body(Live.class); }
+    Stats stats(long id)            { return scores.get().uri("/matches/{id}/stats", id).retrieve().body(Stats.class); }
+    MatchEvent event(long id, int n) {
+        return scores.get().uri("/matches/{id}/events/{n}", id, n).retrieve().body(MatchEvent.class);
+    }
 }
 ```
 
+**In Spring Boot**, build the `RestClient` from the `RestClient.Builder` bean:
+
 ```java
-scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
+@Bean
+ScoresClient scoresClient(RestClient.Builder builder, Steward steward) {
+    return new ScoresClient(builder.baseUrl("https://api.football-scores.example")
+            .requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1))   // 1 call each
+            .build());
+}
 ```
 
 **Without Spring Boot**, the same with `RestClient.builder()`:
 
 ```java
-RestClient scores = RestClient.builder()
+ScoresClient scoresClient = new ScoresClient(RestClient.builder()
         .baseUrl("https://api.football-scores.example")
         .requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1))       // 1 call each
-        .build();
-
-scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);   // checked, sent, counted
+        .build());
 ```
 
 #### Java's HttpClient
 
 For Java's own `HttpClient`. Wrapped once, it's still an `HttpClient`, and every request is checked and counted,
-`sendAsync` too.
+`sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
 
-**In Spring Boot**, make the wrapped client a bean:
+The calls, the same with or without Spring Boot:
 
 ```java
-@Bean
-HttpClient scores(Steward steward) {
-    return new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+class ScoresClient {
+    private static final String BASE = "https://api.football-scores.example";
+    private final HttpClient http;
+    private final JsonMapper json;
+
+    ScoresClient(HttpClient http, JsonMapper json) { this.http = http; this.json = json; }
+
+    List<Fixture> fixtures(String league)    { return get("/fixtures/" + league, new TypeReference<>() {}); }
+    Results results(String league, int page) { return get("/results/" + league + "?page=" + page, new TypeReference<>() {}); }
+    Squad squad(long id)                     { return get("/teams/" + id + "/squad", new TypeReference<>() {}); }
+
+    EventOdds odds(String event, List<String> markets, List<String> regions) {   // checked at 1, the headers say more
+        return get("/odds/" + event + "?markets=" + String.join(",", markets)
+                + "&regions=" + String.join(",", regions), new TypeReference<>() {});
+    }
+
+    Live live(long id)               { return get("/matches/" + id + "/live", new TypeReference<>() {}); }
+    Stats stats(long id)             { return get("/matches/" + id + "/stats", new TypeReference<>() {}); }
+    MatchEvent event(long id, int n) { return get("/matches/" + id + "/events/" + n, new TypeReference<>() {}); }
+
+    private <T> T get(String path, TypeReference<T> type) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path)).build();
+        try {
+            return json.readValue(http.send(request, BodyHandlers.ofString()).body(), type);   // checked, sent, counted
+        } catch (IOException | InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }
 ```
 
+**In Spring Boot**, make it a bean with the wrapped client:
+
 ```java
-HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.football-scores.example/fixtures/PL")).build();
-scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
+@Bean
+ScoresClient scoresClient(Steward steward, JsonMapper json) {
+    return new ScoresClient(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
+}
 ```
 
 **Without Spring Boot**, wrap it where you create it:
 
 ```java
-HttpClient scores = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
-
-HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.football-scores.example/fixtures/PL")).build();
-scores.send(request, BodyHandlers.ofString());                            // checked, sent, counted
+HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build());
 ```
 
 #### Vendor SDK
 
-For a vendor's SDK, Jersey or OkHttp: wrap each call in `spend`. A reactive `WebClient` only with `.block()` inside
-`spend`, as it counts when the call returns.
+For a vendor's SDK, Jersey or OkHttp: wrap each call in `spend`, with what it costs. A reactive `WebClient` only with
+`.block()` inside `spend`, as it counts when the call returns.
 
-**In Spring Boot**, ask for the `Steward` bean where the SDK is called:
+The calls, the same with or without Spring Boot:
 
 ```java
-@Service
-class FixtureService {
+class ScoresClient {
     private final Steward steward;
     private final ScoresSdk sdk;
 
-    FixtureService(Steward steward, ScoresSdk sdk) { this.steward = steward; this.sdk = sdk; }
+    ScoresClient(Steward steward, ScoresSdk sdk) { this.steward = steward; this.sdk = sdk; }
 
-    Fixtures fixtures(String league) {
-        return steward.spend("scores-api", 1, () -> sdk.fixtures(league));   // checked, run, counted
+    List<Fixture> fixtures(String league)    { return steward.spend("scores-api", 1, () -> sdk.fixtures(league)); }
+    Results results(String league, int page) { return steward.spend("scores-api", 1, () -> sdk.results(league, page)); }
+    Squad squad(long id)                     { return steward.spend("scores-api", 1, () -> sdk.squad(id)); }
+
+    EventOdds odds(String event, List<String> markets, List<String> regions) {
+        return steward.spend("scores-api", markets.size() * regions.size(),           // its cost, known before
+                () -> sdk.odds(event, markets, regions));
     }
+
+    Live live(long id)               { return steward.spend("scores-api", 1, () -> sdk.live(id)); }
+    Stats stats(long id)             { return steward.spend("scores-api", 1, () -> sdk.stats(id)); }
+    MatchEvent event(long id, int n) { return steward.spend("scores-api", 1, () -> sdk.event(id, n)); }
 }
 ```
 
-**Without Spring Boot**, the same call with the `Steward` you created:
+**In Spring Boot**, make it a bean with the `Steward` bean:
 
 ```java
-Fixtures f = steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));    // checked, run, counted
+@Bean
+ScoresClient scoresClient(Steward steward, ScoresSdk sdk) {
+    return new ScoresClient(steward, sdk);
+}
+```
+
+**Without Spring Boot**, with the `Steward` you created:
+
+```java
+ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
 ```
 
 #### Annotations
 
-Mark the method that makes the call. It's counted once per method call, at the cost you declare.
+Mark each method that makes a call. It's counted once per method call, at the cost you declare: a fixed number (1
+unless you say), so `odds`, whose cost depends on its arguments, is counted at 1. For that, use `spend`
+([Vendor SDK](#vendor-sdk)).
 
-**In Spring Boot**, on a method of any bean:
+**In Spring Boot**, on the methods of any bean:
 
 ```java
 @Service
-class FixtureService {
-    @Spends(resource = "scores-api", cost = 1)
-    Fixtures fixtures(String league) { return sdk.fixtures(league); }    // checked, run, counted
+class ScoresClient {
+    private final ScoresSdk sdk;
+
+    ScoresClient(ScoresSdk sdk) { this.sdk = sdk; }
+
+    @Spends(resource = "scores-api") List<Fixture> fixtures(String league)    { return sdk.fixtures(league); }
+    @Spends(resource = "scores-api") Results results(String league, int page) { return sdk.results(league, page); }
+    @Spends(resource = "scores-api") Squad squad(long id)                     { return sdk.squad(id); }
+    @Spends(resource = "scores-api") EventOdds odds(String event, List<String> markets, List<String> regions) {
+        return sdk.odds(event, markets, regions);
+    }
+    @Spends(resource = "scores-api") Live live(long id)               { return sdk.live(id); }
+    @Spends(resource = "scores-api") Stats stats(long id)             { return sdk.stats(id); }
+    @Spends(resource = "scores-api") MatchEvent event(long id, int n) { return sdk.event(id, n); }
 }
 ```
 
