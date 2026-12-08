@@ -267,7 +267,7 @@ public interface ScoresApi {
 | `@RequestParam` | Spring | this parameter is sent in the query: `?page=2` | – |
 | `@StaleAfter("6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 
-Without Steward's, it's a plain Spring client, and its calls are still checked and counted. The rest of Steward's annotations say which calls your app makes (`@ForEach`, `@With`) and where their responses go
+The rest of Steward's annotations say which calls your app makes (`@ForEach`, `@With`) and where their responses go
 (`@SaveWith`), so they name your app's own beans: they're in [Fetching](#fetching), with the [full list](#annotations).
 
 ##### Register It
