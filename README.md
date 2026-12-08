@@ -249,15 +249,17 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 
 ### Endpoints
 
-Define the endpoints you use once, as a Spring HTTP service interface, and Steward knows every call your app can make
-to the API: it checks and counts each one, knows which are due, saves the responses with your code, works out what
-they cost, and makes [plans](#plans-from-endpoints) from them, with no costs or counts to write down
-([Fetching](#fetching)).
+How your app calls the API. Best, define the endpoints you use once, as a Spring HTTP service interface: Steward then
+knows every call your app can make to the API. It checks and counts each one, knows which are due, saves the responses
+with your code, works out what they cost, and makes [plans](#plans-from-endpoints) from them, with no costs or counts
+to write down ([Fetching](#fetching)). Where you can't, such as with a vendor's SDK, its calls are checked and counted,
+but nothing more.
 
-Can't describe it as an interface, such as a vendor's SDK? See [Without An Interface](#without-an-interface): its calls are checked
-and counted, but nothing more.
+<!-- tabs: on the docs site, these are tabs -->
 
-#### Define The API's Endpoints
+#### HTTP Interface
+
+##### Define The API's Endpoints
 
 The external API's endpoints you use, one method each, with Spring's own annotations: their paths and parameters,
 nothing from your app.
@@ -290,13 +292,13 @@ public interface ScoresApi {
 ```
 
 That's enough for every call to be checked and counted. To also fetch only what's due, save responses with your own
-code and plan, add Steward's annotations later ([Fetching](#fetching)).
+code and plan, add Steward's annotations ([Fetching](#fetching)).
 
-#### Register It
+##### Register It
 
 <!-- tabs: on the docs site, these are tabs -->
 
-##### In Spring Boot
+###### In Spring Boot
 
 Two parts, both needed. First, put the interface in an HTTP service group named like its
 [allowance](#allowances) (the next step):
@@ -319,7 +321,7 @@ spring:
 
 Ask for the `ScoresApi` bean wherever you need it.
 
-##### Without Spring Boot
+###### Without Spring Boot
 
 Build the client with Spring's `HttpServiceProxyFactory`, and give it to `register`:
 
@@ -339,7 +341,7 @@ The app needs Spring's `spring-web`, `spring-expression` and `spring-tx` jars: t
 
 <!-- /tabs -->
 
-#### Call It
+##### Call It
 
 Call it like any other client. Every call is checked before it's sent and counted after:
 
@@ -356,21 +358,86 @@ MatchEvent event = scoresApi.event(9001, 3);
 A call that would go over the allowance isn't sent ([Exception Handling](#exception-handling)). To fetch only what's
 due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
-### Without An Interface
+#### Vendor SDK
 
-For an API you can't define as an [interface](#endpoints):
+Checked and counted only: with no interface, Steward doesn't know which calls are due, doesn't save the
+responses, and can't make plans from them.
 
-- **A vendor's SDK** – you never see its HTTP calls, so there's nothing to define.
-- **Java's own `HttpClient`** – in an app that doesn't want Spring's jars at all.
+For a vendor's SDK, Jersey or OkHttp, where you never see the HTTP request: wrap each call in `spend`, with what it
+costs. A reactive `WebClient` only with
+`.block()` inside `spend`, as it counts when the call returns.
 
-Each call is checked before it's sent and counted after, but that's all: Steward doesn't know which are due, doesn't
-save the responses, and can't make plans from them. The same calls each way, as one `ScoresClient` class:
+The calls, the same with or without Spring Boot:
+
+```java
+class ScoresClient {
+    private final Steward steward;
+    private final ScoresSdk sdk;
+
+    ScoresClient(Steward steward, ScoresSdk sdk) { this.steward = steward; this.sdk = sdk; }
+
+    List<Fixture> fixtures(String league)    { return steward.spend("scores-api", 1, () -> sdk.fixtures(league)); }
+    Results results(String league, int page) { return steward.spend("scores-api", 1, () -> sdk.results(league, page)); }
+    Squad squad(long id)                     { return steward.spend("scores-api", 1, () -> sdk.squad(id)); }
+
+    EventOdds odds(String event, List<String> markets, List<String> regions) {
+        return steward.spend("scores-api", markets.size() * regions.size(),           // its cost, known before
+                () -> sdk.odds(event, markets, regions));
+    }
+
+    Live live(long id)               { return steward.spend("scores-api", 1, () -> sdk.live(id)); }
+    Stats stats(long id)             { return steward.spend("scores-api", 1, () -> sdk.stats(id)); }
+    MatchEvent event(long id, int n) { return steward.spend("scores-api", 1, () -> sdk.event(id, n)); }
+}
+```
 
 <!-- tabs: on the docs site, these are tabs -->
 
+###### In Spring Boot
+
+Make it a bean with the `Steward` bean:
+
+```java
+@Bean
+ScoresClient scoresClient(Steward steward, ScoresSdk sdk) {
+    return new ScoresClient(steward, sdk);
+}
+```
+
+###### Without Spring Boot
+
+With the `Steward` you created:
+
+```java
+ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
+```
+
+<!-- /tabs -->
+
+**Or, in Spring Boot, mark the methods** with `@Spends` instead of wrapping them: the same, counted once per method
+call at a fixed cost (1 unless you say), so `odds`, whose cost depends on its arguments, is better with `spend`.
+
+```java
+@Service
+class ScoresClient {
+    private final ScoresSdk sdk;
+
+    ScoresClient(ScoresSdk sdk) { this.sdk = sdk; }
+
+    @Spends(resource = "scores-api")
+    List<Fixture> fixtures(String league) { return sdk.fixtures(league); }   // checked, run, counted
+    // ... and the same on each other method
+}
+```
+
+`@Spends` needs Spring to wrap the bean: without Spring Boot, use `spend`.
+
 #### Java's HttpClient
 
-For Java's own `HttpClient`. Wrapped once, it's still an `HttpClient`, and every request is checked and counted,
+Checked and counted only: with no interface, Steward doesn't know which calls are due, doesn't save the
+responses, and can't make plans from them.
+
+For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Wrapped once, it's still an `HttpClient`, and every request is checked and counted,
 `sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
 
 The calls, the same with or without Spring Boot:
@@ -407,7 +474,11 @@ class ScoresClient {
 }
 ```
 
-**In Spring Boot**, make it a bean with the wrapped client:
+<!-- tabs: on the docs site, these are tabs -->
+
+###### In Spring Boot
+
+Make it a bean with the wrapped client:
 
 ```java
 @Bean
@@ -416,75 +487,16 @@ ScoresClient scoresClient(Steward steward, JsonMapper json) {
 }
 ```
 
-**Without Spring Boot**, wrap it where you create it:
+###### Without Spring Boot
+
+Wrap it where you create it:
 
 ```java
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
 ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build());
 ```
 
-#### Vendor SDK
-
-For a vendor's SDK, Jersey or OkHttp, where you never see the HTTP request: wrap each call in `spend`, with what it
-costs. A reactive `WebClient` only with
-`.block()` inside `spend`, as it counts when the call returns.
-
-The calls, the same with or without Spring Boot:
-
-```java
-class ScoresClient {
-    private final Steward steward;
-    private final ScoresSdk sdk;
-
-    ScoresClient(Steward steward, ScoresSdk sdk) { this.steward = steward; this.sdk = sdk; }
-
-    List<Fixture> fixtures(String league)    { return steward.spend("scores-api", 1, () -> sdk.fixtures(league)); }
-    Results results(String league, int page) { return steward.spend("scores-api", 1, () -> sdk.results(league, page)); }
-    Squad squad(long id)                     { return steward.spend("scores-api", 1, () -> sdk.squad(id)); }
-
-    EventOdds odds(String event, List<String> markets, List<String> regions) {
-        return steward.spend("scores-api", markets.size() * regions.size(),           // its cost, known before
-                () -> sdk.odds(event, markets, regions));
-    }
-
-    Live live(long id)               { return steward.spend("scores-api", 1, () -> sdk.live(id)); }
-    Stats stats(long id)             { return steward.spend("scores-api", 1, () -> sdk.stats(id)); }
-    MatchEvent event(long id, int n) { return steward.spend("scores-api", 1, () -> sdk.event(id, n)); }
-}
-```
-
-**In Spring Boot**, make it a bean with the `Steward` bean:
-
-```java
-@Bean
-ScoresClient scoresClient(Steward steward, ScoresSdk sdk) {
-    return new ScoresClient(steward, sdk);
-}
-```
-
-**Without Spring Boot**, with the `Steward` you created:
-
-```java
-ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
-```
-
-**Or, in Spring Boot, mark the methods** with `@Spends` instead of wrapping them: the same, counted once per method
-call at a fixed cost (1 unless you say), so `odds`, whose cost depends on its arguments, is better with `spend`.
-
-```java
-@Service
-class ScoresClient {
-    private final ScoresSdk sdk;
-
-    ScoresClient(ScoresSdk sdk) { this.sdk = sdk; }
-
-    @Spends(resource = "scores-api")
-    List<Fixture> fixtures(String league) { return sdk.fixtures(league); }   // checked, run, counted
-    // ... and the same on each other method
-}
-```
-
-`@Spends` needs Spring to wrap the bean: without Spring Boot, use `spend`.
+<!-- /tabs -->
 
 <!-- /tabs -->
 
@@ -515,6 +527,7 @@ In the order each call takes them:
 | `@Spends(cost = 1)` | what each call costs | no | 1 |
 | `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | the caller's, else `NORMAL` |
 | `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
+
 
 ### API Keys
 
