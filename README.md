@@ -152,7 +152,7 @@ with the user before spending, and [run](#run) only the calls whose data is stal
 Define them in one of three ways:
 
 - **Spring HTTP interface** (recommended) – needs the least code.
-- **Java's `HttpClient`** – for apps without Spring.
+- **Java HttpClient** – for apps without Spring.
 - **Vendor SDK** – the API's own Java library.
 
 <!-- tabs: on the docs site, these are tabs -->
@@ -286,11 +286,11 @@ MatchEvent event = scoresApi.event(9001, 3);
 A call that would go over the allowance isn't sent ([When A Call Is Refused](#when-a-call-is-refused)). To fetch only what's
 due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
-#### Java's HttpClient
+#### Java HttpClient
 
 ##### Define Each Endpoint
 
-Each endpoint you use, defined once with `steward.call`: the request it sends through Java's `HttpClient`, and what's
+Each endpoint you use, defined once with `steward.call`: the request it sends through Java HttpClient, and what's
 true of it (what a call costs, how important it is, when its data goes stale). Steward wraps the client, so every
 request, `sendAsync` too, is checked and counted from the API's own numbers.
 
@@ -360,7 +360,7 @@ see [Without An Interface](#without-an-interface) in Fetching.
 
 ##### Register It
 
-Give it Java's `HttpClient` wrapped by Steward, so each request is counted from the API's own numbers (and not counted
+Give it Java HttpClient wrapped by Steward, so each request is counted from the API's own numbers (and not counted
 again by the call). The wrapper takes the `HttpClient`, the `Steward`, the allowance and what a request costs until
 the API says (`1`; a call's own `.cost` comes first).
 
@@ -534,7 +534,7 @@ RestClient client = RestClient.builder()
         .build();
 ```
 
-#### Java's HttpClient
+#### Java HttpClient
 
 `HttpClient` has no interceptors, so add it to each request. **In Spring Boot** and **without**, the same:
 
@@ -1642,7 +1642,7 @@ and with a limited API each one costs a call. Two ways to offer a search:
 
 ### Without An Interface
 
-Calls defined with `steward.call` (a [vendor SDK](#vendor-sdk)'s, or [Java's HttpClient](#javas-httpclient)) do
+Calls defined with `steward.call` (a [vendor SDK](#vendor-sdk)'s, or [Java HttpClient](#java-httpclient)) do
 everything here too. What the annotations say is said with the builder, from your own code:
 
 ```java
