@@ -85,8 +85,7 @@ Checked by: `EndpointsTest`
 
 ### Requirement: Due from the fetch log
 Steward SHALL log when each call was last fetched and saved, and a call SHALL be due when it has never been, or longer
-ago than its path's `fresh-for`, or its `has` says the data is missing. A method with no rule SHALL always be due.
-Parameters named like keys SHALL never be logged.
+ago than it stays fresh, or its `has` says the data is missing. Parameters named like keys SHALL never be logged.
 
 Checked by: `FetchLogTest`
 
@@ -101,6 +100,25 @@ Checked by: `FetchLogTest`
 #### Scenario: No key logged
 - **WHEN** `odds(sport=soccer_epl, apiKey=…)` is fetched
 - **THEN** its log entry's arguments are `sport=soccer_epl`
+
+### Requirement: How long a call stays fresh
+How long a call stays fresh SHALL be, in order: a read's own freshness, a `FreshnessPolicy`, the allowance's `fetch`
+rule for its path (configuration overrides code), the method's `@FreshFor`; with none, it SHALL always be due. A
+`@FreshFor` that isn't a duration or `forever` SHALL stop the start.
+
+Checked by: `EndpointsTest`
+
+#### Scenario: On the method
+- **WHEN** `squad` has `@FreshFor("1d")`, no rule matches `/teams/*/squad`, and squad 1 was fetched at 10:00
+- **THEN** at 09:00 the next day it isn't due, and at 11:00 it is
+
+#### Scenario: A rule overrides the method
+- **WHEN** `fixtures` has `@FreshFor("1h")` and the allowance has `/fixtures/**` fresh for 6h, and PL was fetched at 10:00
+- **THEN** at 12:00 PL isn't due
+
+#### Scenario: Not a duration
+- **WHEN** a method has `@FreshFor("often")`
+- **THEN** the start stops: "BadFreshness.fixtures: @FreshFor is a duration (6h, 30m, 1d) or forever, not often"
 
 ### Requirement: Saved with the fetch
 After a successful call of a `@SaveWith` method, Steward SHALL pass the response to the saver and log the fetch in one
@@ -192,7 +210,7 @@ Checked by: `EndpointPlansTest`
 ### Requirement: Checked at start-up
 Steward SHALL check every endpoint at start-up and stop the start, naming the method and what's wrong, for a SpEL
 expression that doesn't parse, an `after` that isn't a method or makes a loop, or two overloads with the same number
-of parameters; it SHALL warn about a `@SaveWith` method with no `fresh-for` rule.
+of parameters; it SHALL warn about a `@SaveWith` method with no `@FreshFor` or `fresh-for` rule.
 
 Checked by: `EndpointsTest`
 

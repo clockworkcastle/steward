@@ -233,7 +233,7 @@ public final class Endpoints {
         }
         Duration fresh = freshFor != null ? freshFor : rule(e, args);
         if (fresh == null) {
-            return new State(true, age, "no fresh-for rule");
+            return new State(true, age, "no @FreshFor or fresh-for rule");
         }
         return new State(age.compareTo(fresh) > 0, age, "fetched " + words(age));
     }
@@ -381,7 +381,7 @@ public final class Endpoints {
             }
             e.source.forEach((where, text) -> checkBeans(e, where, text));
             if (e.save != null && e.freshFor(steward.allowance(e.resource)) == null && policy == null) {
-                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no fresh-for rule for " + e.path
+                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @FreshFor or fresh-for rule for " + e.path
                         + ": every call of it is due");
             }
         }

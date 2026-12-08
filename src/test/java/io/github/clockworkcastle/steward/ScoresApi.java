@@ -8,6 +8,7 @@ import org.springframework.web.service.annotation.GetExchange;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
+import io.github.clockworkcastle.steward.endpoint.FreshFor;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
@@ -18,18 +19,21 @@ public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
     @ForEach(param = "league", values = "@settings.leagues()")
+    @FreshFor("1h")                                    // the allowance's /fixtures/** rule (6h) overrides it
     @SaveWith("@store.save(#league, #response)")
     List<String> fixtures(@PathVariable String league);
 
     @GetExchange("/teams/{id}/squad")
     @ForEach(param = "id", values = "@settings.teamIds()", atMost = "@settings.clubs()", after = "fixtures")
     @StepByStep
+    @FreshFor("1d")
     @SaveWith("@store.save('squad ' + #id, #response)")
     List<String> squad(@PathVariable long id);
 
     @GetExchange("/results/{league}")
     @ForEach(param = "league", values = "@settings.leagues()")
     @Pages(param = "page", atMost = 5, until = "#response.size() < 2")
+    @FreshFor("PT24H")
     @SaveWith("@store.save('results ' + #league + ' ' + #page, #response)")
     List<String> results(@PathVariable String league, @RequestParam int page);
 

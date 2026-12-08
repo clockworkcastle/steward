@@ -13,6 +13,7 @@
 - [x] 2.1 `FetchLogTest`: fresh and stale by rule, no rule always due, `has`, no key logged, saved with the fetch, a failed save, a direct call saved
 - [x] 2.2 `steward_fetch` (JDBC, created with Steward's tables) and the memory map; `fresh-for` rules by `PathPattern` in `AllowanceProperties`
 - [x] 2.3 `@SaveWith` (repository type or bean method) and `has`; the HTTP call outside any transaction, then save + log in one (`TransactionTemplate`)
+- [x] 2.4 `@FreshFor` on the method (a duration or `forever`; the allowance's `fetch` rule overrides it; a bad value stops the start); `EndpointsTest`: own freshness, a rule overriding it, a bad value
 
 ## 3. Not known yet and pages
 

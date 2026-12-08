@@ -4,9 +4,10 @@
 
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `atMost` and `after`), `@With`, `@Pages`,
-  `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@At`, `@StepByStep`.
-- **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `fetch` rules (`path`, `fresh-for`)
-  say when it's due again. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed
+  `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@FreshFor`, `@At`,
+  `@StepByStep`.
+- **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `@FreshFor` on the method says when
+  it's due again, and an allowance's `fetch` rules (`path`, `fresh-for`) override it without a rebuild. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed
   save leaves the call due. Steward never keeps or maps the data.
 - **The `Endpoints` bean:** `read` and `readWithInfo` (fetch first only if due), `evict`, `Endpoints.refetch`,
   `Endpoints.savedOnly`, `stale-if-low`, `FreshnessPolicy`; `calls(ScoresApi::fixtures)` as plan work, with

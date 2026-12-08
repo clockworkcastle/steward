@@ -29,6 +29,7 @@ import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 import org.sqlite.SQLiteDataSource;
 
 import io.github.clockworkcastle.steward.endpoint.ForEach;
+import io.github.clockworkcastle.steward.endpoint.FreshFor;
 
 /** Endpoints from an HTTP interface: values, costs, the fetch log, savers, reads and plans (built by hand, no Spring Boot). */
 class EndpointsTest {
@@ -41,9 +42,7 @@ class EndpointsTest {
         public Period period() { return Period.DAY; }
         public Map<String, Duration> freshFor() {
             Map<String, Duration> rules = new LinkedHashMap<>();
-            rules.put("/fixtures/**", Duration.ofHours(6));
-            rules.put("/teams/*/squad", Duration.ofDays(1));
-            rules.put("/results/**", Duration.ofDays(1));
+            rules.put("/fixtures/**", Duration.ofHours(6));       // squad and results: their @FreshFor
             return rules;
         }
         public Duration staleIfLow() { return Duration.ofHours(24); }
@@ -55,6 +54,12 @@ class EndpointsTest {
         public ZoneId getZone() { return ZoneOffset.UTC; }
         public Clock withZone(ZoneId zone) { return this; }
         public Instant instant() { return now; }
+    }
+
+    interface BadFreshness {
+        @GetExchange("/fixtures/{league}")
+        @FreshFor("often")
+        List<String> fixtures(@PathVariable String league);
     }
 
     interface BadApi {
@@ -117,9 +122,27 @@ class EndpointsTest {
         api.fixtures("PL");
         clock.now = TEN_AM.plus(Duration.ofHours(2));
         assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).extracting(c -> c.arg("league"))
-                .containsExactly("ELC", "FAC");
+                .as("the allowance's rule (6h) overrides @FreshFor (1h)").containsExactly("ELC", "FAC");
         clock.now = TEN_AM.plus(Duration.ofHours(7));
         assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).hasSize(3);
+    }
+
+    @Test
+    void anEndpointsOwnFreshFor() {
+        store.saved.put("PL", List.of());                                    // teams 1 and 2 known
+        expect("/teams/1/squad", "[]");
+        api.squad(1);
+        clock.now = TEN_AM.plus(Duration.ofHours(23));
+        assertThat(steward.plan().add(endpoints.calls(ScoresApi::squad)).due()).extracting(c -> c.arg("id"))
+                .as("@FreshFor(\"1d\"): squad 1 fresh, squad 2 never fetched").containsExactly(2L);
+        clock.now = TEN_AM.plus(Duration.ofHours(25));
+        assertThat(steward.plan().add(endpoints.calls(ScoresApi::squad)).due()).hasSize(2);
+    }
+
+    @Test
+    void aBadFreshForStopsTheStart() {
+        assertThatThrownBy(() -> endpoints.register(BadFreshness.class, proxy(BadFreshness.class), "scores-api"))
+                .hasMessage("BadFreshness.fixtures: @FreshFor is a duration (6h, 30m, 1d) or forever, not often");
     }
 
     @Test

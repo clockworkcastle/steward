@@ -102,10 +102,11 @@ class ConfiguredAllowancesTest {
                         "steward.allowances.scores-api.reset-format=epoch-seconds")
                 .run(context -> {
                     Steward steward = context.getBean(Steward.class);
-                    steward.answered("scores-api", Map.of("x-calls-left", "412", "x-calls-reset", "1796688000")::get, 1);
+                    // a reset far ahead: one already past (it was 8 December 2026) starts a new period, and the 412 is forgotten
+                    steward.answered("scores-api", Map.of("x-calls-left", "412", "x-calls-reset", "4102444800")::get, 1);
                     Steward.Balance n = steward.balance("scores-api");
                     assertThat(n.remaining()).isEqualTo(412);
-                    assertThat(n.resetsAt()).isEqualTo(Instant.parse("2026-12-08T00:00:00Z"));
+                    assertThat(n.resetsAt()).isEqualTo(Instant.parse("2100-01-01T00:00:00Z"));
                 });
     }
 
