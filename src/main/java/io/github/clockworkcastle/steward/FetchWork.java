@@ -3,8 +3,7 @@ package io.github.clockworkcastle.steward;
 import java.util.List;
 
 /**
- * Calls a plan can make itself (Plan.due, Plan.run): an endpoint's ({@link EndpointCalls}) or a call defined by hand's
- * ({@link HandCalls}). Each due call is listed now, so a call that waits on another sees what that one saved.
+ * Calls a plan can make itself (Plan.due, Plan.run): an endpoint's ({@link EndpointCalls}). Each due call is listed now, so a call that waits on another sees what that one saved.
  */
 interface FetchWork {
 

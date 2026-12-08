@@ -8,7 +8,7 @@ import java.util.function.ToLongFunction;
  * One call made without an interface, such as a vendor SDK's method: checked before it runs, counted after.
  * {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. A call that throws spends nothing. Made
  * through Steward's wrapped HttpClient or RestClient, it's counted there, from the API's headers, not twice.
- * To define a call once, with stale-after, saving and plans, name it: {@link Steward#call(String, String)}.
+ * To define calls once, with stale-after, saving and plans, describe them as an interface (Endpoints).
  */
 public final class CallBuilder {
 

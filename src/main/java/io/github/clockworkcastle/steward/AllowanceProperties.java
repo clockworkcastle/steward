@@ -31,7 +31,7 @@ import java.util.List;
  *       fetch:                   # when a call is due again (overriding its own), first match wins
  *         - path: /fixtures/**   # an endpoint's, by path
  *           stale-after: 6h        # a duration, or forever
- *         - call: squad          # a call defined by hand, by name
+ *         - call: ScoresCalls.squad   # an interface the app implements, by method
  *       stale-if-low: 24h        # only the reserve left: a due read uses what's saved up to this old
  * </pre>
  */
@@ -45,7 +45,7 @@ public record AllowanceProperties(String label, String unit, Long limit, Allowan
 
     /**
      * When calls are due again, overriding their own: an endpoint's by path pattern, or a call defined by hand's by
-     * name ({@code call}); stale after a duration ("6h") or "forever".
+     * name ({@code call}: an interface the app implements, {@code ScoresCalls.squad}); stale after a duration ("6h") or "forever".
      */
     public record FetchRule(String path, String staleAfter, String call) {
     }

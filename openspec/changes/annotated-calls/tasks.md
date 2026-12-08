@@ -8,20 +8,20 @@
 
 ## 2. Endpoints from any annotated interface
 
-- [ ] 2.1 `AnnotatedCallsTest`: called through the app's class (cost from three arguments, noted); another market due; a plan; a read; pages; `@ForEach` with `after`
-- [ ] 2.2 `@StewardCalls`; `Endpoint` reads plain interfaces (no path, Java parameter names); `Endpoints.register` wraps the app's class
-- [ ] 2.3 Spring Boot: a bean implementing a `@StewardCalls` interface is wrapped (`EndpointsAutoConfigurationTest`)
+- [x] 2.1 `AnnotatedCallsTest`: called through the app's class (cost from three arguments, noted); another market due; a plan; a read; pages; `@ForEach` with `after`
+- [x] 2.2 `@StewardCalls`; `Endpoint` reads plain interfaces (no path, Java parameter names); `Endpoints.register` wraps the app's class
+- [x] 2.3 Spring Boot: a bean implementing a `@StewardCalls` interface is wrapped (`EndpointsAutoConfigurationTest`)
 
 ## 3. Counting once
 
-- [ ] 3.1 `AnnotatedCallsTest`: through a wrapped client, counted once; `@CountFrom` (count follows, cost learnt, warned)
-- [ ] 3.2 `Declared.GUARDED` in `Endpoints.once`; `@CountFrom`
+- [x] 3.1 `AnnotatedCallsTest`: through a wrapped client, counted once; `@CountFrom` (count follows, cost learnt, warned)
+- [x] 3.2 `Declared.GUARDED` in `Endpoints.once`; `@CountFrom`
 
 ## 4. Rules by name, and tidying
 
-- [ ] 4.1 `AnnotatedCallsTest`: a `call: ScoresCalls.fixtures` rule overrides `@StaleAfter`
-- [ ] 4.2 Rules by name for endpoints with no path; `configureGroup` out of `Endpoints`
-- [ ] 4.3 Remove `HandCall`, `HandCalls`, `steward.call(resource, name)` and their tests; `NoSpringTest`, `ClassSizeTest` green
+- [x] 4.1 `AnnotatedCallsTest`: a `call: ScoresCalls.fixtures` rule overrides `@StaleAfter`
+- [x] 4.2 Rules by name for endpoints with no path; `configureGroup` out of `Endpoints`
+- [x] 4.3 Remove `HandCall`, `HandCalls`, `steward.call(resource, name)` and their tests; `NoSpringTest`, `ClassSizeTest` green
 
 ## 5. Docs and release
 

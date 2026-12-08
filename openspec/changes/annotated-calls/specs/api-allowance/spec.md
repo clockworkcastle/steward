@@ -10,7 +10,7 @@ Checked by: `AnnotatedCallsTest`
 
 #### Scenario: Called through the app's class
 - **WHEN** `ScoresCalls.odds("ev-1", [h2h, totals], [uk])` has `@Cost("#markets.size() * #regions.size()")` and 902 are left
-- **THEN** the app's class is called once, 900 are left, and the fetch log notes `ScoresCalls.odds(ev-1, [h2h, totals], [uk])`
+- **THEN** the app's class is called once, 900 are left, and the fetch log notes `ScoresCalls.odds(ev-1, h2h+totals, uk)`
 
 #### Scenario: Another market
 - **WHEN** it's read again within its `@StaleAfter` with the markets [h2h]

@@ -269,16 +269,10 @@ public class Steward {
         }
     }
 
-    /** A call made without an interface: {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
+    /** A one-off call (no interface): {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
     public CallBuilder call(String resource) {
         allowance(resource);
         return new CallBuilder(this, resource, 1, null, null);
-    }
-
-    /** A call defined by hand, by name: {@code steward.call("scores-api", "fixtures").fetch(league -> sdk.fixtures(league))}. */
-    public HandCall.Named call(String resource, String name) {
-        allowance(resource);
-        return new HandCall.Named(this, resource, name);
     }
 
     /** @deprecated use call(resource).cost(cost).run(call) (until 1.0) */

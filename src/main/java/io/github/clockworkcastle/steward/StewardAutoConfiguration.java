@@ -150,7 +150,7 @@ public class StewardAutoConfiguration {
         @Bean
         org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer stewardHttpServiceGroups(ObjectProvider<Endpoints> endpoints) {
             return groups -> groups.forEachClient((group, builder) ->
-                    endpoints.getObject().configureGroup(group.name(), group.httpServiceTypes(), builder));
+                    EndpointGroups.configure(endpoints.getObject(), group.name(), group.httpServiceTypes(), builder));
         }
 
         @Bean
@@ -158,6 +158,10 @@ public class StewardAutoConfiguration {
             return new org.springframework.beans.factory.config.BeanPostProcessor() {
                 @Override
                 public Object postProcessAfterInitialization(Object bean, String name) {
+                    if (java.util.Arrays.stream(bean.getClass().getInterfaces())
+                            .anyMatch(i -> i.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.StewardCalls.class))) {
+                        return endpoints.getObject().wrapCalls(bean);       // a class the app wrote for an API's calls
+                    }
                     if (!java.lang.reflect.Proxy.isProxyClass(bean.getClass())
                             || java.util.Arrays.stream(bean.getClass().getInterfaces()).noneMatch(Endpoint::isApi)) {
                         return bean;

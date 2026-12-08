@@ -77,6 +77,26 @@ class EndpointsAutoConfigurationTest {
         });
     }
 
+    @Configuration(proxyBeanMethods = false)
+    static class SdkApp {
+        @Bean
+        ScoresCalls scoresCalls() {
+            return new ScoresCalls.Sdk();                  // the app's own class, for an interface marked @StewardCalls
+        }
+    }
+
+    @Test
+    void aBeanTheAppWroteForAnApisCallsIsWrapped() {
+        runner.withUserConfiguration(SdkApp.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            ScoresCalls calls = context.getBean(ScoresCalls.class);
+            assertThat(java.lang.reflect.Proxy.isProxyClass(calls.getClass())).as("Steward's").isTrue();
+            calls.fixtures("PL");
+            assertThat(context.getBean(Steward.class).balance("scores-api").spent()).as("counted").isEqualTo(1);
+            assertThat(context.getBean(ScoresApi.Store.class).saved).as("saved").containsKey("PL");
+        });
+    }
+
     @Test
     void aGroupWithNoAllowanceIsLeftAlone() {
         runner.run(context -> {

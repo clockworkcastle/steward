@@ -11,22 +11,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
-import org.springframework.http.server.PathContainer;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.service.annotation.HttpExchange;
-import org.springframework.web.util.pattern.PathPatternParser;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CountFrom;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
+import io.github.clockworkcastle.steward.endpoint.StewardCalls;
 import io.github.clockworkcastle.steward.endpoint.With;
 
 /**
@@ -50,7 +46,7 @@ final class Endpoint {
     final String after;
     final Long fixedCost;
     final Duration staleAfter;         // @StaleAfter (null: none)
-    final Expression cost, values, atMost, until, save, has;
+    final Expression cost, values, atMost, until, save, has, countFrom;
     final int forEachIndex, pageIndex, pagesAtMost;
     final Map<Integer, Expression> with = new LinkedHashMap<>();
     final Map<String, String> source = new LinkedHashMap<>();   // what each expression was written as: start-up checks
@@ -98,11 +94,19 @@ final class Endpoint {
         SaveWith s = method.getAnnotation(SaveWith.class);
         this.save = s != null ? parse(parser, "@SaveWith", s.value()) : null;
         this.has = s != null && !s.has().isBlank() ? parse(parser, "@SaveWith has", s.has()) : null;
+        CountFrom cf = method.getAnnotation(CountFrom.class);
+        this.countFrom = cf != null ? parse(parser, "@CountFrom", cf.value()) : null;
     }
 
-    /** Whether a method is an endpoint: it has @HttpExchange (or @GetExchange and the like). */
-    static boolean isEndpoint(Method m) {
-        return !m.isDefault() && AnnotatedElementUtils.hasAnnotation(m, HttpExchange.class);
+    /**
+     * Whether a method of an interface is an endpoint: every method of one the app implements (@StewardCalls), or one
+     * with @HttpExchange (or @GetExchange and the like) on an HTTP interface.
+     */
+    static boolean isEndpoint(Class<?> api, Method m) {
+        if (m.isDefault() || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) {
+            return false;
+        }
+        return api.isAnnotationPresent(StewardCalls.class) || Web.PRESENT && Web.isExchange(m);
     }
 
     /** Whether an interface has endpoints. */
@@ -111,7 +115,7 @@ final class Endpoint {
             return false;
         }
         for (Method m : type.getMethods()) {
-            if (isEndpoint(m)) {
+            if (isEndpoint(type, m)) {
                 return true;
             }
         }
@@ -159,8 +163,12 @@ final class Endpoint {
      * its path (configuration overrides code), else its @StaleAfter (null: neither).
      */
     Duration staleAfter(Allowance a) {
+        if (path == null) {                                         // one the app implements: its rule by name
+            Duration byName = a.staleAfter().get(Allowance.CALL_RULE + name);
+            return byName != null ? byName : staleAfter;
+        }
         for (Map.Entry<String, Duration> rule : a.staleAfter().entrySet()) {
-            if (!rule.getKey().startsWith(Allowance.CALL_RULE) && PathPatternParser.defaultInstance.parse(rule.getKey()).matches(PathContainer.parsePath(path))) {
+            if (!rule.getKey().startsWith(Allowance.CALL_RULE) && Web.matches(rule.getKey(), path)) {
                 return rule.getValue();
             }
         }
@@ -230,23 +238,12 @@ final class Endpoint {
     }
 
     private static String paramName(Parameter p) {
-        PathVariable pv = p.getAnnotation(PathVariable.class);
-        String given = pv == null ? "" : !pv.name().isBlank() ? pv.name() : pv.value();
-        RequestParam rp = p.getAnnotation(RequestParam.class);
-        given = !given.isBlank() || rp == null ? given : !rp.name().isBlank() ? rp.name() : rp.value();
-        if (!given.isBlank()) {
-            return given;
-        }
-        return p.getName();     // the Java name: the app compiles with -parameters, as Spring's HTTP interfaces need
+        String given = Web.PRESENT ? Web.given(p) : "";
+        return !given.isBlank() ? given : p.getName();   // the Java name: the app compiles with -parameters
     }
 
+    /** An HTTP interface's path; null for an interface the app implements itself. */
     private static String path(Class<?> api, Method method) {
-        HttpExchange type = AnnotatedElementUtils.findMergedAnnotation(api, HttpExchange.class);
-        HttpExchange call = AnnotatedElementUtils.findMergedAnnotation(method, HttpExchange.class);
-        String base = type != null ? type.url() : "";
-        String own = call != null ? call.url() : "";
-        String joined = (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + (own.isEmpty() || own.startsWith("/") ? own : "/" + own);
-        int q = joined.indexOf('?');
-        return q >= 0 ? joined.substring(0, q) : joined;
+        return api.isAnnotationPresent(StewardCalls.class) || !Web.PRESENT ? null : Web.path(api, method);
     }
 }

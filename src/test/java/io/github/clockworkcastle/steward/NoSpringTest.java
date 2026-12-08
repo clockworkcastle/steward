@@ -36,7 +36,7 @@ class NoSpringTest {
             Object left = app.loadClass(PlainJavaApp.class.getName()).getMethod("run", String.class)
                     .invoke(null, tmp.resolve("app.db").toString());
 
-            assertThat((long[]) left).containsExactly(997, 997, 1, 1);   // 3 spent, still 997 after a restart; fetched once; ELC due
+            assertThat((long[]) left).containsExactly(997, 997);   // 3 spent, and still 997 after a restart
         }
     }
 

@@ -28,10 +28,8 @@ import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
-import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.util.ClassUtils;
-import org.springframework.web.client.RestClient;
 
 /**
  * An API's endpoints, from its Spring HTTP service interface: every call the app can make (its {@code @ForEach}
@@ -163,21 +161,26 @@ public final class Endpoints {
 
     // ---- Spring Boot's part
 
-    /** An HTTP service group's client: counted for its allowance, if it has one, and its interfaces' calls known. */
-    void configureGroup(String group, Set<Class<?>> types, RestClient.Builder builder) {
-        try {
-            steward.allowance(group);
-        } catch (IllegalArgumentException notAnAllowance) {
-            return;                                             // a group with no allowance of its name: left alone
-        }
-        types.forEach(t -> groups.put(t, group));
-        AllowanceInterceptor counting = new AllowanceInterceptor(steward, group, 1);
-        builder.requestInterceptor((ClientHttpRequestInterceptor) (request, body, execution) -> {
-            if (!Declared.CALL.isBound()) {
-                noteOutside(group, types);
+    /** An HTTP service group's interfaces, for its allowance (EndpointGroups, in Spring Boot). */
+    void group(Class<?> type, String group) {
+        groups.put(type, group);
+    }
+
+    /**
+     * Steward's around a bean the app wrote for an interface marked @StewardCalls (Spring Boot), the allowance its
+     * annotation names; any other bean as it is.
+     */
+    Object wrapCalls(Object bean) {
+        for (Class<?> type : bean.getClass().getInterfaces()) {
+            io.github.clockworkcastle.steward.endpoint.StewardCalls marked =
+                    type.getAnnotation(io.github.clockworkcastle.steward.endpoint.StewardCalls.class);
+            if (marked != null && !clients.containsKey(type)) {
+                steward.allowance(marked.value());
+                groups.put(type, marked.value());
+                return wrap(type, bean);
             }
-            return counting.intercept(request, body, execution);
-        });
+        }
+        return bean;
     }
 
     /** The client the app gets: Steward's around the group's, for an interface of a group named like an allowance. */
@@ -295,8 +298,16 @@ public final class Endpoints {
         }
         long cost = cost(e, args);
         Action action = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
+        java.util.concurrent.atomic.AtomicBoolean guarded = new java.util.concurrent.atomic.AtomicBoolean();
         Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)
-                .where(Declared.CALL, e.name).call(() -> invoke(e.method, client, args))).result();
+                .where(Declared.CALL, e.name).where(Declared.GUARDED, guarded).call(() -> {
+                    steward.pace(e.resource);
+                    Object r = invoke(e.method, client, args);
+                    if (!guarded.get()) {
+                        count(e, args, r, cost);                // no guard saw it (an SDK): counted here
+                    }
+                    return r;
+                })).result();
         if (e.fixedCost == null && e.cost == null) {
             steward.watching.of(e.resource).actionCosts.remove(e.name + "\n");   // learnt, not declared: nothing to disagree with
         }
@@ -311,6 +322,18 @@ public final class Endpoints {
             });
         }
         return response;
+    }
+
+    /** Counts a call no guard counted: from what @CountFrom says the API's count is, else at its cost. */
+    private void count(Endpoint e, Object[] args, Object response, long cost) {
+        Object remaining = e.countFrom == null ? null : eval(e.countFrom, e, args, response);
+        if (remaining == null) {
+            steward.spent(e.resource, cost);
+            return;
+        }
+        String value = String.valueOf(((Number) remaining).longValue());
+        Answers.answered(steward, steward.allowance(e.resource), Headers.remaining("remaining"),
+                h -> "remaining".equalsIgnoreCase(h) ? value : null, cost);
     }
 
     private Object pagesOf(Endpoint e, Object client, Object[] args) {
@@ -346,7 +369,7 @@ public final class Endpoints {
         String resource = groups.get(api);
         Map<String, Integer> arity = new java.util.HashMap<>();
         for (Method m : api.getMethods()) {
-            if (Endpoint.isEndpoint(m)) {
+            if (Endpoint.isEndpoint(api, m)) {
                 String sameShape = m.getName() + "/" + m.getParameterCount();
                 if (arity.merge(sameShape, 1, Integer::sum) > 1) {
                     throw new IllegalStateException(api.getSimpleName() + "." + m.getName() + ": two methods with "
@@ -446,7 +469,7 @@ public final class Endpoints {
         }
     }
 
-    private void noteOutside(String group, Set<Class<?>> types) {
+    void noteOutside(String group, Set<Class<?>> types) {
         int times = count(outside, group);
         String names = String.join(" or ", types.stream().map(Class::getSimpleName).sorted().toList());
         steward.watching.of(group).actionCosts.put("outside\n" + group, times + (times == 1 ? " call" : " calls")
