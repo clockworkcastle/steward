@@ -255,7 +255,7 @@ public interface ScoresApi {
 
 | Annotation | From | What it says | Default |
 |---|---|---|---|
-| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | Steward | what one call costs: a number, or worked out from its arguments before it's sent (`#markets` is its `markets` parameter) | learnt from the API's headers; 1 until then |
+| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | Steward | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
 | `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
 | `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
 | `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
@@ -1545,6 +1545,30 @@ EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @
 - **Costs** – `@Cost` when you know it before the call; otherwise learnt from the API's headers (1 until then). The
   headers are read after every call either way, and Steward warns when they disagree with `@Cost`.
 
+`@Cost` takes any rule your API has, in one of three forms:
+
+| Form | When | Example |
+|---|---|---|
+| a number | every call costs the same | `@Cost("2")` |
+| an expression over the call's arguments | the cost follows what's sent, such as 1 per item in a list | `@Cost("#markets.size() * #regions.size()")` |
+| a method of your own bean | any other rule, such as one item priced higher than the rest | `@Cost("@oddsPricing.cost(#markets, #regions)")` |
+
+`#name` is one of the call's parameters, and `@name` one of your beans. An expression counts what's in the arguments,
+so where a setting adds several items (a checkbox that sends three markets), put them all in the list it gives; where
+one item costs more than one, use your own bean:
+
+```java
+@Component
+class OddsPricing {
+    private static final Map<String, Long> PRICE = Map.of("player_props", 5L);   // the rest: 1
+
+    long cost(List<String> markets, List<String> regions) {
+        long perRegion = markets.stream().mapToLong(m -> PRICE.getOrDefault(m, 1L)).sum();
+        return perRegion * regions.size();
+    }
+}
+```
+
 In Spring Boot, `@name` is any bean. Without Spring Boot, give `Endpoints` the objects the expressions name:
 
 ```java
@@ -1690,7 +1714,7 @@ it's saved".
 
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
-| `@Cost("…")` | what one call costs: a number, or an expression over its arguments | no | learnt; 1 until then |
+| `@Cost("…")` | what one call costs: a number, an expression over its arguments, or your own bean's method | no | learnt; 1 until then |
 | `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
 | `@Importance(priority)` | the [priority](#priorities) its calls run at | no | `Priority.NORMAL` |
 | `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
