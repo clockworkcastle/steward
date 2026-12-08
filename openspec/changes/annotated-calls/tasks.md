@@ -25,5 +25,5 @@
 
 ## 5. Docs and release
 
-- [ ] 5.1 README: the Java HttpClient and Vendor SDK tabs show the interface (as the HTTP tab's, less Spring's request annotations) and the class that makes the calls; one-off calls under Vendor SDK; "Without An Interface" goes; Annotations table gains `@StewardCalls` and `@CountFrom`
-- [ ] 5.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
+- [x] 5.1 README: the Java HttpClient and Vendor SDK tabs show the interface (as the HTTP tab's, less Spring's request annotations) and the class that makes the calls; one-off calls under Vendor SDK; "Without An Interface" goes; Annotations table gains `@StewardCalls` and `@CountFrom`
+- [x] 5.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
