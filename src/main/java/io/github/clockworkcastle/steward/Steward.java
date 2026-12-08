@@ -269,30 +269,29 @@ public class Steward {
         }
     }
 
-    /** Runs a call only if the allowance can take it at the current priority, then records it. A call that throws spends nothing. */
-    public <T> T spend(String resource, long cost, Supplier<T> call) {
-        return spend(resource, cost, priority(), call);
+    /** A call made without an interface: {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
+    public CallBuilder call(String resource) {
+        allowance(resource);
+        return new CallBuilder(this, resource, 1, null, null);
     }
 
-    public <T> T spend(String resource, long cost, Priority priority, Supplier<T> call) {
-        check(resource, cost, priority);
-        pace(resource);
-        T answer = call.get();
-        spent(resource, cost);
-        return answer;
+    /** A call defined by hand, by name: {@code steward.call("scores-api", "fixtures").fetch(league -> sdk.fixtures(league))}. */
+    public HandCall.Named call(String resource, String name) {
+        allowance(resource);
+        return new HandCall.Named(this, resource, name);
     }
 
-    /**
-     * Runs a call that might cost up to {@code most}, then records what its answer says it cost: e.g. nothing for an
-     * empty list, when only the app can tell. Checked at the most, at the current priority.
-     */
-    public <T> T spend(String resource, long most, Supplier<T> call, ToLongFunction<T> cost) {
-        check(resource, most, priority());
-        pace(resource);
-        T answer = call.get();
-        spent(resource, cost.applyAsLong(answer));
-        return answer;
-    }
+    /** @deprecated use call(resource).cost(cost).run(call) (until 1.0) */
+    @Deprecated(forRemoval = true)
+    public <T> T spend(String resource, long cost, Supplier<T> call) { return call(resource).cost(cost).run(call); }
+
+    /** @deprecated use call(resource).cost(cost).importance(priority).run(call) (until 1.0) */
+    @Deprecated(forRemoval = true)
+    public <T> T spend(String resource, long cost, Priority priority, Supplier<T> call) { return call(resource).cost(cost).importance(priority).run(call); }
+
+    /** @deprecated use call(resource).costAtMost(most).run(call, cost) (until 1.0) */
+    @Deprecated(forRemoval = true)
+    public <T> T spend(String resource, long most, Supplier<T> call, ToLongFunction<T> cost) { return call(resource).costAtMost(most).run(call, cost); }
 
     /** Records what a call spent (for calls whose cost is known only once they've answered). */
     public synchronized void spent(String resource, long cost) {

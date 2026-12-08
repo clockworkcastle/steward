@@ -160,7 +160,7 @@ final class Endpoint {
      */
     Duration staleAfter(Allowance a) {
         for (Map.Entry<String, Duration> rule : a.staleAfter().entrySet()) {
-            if (PathPatternParser.defaultInstance.parse(rule.getKey()).matches(PathContainer.parsePath(path))) {
+            if (!rule.getKey().startsWith(Allowance.CALL_RULE) && PathPatternParser.defaultInstance.parse(rule.getKey()).matches(PathContainer.parsePath(path))) {
                 return rule.getValue();
             }
         }

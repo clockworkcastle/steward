@@ -52,14 +52,15 @@ final class ConfiguredAllowance implements Allowance {
     private static Map<String, Duration> staleAfter(String resource, List<AllowanceProperties.FetchRule> rules) {
         Map<String, Duration> out = new LinkedHashMap<>();
         for (AllowanceProperties.FetchRule r : rules == null ? List.<AllowanceProperties.FetchRule>of() : rules) {
-            if (r.path() == null || r.staleAfter() == null) {
-                throw new IllegalStateException("steward.allowances." + resource + ".fetch: each rule needs a path and a stale-after");
+            if ((r.path() == null) == (r.call() == null) || r.staleAfter() == null) {
+                throw new IllegalStateException("steward.allowances." + resource + ".fetch: each rule needs a path or a call, and a stale-after");
             }
+            String key = r.call() != null ? Allowance.CALL_RULE + r.call() : r.path();
             try {
-                out.put(r.path(), r.staleAfter().trim().equalsIgnoreCase("forever") ? StalenessPolicy.FOREVER
+                out.put(key, r.staleAfter().trim().equalsIgnoreCase("forever") ? StalenessPolicy.FOREVER
                         : org.springframework.boot.convert.DurationStyle.detectAndParse(r.staleAfter().trim()));
             } catch (RuntimeException e) {
-                throw new IllegalStateException("steward.allowances." + resource + ".fetch " + r.path()
+                throw new IllegalStateException("steward.allowances." + resource + ".fetch " + key
                         + ": stale-after is a duration (6h, 30m, 1d) or forever, not " + r.staleAfter());
             }
         }

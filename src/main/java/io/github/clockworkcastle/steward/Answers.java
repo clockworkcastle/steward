@@ -33,11 +33,15 @@ final class Answers {
      * less after, else the declared cost) and what's left, and notes anything that doesn't add up. Under Steward's lock.
      */
     static void answered(Steward steward, Allowance a, Function<String, String> header, long declared) {
+        answered(steward, a, a.headers(), header, declared);
+    }
+
+    /** The same, reading the numbers where {@code h} says (a call defined by hand's countFrom: its own names). */
+    static void answered(Steward steward, Allowance a, Headers h, Function<String, String> header, long declared) {
         synchronized (steward) {
             String resource = a.resource();
             Watching watching = steward.watching;
             java.time.Instant now = steward.clock.instant();
-            Headers h = a.headers();
             Long left = Headers.number(Headers.value(header, h.remaining())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
             Long used = Headers.number(Headers.value(header, h.used()));
             if (limit == null && left != null && used != null) {

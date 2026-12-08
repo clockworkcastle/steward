@@ -16,7 +16,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -47,8 +46,6 @@ import org.springframework.web.client.RestClient;
  */
 public final class Endpoints {
 
-    private static final ScopedValue<Boolean> REFETCH = ScopedValue.newInstance();
-    private static final ScopedValue<Boolean> SAVED_ONLY = ScopedValue.newInstance();
     private static final ScopedValue<Boolean> FETCHING = ScopedValue.newInstance();
     private static final Pattern BEAN_CALL = Pattern.compile("@(\\w+)\\.(\\w+)\\(");
     private static final int DIRECT_WARNING_AT = 10;
@@ -143,12 +140,12 @@ public final class Endpoints {
 
     /** Reads inside fetch whatever their age: a Refresh button. */
     public static <T> T refetch(Supplier<T> work) {
-        return ScopedValue.where(REFETCH, Boolean.TRUE).call(work::get);
+        return ScopedValue.where(Fetches.REFETCH, Boolean.TRUE).call(work::get);
     }
 
     /** Reads inside never fetch: offline, or keeping calls for later. */
     public static <T> T savedOnly(Supplier<T> work) {
-        return ScopedValue.where(SAVED_ONLY, Boolean.TRUE).call(work::get);
+        return ScopedValue.where(Fetches.SAVED_ONLY, Boolean.TRUE).call(work::get);
     }
 
     // ---- plans
@@ -198,15 +195,14 @@ public final class Endpoints {
     private <T> Read<T> readNow(Endpoint e, Object[] given, Duration staleAfter, Supplier<T> reader) {
         Object[] args = full(e, given);
         State s = state(e, args, staleAfter);
-        if (!s.due() || SAVED_ONLY.isBound()) {
+        if (!s.due() || Fetches.SAVED_ONLY.isBound()) {
             return new Read<>(reader.get(), s.age(), false, s.due());
         }
         try {
             fetch(e, args);
             return new Read<>(reader.get(), Duration.ZERO, true, false);
         } catch (Steward.Refused low) {
-            Duration staleIfLow = steward.allowance(e.resource).staleIfLow();
-            if (staleIfLow != null && s.age() != null && s.age().compareTo(staleIfLow) <= 0) {
+            if (Fetches.usableWhenLow(steward, e.resource, s.age())) {
                 return new Read<>(reader.get(), s.age(), false, true);
             }
             throw low;
@@ -219,10 +215,8 @@ public final class Endpoints {
     }
 
     State state(Endpoint e, Object[] args, Duration staleAfter) {
-        Optional<AllowanceStore.FetchRow> row = steward.saved.readFetch(e.resource, e.key(args));
-        Instant now = steward.clock.instant();
-        Duration age = row.map(r -> Duration.between(r.fetchedAt(), now)).orElse(null);
-        if (REFETCH.isBound()) {
+        Duration age = Fetches.age(steward, e.resource, e.key(args));
+        if (Fetches.REFETCH.isBound()) {
             return new State(true, age, "asked for fresh");
         }
         if (e.has != null && !Boolean.TRUE.equals(eval(e.has, e, args, null))) {
@@ -235,7 +229,7 @@ public final class Endpoints {
         if (after == null) {
             return new State(true, age, "no @StaleAfter or stale-after rule");
         }
-        return new State(age.compareTo(after) > 0, age, "fetched " + words(age));
+        return new State(age.compareTo(after) > 0, age, "fetched " + Fetches.words(age));
     }
 
     /** What one call costs: its @Cost, else what it's been learnt to cost from the API's headers, else 1. */
@@ -296,7 +290,7 @@ public final class Endpoints {
 
     private Object once(Endpoint e, Object client, Object[] args, boolean log) {
         String key = e.key(args);
-        if (!FETCHING.isBound() && !REFETCH.isBound()) {
+        if (!FETCHING.isBound() && !Fetches.REFETCH.isBound()) {
             noteDirect(e, key, args);
         }
         long cost = cost(e, args);
@@ -503,10 +497,5 @@ public final class Endpoints {
     private static Object defaultNumber(Class<?> type) {
         return type == long.class ? 0L : type == double.class ? 0.0 : type == float.class ? 0f : type == char.class ? '\0'
                 : type == short.class ? (short) 0 : type == byte.class ? (byte) 0 : 0;
-    }
-
-    private static String words(Duration d) {
-        long minutes = d.toMinutes();
-        return minutes < 1 ? "just now" : (minutes < 60 ? minutes + " min" : minutes < 48 * 60 ? d.toHours() + " h" : d.toDays() + " days") + " ago";
     }
 }

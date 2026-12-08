@@ -14,7 +14,7 @@ import java.util.List;
  * Its cost is the endpoint's (its @Cost, or learnt), "up to" while its values aren't known yet, its pages aren't
  * learnt, or it's @StepByStep.
  */
-public final class EndpointCalls implements Calls {
+public final class EndpointCalls implements Calls, FetchWork {
 
     private final Endpoints endpoints;
     final Endpoint e;
@@ -76,19 +76,31 @@ public final class EndpointCalls implements Calls {
         return out;
     }
 
-    /** The due calls now, by name and arguments: for an app that makes them itself. */
-    List<Endpoints.Call> due() {
+    @Override
+    public List<Endpoints.Call> due() {
         return dueArgs().stream().map(a -> new Endpoints.Call(e.name, e.argMap(a))).toList();
     }
 
     /** The due calls' arguments, listed now (so after the call they depend on has run, its values are known). */
-    List<Object[]> dueArgs() {
+    @Override
+    public List<Object[]> dueArgs() {
         return args().stream().filter(a -> endpoints.state(e, a, null).due()).toList();
     }
 
     /** Makes one call as Steward does: pages looped, the response saved, the fetch logged. */
-    void fetch(Object[] args) {
-        endpoints.fetch(e, args);
+    @Override
+    public void fetch(Object args) {
+        endpoints.fetch(e, (Object[]) args);
+    }
+
+    @Override
+    public boolean stepByStep() {
+        return e.stepByStep;
+    }
+
+    @Override
+    public boolean waitsFor(FetchWork other) {
+        return e.after != null && other instanceof EndpointCalls o && o.e.api == e.api && o.e.method().equals(e.after);
     }
 
     /** Each call's arguments: the endpoint's @With filled, one per value (or item), each {@code times} times. */

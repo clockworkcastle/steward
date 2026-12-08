@@ -37,9 +37,12 @@ public interface Allowance {
         return 0;
     }
 
+    /** A {@link #staleAfter()} key naming a call defined by hand, not a path: {@code "call:squad"}. */
+    String CALL_RULE = "call:";
+
     /**
-     * When an endpoint's calls are due again, by path pattern, first match wins: "/fixtures/**" stale after 6 hours
-     * (Endpoints). Default: none, so every call is due.
+     * When calls are due again, overriding their own, first match wins: an endpoint's by path pattern ("/fixtures/**"
+     * stale after 6 hours), a call defined by hand's by name ("call:squad"). Default: none.
      */
     default Map<String, Duration> staleAfter() {
         return Map.of();

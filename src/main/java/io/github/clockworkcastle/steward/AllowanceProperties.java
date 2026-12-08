@@ -28,9 +28,10 @@ import java.util.List;
  *       mode: pooled             # one allowance for everyone (default: individual)
  *       per-user-limit: 50       # pooled: each person's ceiling ...
  *       per-user-period: day     # ... a day (default: the allowance's period)
- *       fetch:                   # endpoints (Endpoints): when a call is due again, by path, first match wins
- *         - path: /fixtures/**
+ *       fetch:                   # when a call is due again (overriding its own), first match wins
+ *         - path: /fixtures/**   # an endpoint's, by path
  *           stale-after: 6h        # a duration, or forever
+ *         - call: squad          # a call defined by hand, by name
  *       stale-if-low: 24h        # only the reserve left: a due read uses what's saved up to this old
  * </pre>
  */
@@ -42,7 +43,10 @@ public record AllowanceProperties(String label, String unit, Long limit, Allowan
                                   Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader,
                                   List<FetchRule> fetch, Duration staleIfLow) {
 
-    /** When an endpoint's calls are due again: a path pattern, stale after a duration ("6h") or "forever". */
-    public record FetchRule(String path, String staleAfter) {
+    /**
+     * When calls are due again, overriding their own: an endpoint's by path pattern, or a call defined by hand's by
+     * name ({@code call}); stale after a duration ("6h") or "forever".
+     */
+    public record FetchRule(String path, String staleAfter, String call) {
     }
 }

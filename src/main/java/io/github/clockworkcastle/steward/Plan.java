@@ -45,7 +45,7 @@ public final class Plan {
     }
 
     private final List<Entry> entries = new ArrayList<>();
-    private final List<EndpointCalls> endpointWork = new ArrayList<>();   // what run() makes
+    private final List<FetchWork> endpointWork = new ArrayList<>();       // what run() makes: endpoints' or calls defined by hand
     private String other;                                                 // a piece of work run() can't make (null: none)
     private String resource;
     private boolean all;
@@ -72,8 +72,8 @@ public final class Plan {
     }
 
     private Plan put(Work work, boolean afterTheReset) {
-        if (work instanceof EndpointCalls ec && !afterTheReset) {
-            endpointWork.add(ec);
+        if (work instanceof FetchWork fw && !afterTheReset) {
+            endpointWork.add(fw);
         } else if (other == null) {
             other = work instanceof Calls c ? c.action().name() : work.job().action().name();
         }
@@ -114,18 +114,18 @@ public final class Plan {
             throw new IllegalStateException("run() makes endpoint calls only; " + other + " isn't one (run it with steward.run)");
         }
         Total t = estimate();
-        boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(ec -> ec.e.stepByStep);
+        boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(FetchWork::stepByStep);
         if (!t.fits() && !cut) {
             return new Steward.Ran<>(0, 0, "Not run: " + t.text());
         }
-        List<EndpointCalls> ordered = new ArrayList<>(endpointWork.stream().filter(ec -> !waits(ec)).toList());
+        List<FetchWork> ordered = new ArrayList<>(endpointWork.stream().filter(ec -> !waits(ec)).toList());
         ordered.addAll(endpointWork.stream().filter(this::waits).toList());
         long before = steward.balance(resource()).spent();
         int made = 0;
         String stopped = null;
         work:
-        for (EndpointCalls ec : ordered) {
-            for (Object[] args : ec.dueArgs()) {
+        for (FetchWork ec : ordered) {
+            for (Object args : ec.dueArgs()) {
                 try {
                     ec.fetch(args);
                     made++;
@@ -139,8 +139,8 @@ public final class Plan {
     }
 
     /** Whether an endpoint's calls wait on another endpoint in this plan (its @ForEach after). */
-    private boolean waits(EndpointCalls ec) {
-        return ec.e.after != null && endpointWork.stream().anyMatch(o -> o.e.api == ec.e.api && o.e.method().equals(ec.e.after));
+    private boolean waits(FetchWork ec) {
+        return endpointWork.stream().anyMatch(ec::waitsFor);
     }
 
     /** @deprecated use add(action.times(units)) (until 1.0) */

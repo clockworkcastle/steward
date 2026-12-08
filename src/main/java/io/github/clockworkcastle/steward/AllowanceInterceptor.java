@@ -40,10 +40,15 @@ public class AllowanceInterceptor implements ClientHttpRequestInterceptor {
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
         long cost = Declared.cost(this.cost);   // an endpoint's own (@Cost, or learnt), else this
         steward.check(resource, cost);   // at Steward.priority(): refused before anything's sent
-        steward.pace(resource);          // waits for a free slot, if the API has a speed limit too
+        if (!Declared.GUARDED.isBound()) {
+            steward.pace(resource);      // waits for a free slot, if the API has a speed limit too (a call defined by hand paces itself)
+        }
         ClientHttpResponse response = execution.execute(request, body);
         boolean empty = response.getStatusCode().value() == 204 || response.getHeaders().getContentLength() == 0;
         Answers.read(steward, resource, cost, response.getStatusCode().value(), response.getHeaders()::getFirst, empty);
+        if (Declared.GUARDED.isBound()) {
+            Declared.GUARDED.get().set(true);                     // counted here: the call defined by hand doesn't count it again
+        }
         return response;
     }
 }

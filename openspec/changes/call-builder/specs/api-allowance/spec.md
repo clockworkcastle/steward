@@ -61,16 +61,16 @@ Checked by: `HandCallsTest`
 
 #### Scenario: Due ones
 - **WHEN** `fixtures` is for each of PL, ELC and FAC, and PL was fetched just now
-- **THEN** a plan of its calls estimates "2 calls · 902 remaining · fits 451 times"
+- **THEN** a plan of its calls estimates "2 calls · 852 remaining · fits 426 times" (50 kept in reserve)
 
 #### Scenario: Values not known yet
 - **WHEN** `squad` is for each team in what's saved, up to 4, after `fixtures`, and nothing is saved
 - **THEN** the estimate says "up to 4 calls", and a run makes `fixtures` first, then the squads it lists
 
 ### Requirement: The rest, for calls defined by hand
-A `stale-after` rule SHALL match a call defined by hand by its name, overriding its own; the `StalenessPolicy`,
-`refetch` and `savedOnly` SHALL apply to its reads; and calling it directly while it isn't stale SHALL be warned about,
-as for endpoints.
+A `stale-after` rule SHALL match a call defined by hand by its name, overriding its own; its own rule from its argument
+(as a `StalenessPolicy` is for endpoints) SHALL be asked first; `refetch` and `savedOnly` SHALL apply to its reads; and
+calling it directly while it isn't stale SHALL be warned about, as for endpoints.
 
 Checked by: `HandCallsTest`
 

@@ -45,9 +45,13 @@ public class AllowanceHttpClient extends HttpClient {
 
     @Override
     public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) throws IOException, InterruptedException {
+        long cost = Declared.cost(this.cost);
+        java.util.concurrent.atomic.AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
         steward.check(resource, cost);   // at Steward.priority(): refused before anything's sent
-        steward.pace(resource);
-        return read(client.send(request, handler));
+        if (guarded == null) {
+            steward.pace(resource);      // a call defined by hand paces itself
+        }
+        return read(client.send(request, handler), cost, guarded);
     }
 
     @Override
@@ -58,19 +62,27 @@ public class AllowanceHttpClient extends HttpClient {
     @Override
     public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler,
             HttpResponse.PushPromiseHandler<T> push) {
+        long cost = Declared.cost(this.cost);
+        java.util.concurrent.atomic.AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
         try {
             steward.check(resource, cost);
-            steward.pace(resource);
+            if (guarded == null) {
+                steward.pace(resource);
+            }
         } catch (Steward.Refused refused) {
             return CompletableFuture.failedFuture(refused);
         }
-        return client.sendAsync(request, handler, push).thenApply(this::read);
+        return client.sendAsync(request, handler, push).thenApply(r -> read(r, cost, guarded));
     }
 
-    private <T> HttpResponse<T> read(HttpResponse<T> response) {
+    /** guarded: a call defined by hand's flag, set once this counts it (captured, as the answer may come on another thread). */
+    private <T> HttpResponse<T> read(HttpResponse<T> response, long cost, java.util.concurrent.atomic.AtomicBoolean guarded) {
         boolean empty = response.statusCode() == 204
                 || response.headers().firstValueAsLong("Content-Length").orElse(-1) == 0;
         Answers.read(steward, resource, cost, response.statusCode(), name -> response.headers().firstValue(name).orElse(null), empty);
+        if (guarded != null) {
+            guarded.set(true);
+        }
         return response;
     }
 
