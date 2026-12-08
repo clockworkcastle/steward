@@ -2,46 +2,41 @@
 
 ## Context
 
-`Steward.spend` has three overloads (`Steward.java`, at 596 of its 600 lines). Endpoints already have a fetch log
-(`AllowanceStore.readFetch/writeFetch`, plain JDBC or memory, so core), stale-after and `stale-if-low`, but that logic
-lives in `Endpoints`, which needs Spring's jars. The builder must stay in the core: an app with no Spring jar uses it
-(`NoSpringTest`).
+Endpoints (`Endpoint`, `Endpoints`, `EndpointCalls`) need Spring's jars: they read annotations and SpEL. Their fetch
+log (`AllowanceStore.readFetch/writeFetch`), checks, counting and plans are plain Java. `Plan` runs `EndpointCalls`
+directly. `Steward.java` is at 596 of its 600 lines. The core must work with no Spring jar (`NoSpringTest`).
 
 ## Goals / Non-Goals
 
-**Goals:** one builder for calls without an interface; stale-after for them on the same fetch log; the `spend`
-overloads kept as thin deprecated wrappers.
+**Goals:** a call defined by hand has everything an interface method has, used the same ways (call, read, plans);
+one-off calls; the `spend` forms deprecated.
 
-**Non-Goals:** plans of unseen calls; `readWithInfo`/`evict` for named calls; page loops; changing `@Spends` or the guard.
+**Non-Goals:** moving endpoints onto the same engine (they keep theirs; a later change, once both are proven); the
+`refetch`/`savedOnly` scopes for hand calls; learning a cost from headers an SDK hides.
 
 ## Decisions
 
-- **Shape.** `steward.call(resource)` and `steward.call(resource, name, Object... args)` return a `CallBuilder`
-  (immutable; each option returns a new one, like `Action`). Options: `cost(long)`, `atMost(long)`,
-  `importance(Priority)`, `staleAfter(Duration)`, `has(BooleanSupplier)`. Ends: `<T> T run(Supplier<T>)`,
-  `<T> T run(Supplier<T>, ToLongFunction<? super T> costFrom)` (needs `atMost`), and
-  `<R> Fetching<R> fetch(Supplier<R> call, Consumer<? super R> save)` whose `<T> T read(Supplier<T> reader)` ends a
-  stale-after read. A typed `fetch(...).read(...)` keeps the response type between the call and the saver, which a
-  builder holding `Object` couldn't.
-  *Alternatives:* one terminal `read(fetch, save, reader)` (three lambdas in a row read badly); `cost` taking a
-  function (needs the response type before `run`).
-- **Names.** `call`, not `spend`: it reads as the thing being described, and frees `spend` for its deprecation.
-  `importance`, as `@Importance` on endpoints. `staleAfter`, as `@StaleAfter`.
-- **Fetch-log key.** `name(args)`, each argument as `String.valueOf`, joined with ", " (as endpoints write theirs, but
-  without an interface name). Names an app chooses can't collide with an endpoint's, which always has `Api.` in front.
-- **Shared logic.** The due check (`never fetched`, `stale`, `has`) and the `stale-if-low` fallback move out of
-  `Endpoints` into a package-private core class (`FetchLog`), which both use. `Endpoints` keeps its rules, policy and
-  `refetch`/`savedOnly` scopes, then asks `FetchLog`.
-- **Save and note.** Call outside any transaction; then save, then note the fetch. Without Spring there's no shared
-  transaction, so a note that fails after a good save leaves the call due: the next read fetches again, which costs a
-  call but loses nothing. (Endpoints keep their single transaction.)
-- **Deprecation.** Each `spend` overload becomes one line calling the builder, `@Deprecated(forRemoval = true)`
-  pointing to it; their tests stay green.
+- **One argument, typed by `fetch`.** `steward.call(resource, name)` returns a builder; `.fetch(Function<A, R>)` (or
+  `.fetchPage(BiFunction<A, Integer, R>)` for pages) fixes the argument and response types, so the later options are
+  typed: `.saveWith(BiConsumer<A, R>)`, `.has(Predicate<A>)`, `.cost(ToLongFunction<A>)`, `.pages(atMost, Predicate<R> last)`,
+  `.forEach(Supplier<Collection<A>>)`. A call whose request has several values takes a record as its argument, or
+  reads the rest (markets, regions) from the app's settings inside `fetch`, as `@With` does.
+  *Alternative:* an `Object...` argument list like endpoints' (untyped, and lambdas would need casts).
+- **Immutable, defined once.** Each option returns a new builder (like `Action`); the finished one is kept in a field
+  or a bean and used anywhere. Its name plus argument is the fetch-log key: `fixtures(PL)`.
+- **Plans.** A package-private interface (`FetchWork`: `due()`, `fetch(arg)`, `stepByStep`, `after`) that both
+  `EndpointCalls` and the hand calls implement, so `Plan.due()`/`run()` take either; `Plan` stops naming
+  `EndpointCalls`. Estimates and breakdowns come through `Calls`, as now.
+- **Shared, not merged.** The due check and `stale-if-low` fallback (`FetchLog`, core) and the page loop are used by
+  both; endpoints keep their rules, policy and scopes on top.
+- **One-off calls** (`steward.call(resource)` with no name): `.cost`, `.importance`, `.costAtMost` and `run(call)` /
+  `run(call, costFrom)` only; options that need a name (`staleAfter`, `saveWith`, `forEach`…) aren't on its type.
+- **Save and note** happen after the call, outside any transaction (none without Spring): a note that fails after a
+  good save leaves the call due, which costs a call but loses nothing.
+- **Deprecation**: each `spend` becomes one line calling the one-off builder, `@Deprecated(forRemoval = true)`.
 
 ## Risks / Trade-offs
 
-- **Two ways for a while** (`spend` and `call`): the docs show only `call`; `spend` disappears at 1.0.
-- **Keys by hand**: an app that names the same call differently in two places gets two log rows, so it fetches twice.
-  The docs show naming each call once, in the wrapper class.
-- **`Steward.java` at its size limit**: only the two `call` methods go there; the deprecated `spend` bodies shrink to
-  one line each, which frees room.
+- **Two engines for a while** (endpoints' and hand calls'): shared pieces keep them in step; merging is a later change.
+- **Names by hand**: the same call named twice gets two log rows. The docs define each call once, in one place.
+- **Size**: the builder and its plan work are new classes; `Steward` gains only `call(...)`.

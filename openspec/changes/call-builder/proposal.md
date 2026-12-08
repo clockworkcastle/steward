@@ -2,40 +2,42 @@
 
 ## Why
 
-Calls made without an interface (a vendor's SDK, Java's `HttpClient`, any other work) go through three `spend`
-overloads whose fourth argument changes meaning between forms, and they get nothing of what endpoints learnt: no
-stale-after, so every call is sent even when the data saved last time is still good. One builder reads plainly, takes
-options as they're needed, and brings stale-after to these calls.
+Calls made without an interface (a vendor's SDK, Java's `HttpClient`, any other work) get only "checked and counted",
+through three `spend` overloads whose fourth argument changes meaning between forms. Everything else endpoints give
+(stale-after, saving, pages, for-each values, plans and estimates of calls not made yet) needs a Spring HTTP interface.
+An app using an SDK should be able to describe its calls by hand and get the same.
 
 ## What Changes
 
-- **`steward.call(resource)`**: a builder for one call. `.cost(n)` (default 1), `.importance(Priority)`, then
-  `.run(() -> sdk.fixtures("PL"))`: checked before it runs, counted after, as `spend` is today.
-- **A cost from the response**: `.atMost(most).run(call, response -> cost)`: checked at the most, counted at what the
-  response says (such as nothing for an empty one). Replaces `spend(resource, most, call, cost)`.
-- **Stale-after without an interface**: `steward.call(resource, name, args...)` names the call, so Steward's fetch log
-  (`steward_fetch`, as endpoints use) knows when it was last fetched. With `.staleAfter(Duration)` and
-  `.fetch(call, saver)`, `.read(reader)` fetches and saves only when the data is stale (or `.has(...)` says it's gone),
-  then reads your copy. `stale-if-low` applies, as for endpoint reads.
-- **The three `spend` forms are deprecated** until 1.0, and do what they do now.
-- **Docs**: the Vendor SDK and Java's HttpClient tabs use the builder, with its methods listed under the example.
+- **A call defined by hand**: `steward.call("scores-api", "fixtures")` with `.fetch(league -> sdk.fixtures(league))`,
+  then any of what an interface method's annotations say: `.cost(...)` (a number, or from its argument), `.importance(...)`,
+  `.staleAfter(...)`, `.saveWith(...)` and `.has(...)`, `.pages(atMost, last)`, `.forEach(values)` with `.upTo(...)` and
+  `.after(otherCall)`, `.stepByStep()`. Defined once (a field or a bean), used anywhere.
+- **Using it**, as endpoints are used: `.call("PL")` (sent, counted, saved, noted), `.read("PL", reader)` and
+  `.readWithInfo(...)` (fetched only when stale), `.evict("PL")`, and `.calls()` as plan work: `estimate()`,
+  `breakdown()`, `confirmation()`, `due()`, `run()`, with `forEach(items)` and `times(n)`.
+- **A one-off call**: `steward.call("scores-api").cost(2).importance(...).run(() -> sdk.x())`, and a cost from the
+  response with `.costAtMost(100).run(call, response -> cost)`.
+- **The three `spend` forms are deprecated** until 1.0, doing what they do now.
+- **Docs**: the Vendor SDK and Java's HttpClient tabs use it, its methods listed under the example; the "what doesn't
+  carry over" lines go, except what still can't: learning a cost from headers an SDK hides.
 
-Out of scope: plans and estimates of calls that haven't been made yet (they need the list of calls, which only an
-interface's `@ForEach` gives; a later `.forEach` is in `docs/ideas.md`); `readWithInfo` and `evict` for named calls;
-`@Spends`, which is unchanged; the guard (`AllowanceInterceptor`, `AllowanceHttpClient`), unchanged.
+Out of scope: moving endpoints themselves onto this engine (they keep their own, sharing the fetch log); `@Spends`, the
+guard (`AllowanceInterceptor`, `AllowanceHttpClient`), and Steward's `Endpoints.refetch`/`savedOnly` scopes for these
+calls (a later change if wanted).
 
 ## Capabilities
 
 ### New Capabilities
 
 ### Modified Capabilities
-- `api-allowance`: calls made without an interface through one builder, including stale-after; the `spend` forms kept
-  until 1.0.
+- `api-allowance`: calls defined by hand, with everything an interface method has; one-off calls; the `spend` forms
+  kept until 1.0.
 
 ## Impact
 
-- **Code**: a new public `CallBuilder` in the core (plain Java: no Spring, so `NoSpringTest` holds); one `call(...)`
-  method pair on `Steward` (which is at 596 of its 600 lines, so the work lives in the builder); `spend` deprecated.
-- **Fetch log**: written by named calls too, keyed as `name(args)` beside endpoints' `ScoresApi.name(args)`; no schema
-  change.
+- **Code**: new public core classes (plain Java, no Spring, so `NoSpringTest` holds): the builder and its calls as plan
+  work; `Plan.run()`/`due()` take either kind of calls; `steward.call(...)` on `Steward` (at 596 of 600 lines: the
+  deprecated `spend` bodies shrink to make room).
+- **Fetch log**: hand calls noted as `name(arg)`, beside endpoints' `Api.name(args)`; no schema change.
 - **Apps**: nothing breaks; the betting app moves off `spend` when it's next touched.

@@ -1,22 +1,33 @@
 # Tasks
 
-## 1. The builder
+## 1. One-off calls
 
-- [ ] 1.1 `CallBuilderTest`: a plain call; its own importance (refused under the floor); a cost from its arguments; a cost from the response (checked at the most, counted at 0 for empty); a call that throws spends nothing
-- [ ] 1.2 `CallBuilder` (core, immutable): `cost`, `atMost`, `importance`, `run(call)`, `run(call, costFrom)`; `steward.call(resource)`
+- [ ] 1.1 `HandCallsTest`: plain; a call that throws spends nothing; a cost from the response (checked at the most, 0 for empty); importance refused under the floor
+- [ ] 1.2 `steward.call(resource)`: `cost`, `importance`, `costAtMost`, `run(call)`, `run(call, costFrom)`
 
-## 2. Stale-after without an interface
+## 2. Calls defined by hand
 
-- [ ] 2.1 `CallBuilderTest`: not stale (read, no call, nothing counted); stale (called, saved, logged); `has` false; low (`stale-if-low`); a failed save leaves it due
-- [ ] 2.2 `FetchLog` (core): the due check and `stale-if-low`, moved from `Endpoints`, which now uses it (`EndpointsTest` stays green)
-- [ ] 2.3 `steward.call(resource, name, args...)`, `staleAfter`, `has`, `fetch(call, save).read(reader)`
+- [ ] 2.1 `HandCallsTest`: called directly (sent, counted, saved, noted); importance; a cost from its argument
+- [ ] 2.2 `steward.call(resource, name)`, `fetch`/`fetchPage`, `cost`, `importance`, `staleAfter`, `saveWith`, `has`; `.call(arg)`
+- [ ] 2.3 `FetchLog` (core): the due check and `stale-if-low`, shared with `Endpoints` (`EndpointsTest` stays green)
 
-## 3. The old forms
+## 3. Reads
 
-- [ ] 3.1 The three `spend` overloads call the builder, `@Deprecated(forRemoval = true)`; their existing tests stay green; one scenario in `CallBuilderTest`
-- [ ] 3.2 `NoSpringTest` covers the builder (a named, stale-after read with no Spring jar); `ClassSizeTest` green
+- [ ] 3.1 `HandCallsTest`: not stale; stale; `has` false; low; a failed save
+- [ ] 3.2 `.read(arg, reader)`, `.readWithInfo(arg, reader)`, `.evict(arg)`
 
-## 4. Docs and release
+## 4. Pages and plans
 
-- [ ] 4.1 README: Vendor SDK and Java's HttpClient tabs use `steward.call`, its methods listed under the example; "When It Needs Care" dropped; `spend` named only as deprecated
-- [ ] 4.2 `docs/ideas.md`: `.forEach` for plans of named calls; CHANGELOG; site rebuilt; `.\run test` green
+- [ ] 4.1 `HandCallsTest`: two pages (estimate "up to 5", run spends 2); due ones; values not known yet with `after`; step by step
+- [ ] 4.2 `.pages`, `.forEach`, `.upTo`, `.after`, `.stepByStep`; `.calls()` as plan work with `forEach(items)` and `times(n)`
+- [ ] 4.3 `FetchWork` shared by `EndpointCalls` and hand calls; `Plan.due()`/`run()` take either
+
+## 5. The old forms, and checks
+
+- [ ] 5.1 The three `spend` forms call the builder, deprecated; one scenario in `HandCallsTest`; old tests green
+- [ ] 5.2 `NoSpringTest` covers a hand call's read and plan with no Spring jar; `ClassSizeTest` green
+
+## 6. Docs and release
+
+- [ ] 6.1 README: the Vendor SDK and Java's HttpClient tabs define their calls with the builder, its methods listed under the example; "what doesn't carry over" cut to what still can't
+- [ ] 6.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
