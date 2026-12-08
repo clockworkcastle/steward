@@ -133,7 +133,7 @@ flowchart LR
 
 - **Endpoints** – the API's calls as an [interface](#define-the-apis-endpoints): which are due (Steward's note of what was fetched), what
   they cost, and your saver for each response.
-- **Guard** – every call through a connected [client](#clients) (`RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
+- **Guard** – every call to an [external API](#external-apis) (its interface, `RestClient`, `HttpClient`, `spend` or `@Spends`) is checked
   before it's sent and counted from the response.
 - **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
   [pooled allowance](#pooled-allowances) each person's share.
@@ -242,14 +242,15 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 After [installing](#install), set up the following steps. Every call your app makes is then checked and counted. The
 examples here use the [Football App Example](#example).
 
-1. **[Clients](#clients)** – describe the API's calls once, as an interface, and add its [API key](#api-keys).
+1. **[External APIs](#external-apis)** – the APIs your app calls: define their endpoints once, as an interface, and add
+   each one's [API key](#api-keys).
 2. **[Allowances](#allowances)** – how much you may use of each API, its [usage headers](#usage-headers), and how long
    its calls stay fresh.
 
-### Clients
+### External APIs
 
-Connect the API once, by describing its calls as a Spring HTTP service interface. Steward then knows every call your
-app can make: it checks and counts each one, knows which are due, saves the responses with your code, works out what
+An external API is one your app calls, such as the Football Scores API: not one your app serves. Define its endpoints
+once, as a Spring HTTP service interface, and Steward knows every call your app can make to it: it checks and counts each one, knows which are due, saves the responses with your code, works out what
 they cost, and makes [plans](#plans-from-endpoints) from them, with no costs or counts to write down
 ([Endpoints](#endpoints)).
 
@@ -461,7 +462,7 @@ For a key in the query (`?apiKey=`), the interceptor wraps the request with the 
 
 ### Other Clients
 
-For an API you can't describe as an [interface](#clients): calls you've already written with `RestClient` or Java's
+For an API you can't describe as an [interface](#external-apis): calls you've already written with `RestClient` or Java's
 `HttpClient`, or a vendor's SDK. Each call is checked before it's sent and counted after, the same as the interface's,
 but that's all: Steward doesn't know which are due, doesn't save the responses, and can't make plans from them.
 
@@ -756,7 +757,7 @@ store.createTable();                                              //   new Memor
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
 
-This `steward` is the one the [clients](#clients) are given (Without Spring Boot). Without Spring there's
+This `steward` is the one the [external APIs](#external-apis) are given (Without Spring Boot). Without Spring there's
 no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [limitations](#limitations).
 
 <!-- /tabs -->
