@@ -1597,6 +1597,19 @@ Steward warns about calls through the group's client that aren't any of its inte
 made again and again while it's fresh: "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where
 it's saved".
 
+### Searches
+
+Each call is tracked with its arguments, so a search for something new is always fetched, and the same search again
+within its `staleAfter` is read from what's saved. But a search can't be planned (nobody knows what people will type),
+and with a limited API each one costs a call. Two ways to offer a search:
+
+- **Keep your own copy and search it** (best when you can): fetch the lists you need, only what's stale and planned to
+  fit, then search your own tables. Searching then costs nothing, however many people use it.
+- **Call the API's search** when a copy doesn't work: the data is too large to copy (every product in a shop, every
+  address in a country), it changes too fast to be worth keeping (live prices), the API's terms don't let you store
+  it, or searches are rare enough that a copy would cost more calls than it saves. Each search is then checked and
+  counted, like a [single call](#vendor-sdk); give it a `staleAfter` only if the same searches come up again.
+
 ### Without An Interface
 
 Calls defined with `steward.call` (a [vendor SDK](#vendor-sdk)'s, or [Java's HttpClient](#javas-httpclient)) do
@@ -2089,8 +2102,10 @@ API said.
 
 Where Steward falls short, and what to do about it:
 
-- **Reactive and streaming calls** – `spend` counts when a call returns, so a reactive `WebClient` (whose `Mono`
-  returns before anything is sent) needs `.block()` inside `spend`. There's no reactive interceptor yet.
+- **Reactive and streaming calls** – `steward.call` counts when a call returns, so a reactive `WebClient` (whose
+  `Mono` returns before anything is sent) needs `.block()` inside it. There's no reactive interceptor yet.
+- **Searches** – each different search adds a row to `steward_fetch` (the call and when, never the results), and those
+  rows aren't cleared yet. Prefer searching your own copy where you can: see [Searches](#searches).
 - **Used up, then upgraded** – if the free allowance runs out and you then buy a bigger plan, Steward has 0 remaining and
   sends nothing, so no response comes back with the new numbers. It catches up when the period resets, or sooner if the
   API has a usage check (asked again once its number is 15 minutes old).
@@ -2105,7 +2120,7 @@ Where Steward falls short, and what to do about it:
 - **Repeated work isn't an endpoint yet** – a live match's refreshes still go through an [action](#actions)
   (`every(…).over(…)`), and several endpoints can't yet be one unit of work.
 - **Spring Boot gets the most** – in other Java apps, [without Spring](#as-a-plain-java-class), allowances are declared in code, a client other than Java's
-  `HttpClient` is wrapped call by call (`spend`), and there's no Actuator endpoint.
+  `HttpClient` is defined call by call (`steward.call`), and there's no Actuator endpoint.
 
 Some things Steward [deliberately doesn't do](#what-it-isnt).
 
