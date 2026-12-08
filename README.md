@@ -144,13 +144,13 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 
 ### Endpoints
 
-Define each endpoint of the API you're using. Every call to it then goes through Steward, so you can then
-[estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation) with
-the user before spending, and [run](#run) it so only calls that are due (stale) are spent.
+Define each endpoint of the API you're using. Every call your app makes to it then goes through Steward. This lets you
+[estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation) with the
+user before spending, and [run](#run) the task, making only the calls that are due (stale).
 
-Set it up in one of three ways:
+Define them in one of three ways:
 
-- **Spring HTTP interface** (recommended) – the least code.
+- **Spring HTTP interface** (recommended) – needs the least code.
 - **Java's `HttpClient`** – for apps without Spring.
 - **Vendor SDK** – the API's own Java library.
 
