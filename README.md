@@ -165,55 +165,6 @@ Every example in these docs is one football app calling an external API: a made-
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
 | `GET /usage` | calls remaining today (read by the [allowance](#not-in-a-header), not the interface) | free |
 
-Described once as an [interface](#define-the-apis-endpoints), with where each call's values come from and where its response goes:
-
-```java
-@HttpExchange
-public interface ScoresApi {
-
-    @GetExchange("/fixtures/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
-    @StaleAfter("6h")                                                      // fetched within 6 hours: not due
-    @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
-    List<Fixture> fixtures(@PathVariable String league);
-
-    @GetExchange("/results/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")
-    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
-    @Importance(Priority.OPTIONAL)                                       // only while plenty is left
-    @StaleAfter("forever")                                                 // last season never changes
-    @SaveWith("@resultRepository.saveAll(#response.results())")
-    Results results(@PathVariable String league, @RequestParam int page);
-
-    @GetExchange("/teams/{id}/squad")
-    @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
-             atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
-    @StepByStep                                                           // a plan may make some, in order
-    @StaleAfter("1d")
-    @SaveWith("@squadSaver.save(#id, #response)")
-    Squad squad(@PathVariable long id);
-
-    @GetExchange("/odds/{event}")
-    @ForEach(param = "event", values = "@fixtureRepository.upcomingIds()", after = "fixtures")
-    @With(param = "markets", value = "@settings.markets()")              // the same for every call
-    @With(param = "regions", value = "@settings.regions()")
-    @Cost("#markets.size() * #regions.size()")                           // known before the call
-    @StaleAfter("10m")
-    @SaveWith("@oddsRepository.save(#event, #response)")
-    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
-
-    // A live match: called directly while it's followed, as an action (Usage → Actions)
-    @GetExchange("/matches/{id}/live")
-    Live live(@PathVariable long id);
-
-    @GetExchange("/matches/{id}/stats")
-    Stats stats(@PathVariable long id);
-
-    @GetExchange("/matches/{id}/events/{n}")
-    MatchEvent event(@PathVariable long id, @PathVariable int n);
-}
-```
-
 ---
 
 ## Install
@@ -279,6 +230,8 @@ public interface ScoresApi {
     List<Fixture> fixtures(@PathVariable String league);
 
     @GetExchange("/results/{league}")
+    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Importance(Priority.OPTIONAL)                      // only while plenty is left
     @StaleAfter("forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
 
@@ -1408,7 +1361,58 @@ Asking about an allowance that isn't declared, such as `steward.balance("scores-
 With the API's calls [described as an interface](#define-the-apis-endpoints), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
 in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
-and plans take its calls. The [Example](#example) has the whole interface with these annotations.
+and plans take its calls. Here's the [example](#example)'s whole interface, with Steward's annotations: what's true of
+each endpoint ([APIs](#define-the-apis-endpoints)), and which calls your app makes and where their responses go (this
+section):
+
+```java
+@HttpExchange
+public interface ScoresApi {
+
+    @GetExchange("/fixtures/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
+    @StaleAfter("6h")                                                      // due again once it's 6 hours old
+    @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
+    List<Fixture> fixtures(@PathVariable String league);
+
+    @GetExchange("/results/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")
+    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Importance(Priority.OPTIONAL)                                       // only while plenty is left
+    @StaleAfter("forever")                                                 // last season never changes
+    @SaveWith("@resultRepository.saveAll(#response.results())")
+    Results results(@PathVariable String league, @RequestParam int page);
+
+    @GetExchange("/teams/{id}/squad")
+    @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
+             atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+    @StepByStep                                                           // a plan may make some, in order
+    @StaleAfter("1d")
+    @SaveWith("@squadSaver.save(#id, #response)")
+    Squad squad(@PathVariable long id);
+
+    @GetExchange("/odds/{event}")
+    @ForEach(param = "event", values = "@fixtureRepository.upcomingIds()", after = "fixtures")
+    @With(param = "markets", value = "@settings.markets()")              // the same for every call
+    @With(param = "regions", value = "@settings.regions()")
+    @Cost("#markets.size() * #regions.size()")                           // known before the call
+    @StaleAfter("10m")
+    @SaveWith("@oddsRepository.save(#event, #response)")
+    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+
+    // A live match: called directly while it's followed, as an action (Usage → Actions)
+    @GetExchange("/matches/{id}/live")
+    Live live(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/stats")
+    Stats stats(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/events/{n}")
+    MatchEvent event(@PathVariable long id, @PathVariable int n);
+}
+```
+
+<sub>Source: [Football Example](#example)</sub>
 
 These are Steward's annotations, added to the methods of Spring's interface, as `@Cacheable` or `@Transactional` are
 added to a method: Spring reads its own (the path, the parameters) and Steward reads its own. Without them, the
