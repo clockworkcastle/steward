@@ -5,7 +5,8 @@
 **Start:** [Install](#install) · [APIs](#apis)<br>
 **Guide:** [Spending](#spending) · [Planning](#planning) · [Fetching](#fetching) · [Running It](#running-it)<br>
 **Reference:** [How Calls Are Counted](#how-calls-are-counted) · [Annotations](#annotations) · [Warnings](#warnings) ·
-[Limitations](#limitations) · [Example Projects](#example-projects)
+[Limitations](#limitations)<br>
+**More:** [Example Projects](#example-projects)
 
 ### Overview
 
@@ -2145,7 +2146,7 @@ Where Steward falls short, and what to do about it:
 
 Some things Steward [deliberately doesn't do](#what-it-isnt).
 
-### Example Projects
+## Example Projects
 
 Real projects that use Steward:
 
