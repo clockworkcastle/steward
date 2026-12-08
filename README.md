@@ -281,6 +281,124 @@ MatchEvent event = scoresApi.event(9001, 3);
 A call that would go over the allowance isn't sent ([Exception Handling](#exception-handling)). To fetch only what's
 due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
+#### Java's HttpClient
+
+For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all.
+
+With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
+works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
+save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
+
+##### Define The API's Endpoints
+
+Each endpoint you use, as a method of a class of your own:
+
+```java
+class ScoresClient {
+    private static final String BASE = "https://api.football-scores.example";
+    private final HttpClient http;
+    private final JsonMapper json;
+
+    ScoresClient(HttpClient http, JsonMapper json) {
+        this.http = http;
+        this.json = json;
+    }
+
+    List<Fixture> fixtures(String league) {
+        return get("/fixtures/" + league, new TypeReference<>() {});
+    }
+
+    Results results(String league, int page) {                      // one page: your own loop for the rest
+        return Steward.at(Priority.OPTIONAL,                         // only while plenty is left
+                () -> get("/results/" + league + "?page=" + page, new TypeReference<>() {}));
+    }
+
+    Squad squad(long id) {
+        return get("/teams/" + id + "/squad", new TypeReference<>() {});
+    }
+
+    EventOdds odds(String event, List<String> markets, List<String> regions) {   // checked at 1, the headers say more
+        return get("/odds/" + event + "?markets=" + String.join(",", markets)
+                + "&regions=" + String.join(",", regions), new TypeReference<>() {});
+    }
+
+    Live live(long id) {
+        return get("/matches/" + id + "/live", new TypeReference<>() {});
+    }
+
+    Stats stats(long id) {
+        return get("/matches/" + id + "/stats", new TypeReference<>() {});
+    }
+
+    MatchEvent event(long id, int n) {
+        return get("/matches/" + id + "/events/" + n, new TypeReference<>() {});
+    }
+
+    private <T> T get(String path, TypeReference<T> type) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path)).build();
+        try {
+            return json.readValue(http.send(request, BodyHandlers.ofString()).body(), type);   // checked, sent, counted
+        } catch (IOException | InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+Importance carries over from the interface, with `Steward.at`. What doesn't: there's no `@StaleAfter`, so every call
+is sent; no `@Pages` (loop over the pages yourself); and each request is checked at the one cost the client was given,
+so `odds`, whose cost depends on its arguments, is put right by the API's headers only after it's sent.
+
+##### Register It
+
+Give it Java's `HttpClient` wrapped by Steward. Wrapped once, it's still an `HttpClient`, and every request is checked
+and counted, `sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
+
+```java
+new AllowanceHttpClient(client, steward, resource, cost)
+```
+
+| Argument | What it is | Required |
+|---|---|---|
+| `client` | the `HttpClient` it wraps | yes |
+| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
+| `resource` | which allowance the requests spend (such as `"scores-api"`) | yes |
+| `cost` | what each request costs, until the API's headers say (such as `1`) | yes |
+
+<!-- tabs: on the docs site, these are tabs -->
+
+###### In Spring Boot
+
+Make it a bean with the wrapped client:
+
+```java
+@Bean
+ScoresClient scoresClient(Steward steward, JsonMapper json) {
+    return new ScoresClient(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
+}
+```
+
+###### Without Spring Boot
+
+Wrap it where you create it:
+
+```java
+HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
+ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build());
+```
+
+<!-- /tabs -->
+
+##### Call It
+
+```java
+List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, sent, counted
+EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
+Live live = scoresClient.live(9001);
+```
+
 #### Vendor SDK
 
 A vendor's SDK is the API's own Java library, from the API's makers (such as Stripe's or AWS's). Use this when you'd
@@ -423,124 +541,6 @@ ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
 
 ```java
 List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, run, counted
-EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
-Live live = scoresClient.live(9001);
-```
-
-#### Java's HttpClient
-
-For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all.
-
-With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
-works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
-save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
-
-##### Define The API's Endpoints
-
-Each endpoint you use, as a method of a class of your own:
-
-```java
-class ScoresClient {
-    private static final String BASE = "https://api.football-scores.example";
-    private final HttpClient http;
-    private final JsonMapper json;
-
-    ScoresClient(HttpClient http, JsonMapper json) {
-        this.http = http;
-        this.json = json;
-    }
-
-    List<Fixture> fixtures(String league) {
-        return get("/fixtures/" + league, new TypeReference<>() {});
-    }
-
-    Results results(String league, int page) {                      // one page: your own loop for the rest
-        return Steward.at(Priority.OPTIONAL,                         // only while plenty is left
-                () -> get("/results/" + league + "?page=" + page, new TypeReference<>() {}));
-    }
-
-    Squad squad(long id) {
-        return get("/teams/" + id + "/squad", new TypeReference<>() {});
-    }
-
-    EventOdds odds(String event, List<String> markets, List<String> regions) {   // checked at 1, the headers say more
-        return get("/odds/" + event + "?markets=" + String.join(",", markets)
-                + "&regions=" + String.join(",", regions), new TypeReference<>() {});
-    }
-
-    Live live(long id) {
-        return get("/matches/" + id + "/live", new TypeReference<>() {});
-    }
-
-    Stats stats(long id) {
-        return get("/matches/" + id + "/stats", new TypeReference<>() {});
-    }
-
-    MatchEvent event(long id, int n) {
-        return get("/matches/" + id + "/events/" + n, new TypeReference<>() {});
-    }
-
-    private <T> T get(String path, TypeReference<T> type) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path)).build();
-        try {
-            return json.readValue(http.send(request, BodyHandlers.ofString()).body(), type);   // checked, sent, counted
-        } catch (IOException | InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-Importance carries over from the interface, with `Steward.at`. What doesn't: there's no `@StaleAfter`, so every call
-is sent; no `@Pages` (loop over the pages yourself); and each request is checked at the one cost the client was given,
-so `odds`, whose cost depends on its arguments, is put right by the API's headers only after it's sent.
-
-##### Register It
-
-Give it Java's `HttpClient` wrapped by Steward. Wrapped once, it's still an `HttpClient`, and every request is checked
-and counted, `sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
-
-```java
-new AllowanceHttpClient(client, steward, resource, cost)
-```
-
-| Argument | What it is | Required |
-|---|---|---|
-| `client` | the `HttpClient` it wraps | yes |
-| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
-| `resource` | which allowance the requests spend (such as `"scores-api"`) | yes |
-| `cost` | what each request costs, until the API's headers say (such as `1`) | yes |
-
-<!-- tabs: on the docs site, these are tabs -->
-
-###### In Spring Boot
-
-Make it a bean with the wrapped client:
-
-```java
-@Bean
-ScoresClient scoresClient(Steward steward, JsonMapper json) {
-    return new ScoresClient(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
-}
-```
-
-###### Without Spring Boot
-
-Wrap it where you create it:
-
-```java
-HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // 1 call each
-ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build());
-```
-
-<!-- /tabs -->
-
-##### Call It
-
-```java
-List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, sent, counted
 EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
 Live live = scoresClient.live(9001);
 ```
