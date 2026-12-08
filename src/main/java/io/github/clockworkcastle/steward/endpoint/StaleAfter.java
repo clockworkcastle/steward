@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * How long this endpoint's data stays fresh once fetched: a call isn't due again until then. A duration such as
+ * How long after it's fetched this endpoint's data goes stale: a call isn't due again until then. A duration such as
  * {@code "6h"}, {@code "30m"}, {@code "1d"} or {@code "PT6H"}, or {@code "forever"}. An allowance's {@code fetch} rule
  * for the endpoint's path, if it has one, overrides it (so it can be changed without a rebuild). Without either, every
  * call is due.
@@ -15,7 +15,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-public @interface FreshFor {
+public @interface StaleAfter {
 
     /** "6h", "30m", "1d", "PT6H" or "forever". */
     String value();

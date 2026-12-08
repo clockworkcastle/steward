@@ -59,7 +59,7 @@ class EndpointsAutoConfigurationTest {
             .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false",
                     "steward.allowances.scores-api.limit=950", "steward.allowances.scores-api.period=day",
                     "steward.allowances.scores-api.fetch[0].path=/fixtures/**",
-                    "steward.allowances.scores-api.fetch[0].fresh-for=6h");
+                    "steward.allowances.scores-api.fetch[0].stale-after=6h");
 
     @Test
     void aGroupNamedLikeAnAllowanceIsItsEndpoints() {
@@ -88,8 +88,8 @@ class EndpointsAutoConfigurationTest {
     }
 
     @Test
-    void aFreshForRuleThatIsntADurationStopsTheStart() {
-        runner.withPropertyValues("steward.allowances.scores-api.fetch[0].fresh-for=often").run(context ->
-                assertThat(context).getFailure().rootCause().hasMessageContaining("fresh-for is a duration (6h, 30m, 1d) or forever, not often"));
+    void aStaleAfterRuleThatIsntADurationStopsTheStart() {
+        runner.withPropertyValues("steward.allowances.scores-api.fetch[0].stale-after=often").run(context ->
+                assertThat(context).getFailure().rootCause().hasMessageContaining("stale-after is a duration (6h, 30m, 1d) or forever, not often"));
     }
 }

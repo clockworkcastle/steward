@@ -59,8 +59,8 @@ only the app itself spends (individual).
 
 Before a call, when your code [reads](#reading) through an endpoint:
 
-1. **Due?** – was it fetched within its `@FreshFor`, and is your data still there? If so, your reader runs and no
-   call is made.
+1. **Due?** – has its data gone stale (`@StaleAfter`), or is it gone? If neither, your reader runs and no call is
+   made.
 
 Then, on every call:
 
@@ -173,7 +173,7 @@ public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
     @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
-    @FreshFor("6h")                                                      // fetched within 6 hours: not due
+    @StaleAfter("6h")                                                      // fetched within 6 hours: not due
     @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
     List<Fixture> fixtures(@PathVariable String league);
 
@@ -181,7 +181,7 @@ public interface ScoresApi {
     @ForEach(param = "league", values = "@settings.leagues()")
     @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
     @At(Priority.OPTIONAL)                                               // only while plenty is left
-    @FreshFor("forever")                                                 // last season never changes
+    @StaleAfter("forever")                                                 // last season never changes
     @SaveWith("@resultRepository.saveAll(#response.results())")
     Results results(@PathVariable String league, @RequestParam int page);
 
@@ -189,7 +189,7 @@ public interface ScoresApi {
     @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
              atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
     @StepByStep                                                           // a plan may make some, in order
-    @FreshFor("1d")
+    @StaleAfter("1d")
     @SaveWith("@squadSaver.save(#id, #response)")
     Squad squad(@PathVariable long id);
 
@@ -198,7 +198,7 @@ public interface ScoresApi {
     @With(param = "markets", value = "@settings.markets()")              // the same for every call
     @With(param = "regions", value = "@settings.regions()")
     @Cost("#markets.size() * #regions.size()")                           // known before the call
-    @FreshFor("10m")
+    @StaleAfter("10m")
     @SaveWith("@oddsRepository.save(#event, #response)")
     EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
 
@@ -251,7 +251,7 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 1. **[Endpoints](#endpoints)** – define the endpoints you use once, as an interface, register it and call it.
 2. **[API Keys](#api-keys)** – add each API's key to its requests.
 3. **[Allowances](#allowances)** – how much of each API you may use, its [usage headers](#usage-headers), and how long
-   its calls stay fresh.
+   its calls go stale.
 
 ### Endpoints
 
@@ -706,7 +706,7 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [li
 
 `headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
 sends in [Usage Headers](#usage-headers). An allowance is about the whole API: what's
-true of one endpoint, such as what it costs or how long its data stays fresh, is on the endpoint
+true of one endpoint, such as what it costs or when its data goes stale, is on the endpoint
 ([Fetching](#fetching)).
 
 #### Options
@@ -715,7 +715,7 @@ true of one endpoint, such as what it costs or how long its data stays fresh, is
 |---|---|---|---|---|
 | `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-| `fetch` (`path`, `fresh-for`) | `freshFor()` | overrides endpoints' [`@FreshFor`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@FreshFor` |
+| `fetch` (`path`, `stale-after`) | `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
 | `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
 | `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
@@ -1337,8 +1337,8 @@ A mistake in how Steward is set up stops the app as it starts, naming what's wro
 |---|---|
 | two allowances with one name | "Two allowances are named scores-api" |
 | an allowance with no limit or period | "steward.allowances.scores-api needs a limit and a period (day or month)" |
-| a `@FreshFor` that isn't a duration | "ScoresApi.fixtures: @FreshFor is a duration (6h, 30m, 1d) or forever, not often" |
-| a `fresh-for` that isn't a duration | "steward.allowances.scores-api.fetch /fixtures/**: fresh-for is a duration (6h, 30m, 1d) or forever, not often" |
+| a `@StaleAfter` that isn't a duration | "ScoresApi.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often" |
+| a `stale-after` that isn't a duration | "steward.allowances.scores-api.fetch /fixtures/**: stale-after is a duration (6h, 30m, 1d) or forever, not often" |
 | an endpoint expression naming a missing method | "ScoresApi.fixtures: @ForEach values: no method leages() on bean settings" |
 | `@ForEach after` naming no method | "ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs" |
 | two endpoint methods with one name and number of parameters | "ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one)" |
@@ -1402,17 +1402,17 @@ Endpoints endpoints = new Endpoints(steward, Map.of("settings", settings, "fixtu
 
 ### When It's Due
 
-A call is due when it's never been fetched, when it was fetched longer ago than it stays fresh, or when its `has` check
-says the data is gone. How long it stays fresh is on the endpoint, with `@FreshFor`: a duration (`6h`, `30m`, `1d`) or
+A call is due when it's never been fetched, when its data has gone stale, or when its `has` check says the data is gone.
+When it goes stale is on the endpoint, with `@StaleAfter`: a duration (`6h`, `30m`, `1d`) or
 `forever`. With none, every call is due.
 
 ```java
 @GetExchange("/fixtures/{league}")
-@FreshFor("6h")                                    // fetched within 6 hours: not due
+@StaleAfter("6h")                                    // fetched within 6 hours: not due
 List<Fixture> fixtures(@PathVariable String league);
 
 @GetExchange("/results/{league}")
-@FreshFor("forever")                               // last season never changes
+@StaleAfter("forever")                               // last season never changes
 Results results(@PathVariable String league, @RequestParam int page);
 ```
 
@@ -1424,10 +1424,10 @@ steward:
     scores-api:
       fetch:
         - path: /fixtures/**
-          fresh-for: 30m
+          stale-after: 30m
 ```
 
-Freshness that needs logic, such as "a past season never changes", is a `FreshnessPolicy` bean, asked before both.
+Staleness that needs logic, such as "a past season never changes", is a `StalenessPolicy` bean, asked before both.
 
 ### Keeping The Data
 
@@ -1483,7 +1483,7 @@ List<Fixture> pl = endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.find
 Endpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
 r.age();       // 2h: "updated 2 hours ago"
 r.fetched();   // whether it called the API just now
-r.stale();     // older than its @FreshFor, because the allowance was low
+r.stale();     // older than its @StaleAfter, because the allowance was low
 ```
 
 | To | Write |
@@ -1491,7 +1491,7 @@ r.stale();     // older than its @FreshFor, because the allowance was low
 | fetch whatever its age (a Refresh button) | `Endpoints.refetch(() -> …)` |
 | never fetch (offline, or saving calls) | `Endpoints.savedOnly(() -> …)` |
 | make it due now (you know it changed) | `endpoints.evict(ScoresApi::fixtures, "PL")` |
-| a different freshness this time (match day) | `endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), reader)` |
+| stale sooner this time (match day) | `endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), reader)` |
 
 When only the reserve is left, a due read uses what's saved, up to `stale-if-low` old, rather than refusing.
 
@@ -1527,9 +1527,9 @@ it's saved".
 | `@At(priority)` | the [priority](#priorities) its calls run at | no | `NORMAL` |
 | `@Cost("…")` | what one call costs: a number, or an expression over its arguments | no | learnt; 1 until then |
 | `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
-| `@FreshFor("6h")` | how long its data stays fresh: a duration or `forever` | no | always due |
 | `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
 | `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
+| `@StaleAfter("6h")` | how long after it's fetched its data goes stale: a duration or `forever` | no | always due |
 | `@StepByStep` | a plan may make some of its calls, in order | no | all or none |
 | `@With(param, value)` | a parameter the same for every call | no | none |
 
@@ -1767,7 +1767,7 @@ Steward makes its tables itself at start-up, if they aren't there:
 - **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
 - **`steward_period`** – each period as it ended (spent, refused, when it ran out), for the "keeps running out" warning.
 - **`steward_fetch`** – when each [endpoint](#endpoints) call was last fetched and saved, so it's due again only after
-  it stays fresh (the call as "ScoresApi.fixtures(PL)", never with an API key).
+  it goes stale (the call as "ScoresApi.fixtures(PL)", never with an API key).
 
 They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,

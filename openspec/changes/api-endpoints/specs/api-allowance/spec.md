@@ -85,12 +85,12 @@ Checked by: `EndpointsTest`
 
 ### Requirement: Due from the fetch log
 Steward SHALL log when each call was last fetched and saved, and a call SHALL be due when it has never been, or longer
-ago than it stays fresh, or its `has` says the data is missing. Parameters named like keys SHALL never be logged.
+ago than it goes stale, or its `has` says the data is missing. Parameters named like keys SHALL never be logged.
 
 Checked by: `FetchLogTest`
 
 #### Scenario: Fresh and stale
-- **WHEN** `/fixtures/**` is fresh for 6h, and at 10:00 `fixtures(PL)` was fetched at 08:00 and `fixtures(ELC)` at 03:00
+- **WHEN** `/fixtures/**` is stale after 6h, and at 10:00 `fixtures(PL)` was fetched at 08:00 and `fixtures(ELC)` at 03:00
 - **THEN** PL isn't due and ELC is
 
 #### Scenario: Data gone
@@ -101,24 +101,24 @@ Checked by: `FetchLogTest`
 - **WHEN** `odds(sport=soccer_epl, apiKey=…)` is fetched
 - **THEN** its log entry's arguments are `sport=soccer_epl`
 
-### Requirement: How long a call stays fresh
-How long a call stays fresh SHALL be, in order: a read's own freshness, a `FreshnessPolicy`, the allowance's `fetch`
-rule for its path (configuration overrides code), the method's `@FreshFor`; with none, it SHALL always be due. A
-`@FreshFor` that isn't a duration or `forever` SHALL stop the start.
+### Requirement: When a call goes stale
+When a call goes stale SHALL be, in order: a read's own staleness, a `StalenessPolicy`, the allowance's `fetch`
+rule for its path (configuration overrides code), the method's `@StaleAfter`; with none, it SHALL always be due. A
+`@StaleAfter` that isn't a duration or `forever` SHALL stop the start.
 
 Checked by: `EndpointsTest`
 
 #### Scenario: On the method
-- **WHEN** `squad` has `@FreshFor("1d")`, no rule matches `/teams/*/squad`, and squad 1 was fetched at 10:00
+- **WHEN** `squad` has `@StaleAfter("1d")`, no rule matches `/teams/*/squad`, and squad 1 was fetched at 10:00
 - **THEN** at 09:00 the next day it isn't due, and at 11:00 it is
 
 #### Scenario: A rule overrides the method
-- **WHEN** `fixtures` has `@FreshFor("1h")` and the allowance has `/fixtures/**` fresh for 6h, and PL was fetched at 10:00
+- **WHEN** `fixtures` has `@StaleAfter("1h")` and the allowance has `/fixtures/**` stale after 6h, and PL was fetched at 10:00
 - **THEN** at 12:00 PL isn't due
 
 #### Scenario: Not a duration
-- **WHEN** a method has `@FreshFor("often")`
-- **THEN** the start stops: "BadFreshness.fixtures: @FreshFor is a duration (6h, 30m, 1d) or forever, not often"
+- **WHEN** a method has `@StaleAfter("often")`
+- **THEN** the start stops: "BadStaleness.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often"
 
 ### Requirement: Saved with the fetch
 After a successful call of a `@SaveWith` method, Steward SHALL pass the response to the saver and log the fetch in one
@@ -158,7 +158,7 @@ Checked by: `ReadsTest`
 
 ### Requirement: Overriding due
 Inside `Endpoints.refetch` a read SHALL fetch whatever its age; inside `Endpoints.savedOnly` it SHALL never fetch;
-`endpoints.evict(method, args)` SHALL make a call due; a read's own freshness and a `FreshnessPolicy` SHALL replace the rule.
+`endpoints.evict(method, args)` SHALL make a call due; a read's own staleness and a `StalenessPolicy` SHALL replace the rule.
 
 Checked by: `ReadsTest`
 
@@ -171,7 +171,7 @@ Checked by: `ReadsTest`
 - **THEN** no call is made and the reader runs on what's saved
 
 #### Scenario: Match day
-- **WHEN** a read of PL asks for a freshness of 10 minutes and PL was fetched 2 hours ago
+- **WHEN** a read of PL asks for stale after 10 minutes and PL was fetched 2 hours ago
 - **THEN** PL is due
 
 ### Requirement: Plans from endpoints
@@ -210,7 +210,7 @@ Checked by: `EndpointPlansTest`
 ### Requirement: Checked at start-up
 Steward SHALL check every endpoint at start-up and stop the start, naming the method and what's wrong, for a SpEL
 expression that doesn't parse, an `after` that isn't a method or makes a loop, or two overloads with the same number
-of parameters; it SHALL warn about a `@SaveWith` method with no `@FreshFor` or `fresh-for` rule.
+of parameters; it SHALL warn about a `@SaveWith` method with no `@StaleAfter` or `stale-after` rule.
 
 Checked by: `EndpointsTest`
 

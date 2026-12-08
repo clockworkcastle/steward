@@ -49,7 +49,7 @@ keeps its API data in its own tables and works out by hand what's due and what i
 - **Fetch log:** `steward_fetch(resource, method, args, pages, fetched_at)`, created with Steward's other tables;
   memory mode keeps a map. `args` is the call's arguments as text, without parameters named like keys (`key`, `apiKey`,
   `api_key`, `token`), which are never stored.
-- **`fresh-for` rules** by path, Spring's `PathPattern`, first match wins. A method with no rule is always due: its
+- **`stale-after` rules** by path, Spring's `PathPattern`, first match wins. A method with no rule is always due: its
   calls are counted but never skipped. Steward warns at start-up about a method with `@SaveWith` and no rule.
 - **`@SaveWith`**: SpEL with the response (`#response`) and the call's arguments by name, such as
   `"@fixtureRepository.saveAll(#response)"` (a Spring Data repository) or `"@squadSaver.save(#id, #response)"`; one form
@@ -60,11 +60,11 @@ keeps its API data in its own tables and works out by hand what's due and what i
 - **`has`** is a bean method taking the call's arguments; when it says false, the call is due whatever the log says.
 
 ### Reads
-- `read(method, args…, reader)` and `readWithInfo` check due (log age, `has`, `FreshnessPolicy`), fetch if due and
+- `read(method, args…, reader)` and `readWithInfo` check due (log age, `has`, `StalenessPolicy`), fetch if due and
   affordable, then run the reader. Due but not affordable: with `stale-if-low` and saved data within it, the reader
   runs on the saved data (`stale()` true); else `Refused` with the usual reason.
 - `Endpoints.refetch` and `Endpoints.savedOnly` are ScopedValues, as `Steward.at` is. `evict` removes the log entry.
-- `FreshnessPolicy` is an optional bean: given the method and arguments, it returns a freshness or null (use the rule).
+- `StalenessPolicy` is an optional bean: given the method and arguments, it returns a freshness or null (use the rule).
 
 ### Plans
 - An endpoint's calls are work like `Calls`: due ones counted, all after `all()`; `breakdown()` lists them, with

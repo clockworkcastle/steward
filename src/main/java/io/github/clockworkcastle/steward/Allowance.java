@@ -38,10 +38,10 @@ public interface Allowance {
     }
 
     /**
-     * When an endpoint's calls are due again, by path pattern, first match wins: "/fixtures/**" fresh for 6 hours
+     * When an endpoint's calls are due again, by path pattern, first match wins: "/fixtures/**" stale after 6 hours
      * (Endpoints). Default: none, so every call is due.
      */
-    default Map<String, Duration> freshFor() {
+    default Map<String, Duration> staleAfter() {
         return Map.of();
     }
 

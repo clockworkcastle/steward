@@ -11,9 +11,9 @@
 ## 2. Fetch log and savers
 
 - [x] 2.1 `FetchLogTest`: fresh and stale by rule, no rule always due, `has`, no key logged, saved with the fetch, a failed save, a direct call saved
-- [x] 2.2 `steward_fetch` (JDBC, created with Steward's tables) and the memory map; `fresh-for` rules by `PathPattern` in `AllowanceProperties`
+- [x] 2.2 `steward_fetch` (JDBC, created with Steward's tables) and the memory map; `stale-after` rules by `PathPattern` in `AllowanceProperties`
 - [x] 2.3 `@SaveWith` (repository type or bean method) and `has`; the HTTP call outside any transaction, then save + log in one (`TransactionTemplate`)
-- [x] 2.4 `@FreshFor` on the method (a duration or `forever`; the allowance's `fetch` rule overrides it; a bad value stops the start); `EndpointsTest`: own freshness, a rule overriding it, a bad value
+- [x] 2.4 `@StaleAfter` on the method (a duration or `forever`; the allowance's `fetch` rule overrides it; a bad value stops the start); `EndpointsTest`: own freshness, a rule overriding it, a bad value
 
 ## 3. Not known yet and pages
 
@@ -22,8 +22,8 @@
 
 ## 4. Reads
 
-- [x] 4.1 `ReadsTest`: not due, due, low (`stale-if-low`), refused, `refetch`, `savedOnly`, `evict`, a read's own freshness, `FreshnessPolicy`
-- [x] 4.2 `read`, `readWithInfo` (`value`, `age`, `fetched`, `stale`), `Endpoints.refetch`, `Endpoints.savedOnly`, `evict`, `FreshnessPolicy`
+- [x] 4.1 `ReadsTest`: not due, due, low (`stale-if-low`), refused, `refetch`, `savedOnly`, `evict`, a read's own freshness, `StalenessPolicy`
+- [x] 4.2 `read`, `readWithInfo` (`value`, `age`, `fetched`, `stale`), `Endpoints.refetch`, `Endpoints.savedOnly`, `evict`, `StalenessPolicy`
 
 ## 5. Plans from endpoints
 
@@ -34,7 +34,7 @@
 
 ## 6. Docs and release
 
-- [x] 6.1 README: an Endpoints section (the interface, `@ForEach`/`@With`/`@Cost`/`@Pages`, `fresh-for`, `@SaveWith`, `read`, overrides, plans with `due()`/`run()`); the data kept three ways (table rows with Spring Data JDBC, an in-memory cache with Spring's Cache, anything else); the pairing rule; the Example uses it
+- [x] 6.1 README: an Endpoints section (the interface, `@ForEach`/`@With`/`@Cost`/`@Pages`, `stale-after`, `@SaveWith`, `read`, overrides, plans with `due()`/`run()`); the data kept three ways (table rows with Spring Data JDBC, an in-memory cache with Spring's Cache, anything else); the pairing rule; the Example uses it
 - [ ] 6.2 CHANGELOG; version; site rebuilt; `.\run test` green; archive; tag (the user pushes)
 
 ## 7. The betting app (one part at a time)

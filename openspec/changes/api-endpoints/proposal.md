@@ -21,7 +21,7 @@ step. Where the data is kept (table rows, a cache, JSON, anything) stays the app
   - `@Pages(param, atMost, until)`: a page loop whose length only the responses say.
 - **What a call costs:** `@Cost(n)`, or `@Cost("#markets.size() * #regions.size()")` over the call's arguments, or
   learnt from the API's headers (1 until then). Always checked against the headers afterwards.
-- **When a call is due:** `fresh-for` rules by path in `application.yaml`, and a **fetch log** of when each call
+- **When a call is due:** `stale-after` rules by path in `application.yaml`, and a **fetch log** of when each call
   (method and arguments) was last fetched and saved, kept with Steward's count (`database` or `memory`).
 - **`@SaveWith`**: after a successful response Steward hands it to the app's saver (a Spring Data repository, or a
   bean method), then logs the fetch, together. A failed save logs nothing and leaves the call due. An optional `has`
@@ -29,7 +29,7 @@ step. Where the data is kept (table rows, a cache, JSON, anything) stays the app
 - **Reading:** `endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"))` fetches first only if due,
   then runs the app's reader; `readWithInfo` also gives the age and whether it fetched or is stale. Overrides:
   `Endpoints.refetch(...)`, `Endpoints.savedOnly(...)`, `endpoints.evict(...)`, a freshness for one read, a
-  `FreshnessPolicy` bean. `stale-if-low`: when only the reserve is left, a due read uses the saved data.
+  `StalenessPolicy` bean. `stale-if-low`: when only the reserve is left, a due read uses the saved data.
 - **Plans from endpoints:** `steward.plan().add(endpoints.calls(ScoresApi::fixtures))`: every call, the due ones
   counted (all with `all()`); `estimate()`, `breakdown()` and `confirmation()` as now; `due()` lists the due calls;
   `run()` fetches and saves each due one, in `after` order. `@StepByStep` lets a run or What Fits cut an endpoint's

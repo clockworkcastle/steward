@@ -36,7 +36,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * An API's endpoints, from its Spring HTTP service interface: every call the app can make (its {@code @ForEach}
- * values), which are due (the fetch log and the allowance's fresh-for rules), what they cost, and where their
+ * values), which are due (the fetch log and the allowance's stale-after rules), what they cost, and where their
  * responses go ({@code @SaveWith}). Calls of the interface are checked, counted, saved and logged; reads fetch first
  * only when due; plans take {@link #calls} like any work. In Spring Boot it sets itself up for each HTTP service group
  * named like an allowance; elsewhere {@link #register} wraps a client built by hand.
@@ -60,7 +60,7 @@ public final class Endpoints {
     public interface M3<A, P, Q, R> extends Serializable { R call(A api, P p, Q q); }
     public interface M4<A, P, Q, S, R> extends Serializable { R call(A api, P p, Q q, S s); }
 
-    /** What a read gave, how old it is, whether it fetched just now, and whether it's older than its freshness (the allowance was low). */
+    /** What a read gave, how old it is, whether it fetched just now, and whether it's stale (the allowance was low). */
     public record Read<T>(T value, Duration age, boolean fetched, boolean stale) {
     }
 
@@ -84,7 +84,7 @@ public final class Endpoints {
     private final Map<Class<?>, Object> clients = new ConcurrentHashMap<>();      // interface → the client underneath
     private final Map<String, int[]> direct = new ConcurrentHashMap<>();          // a not-due call made directly: {day, times}
     private final Map<String, int[]> outside = new ConcurrentHashMap<>();         // calls outside the interface: {day, times}
-    private volatile FreshnessPolicy policy;
+    private volatile StalenessPolicy policy;
 
     /** Outside Spring Boot: the beans the expressions name ({@code @settings} → the "settings" entry). */
     public Endpoints(Steward steward, Map<String, ?> beans) {
@@ -103,8 +103,8 @@ public final class Endpoints {
         this.tx = tx;
     }
 
-    /** A rule for freshness that needs logic (a past season: forever), asked before the allowance's fresh-for rules. */
-    public void use(FreshnessPolicy policy) {
+    /** A rule for staleness that needs logic (a past season: forever), asked before the allowance's stale-after rules. */
+    public void use(StalenessPolicy policy) {
         this.policy = policy;
     }
 
@@ -128,8 +128,8 @@ public final class Endpoints {
     public <A, P, Q, R, T> T read(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p, q}, null, reader).value(); }
     public <A, P, Q, S, R, T> T read(M4<A, P, Q, S, R> m, P p, Q q, S s, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p, q, s}, null, reader).value(); }
 
-    /** The same, fresh for this long this time (a match day: 10 minutes). */
-    public <A, P, R, T> T read(M2<A, P, R> m, P p, Duration freshFor, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p}, freshFor, reader).value(); }
+    /** The same, stale after this long this time (a match day: 10 minutes). */
+    public <A, P, R, T> T read(M2<A, P, R> m, P p, Duration staleAfter, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p}, staleAfter, reader).value(); }
 
     /** The same, with how old it is and whether it fetched or is stale: "updated 2 hours ago". */
     public <A, R, T> Read<T> readWithInfo(M1<A, R> m, Supplier<T> reader) { return readNow(endpoint(m), new Object[0], null, reader); }
@@ -195,9 +195,9 @@ public final class Endpoints {
 
     // ---- the work
 
-    private <T> Read<T> readNow(Endpoint e, Object[] given, Duration freshFor, Supplier<T> reader) {
+    private <T> Read<T> readNow(Endpoint e, Object[] given, Duration staleAfter, Supplier<T> reader) {
         Object[] args = full(e, given);
-        State s = state(e, args, freshFor);
+        State s = state(e, args, staleAfter);
         if (!s.due() || SAVED_ONLY.isBound()) {
             return new Read<>(reader.get(), s.age(), false, s.due());
         }
@@ -218,7 +218,7 @@ public final class Endpoints {
         ScopedValue.where(FETCHING, Boolean.TRUE).call(() -> call(e, clients.get(e.api), args));
     }
 
-    State state(Endpoint e, Object[] args, Duration freshFor) {
+    State state(Endpoint e, Object[] args, Duration staleAfter) {
         Optional<AllowanceStore.FetchRow> row = steward.saved.readFetch(e.resource, e.key(args));
         Instant now = steward.clock.instant();
         Duration age = row.map(r -> Duration.between(r.fetchedAt(), now)).orElse(null);
@@ -231,11 +231,11 @@ public final class Endpoints {
         if (age == null) {
             return new State(true, null, "never fetched");
         }
-        Duration fresh = freshFor != null ? freshFor : rule(e, args);
-        if (fresh == null) {
-            return new State(true, age, "no @FreshFor or fresh-for rule");
+        Duration after = staleAfter != null ? staleAfter : rule(e, args);
+        if (after == null) {
+            return new State(true, age, "no @StaleAfter or stale-after rule");
         }
-        return new State(age.compareTo(fresh) > 0, age, "fetched " + words(age));
+        return new State(age.compareTo(after) > 0, age, "fetched " + words(age));
     }
 
     /** What one call costs: its @Cost, else what it's been learnt to cost from the API's headers, else 1. */
@@ -342,9 +342,9 @@ public final class Endpoints {
     }
 
     private Duration rule(Endpoint e, Object[] args) {
-        FreshnessPolicy p = policy;
-        Duration byPolicy = p == null ? null : p.freshFor(e.method, e.argMap(args));
-        return byPolicy != null ? byPolicy : e.freshFor(steward.allowance(e.resource));
+        StalenessPolicy p = policy;
+        Duration byPolicy = p == null ? null : p.staleAfter(e.method, e.argMap(args));
+        return byPolicy != null ? byPolicy : e.staleAfter(steward.allowance(e.resource));
     }
 
     @SuppressWarnings("unchecked")
@@ -380,8 +380,8 @@ public final class Endpoints {
                 throw new IllegalStateException(e.name + ": @ForEach after names no method of " + api.getSimpleName() + ": " + e.after);
             }
             e.source.forEach((where, text) -> checkBeans(e, where, text));
-            if (e.save != null && e.freshFor(steward.allowance(e.resource)) == null && policy == null) {
-                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @FreshFor or fresh-for rule for " + e.path
+            if (e.save != null && e.staleAfter(steward.allowance(e.resource)) == null && policy == null) {
+                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @StaleAfter or stale-after rule for " + e.path
                         + ": every call of it is due");
             }
         }

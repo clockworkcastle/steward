@@ -138,7 +138,7 @@ public class StewardAutoConfiguration {
         @ConditionalOnMissingBean
         Endpoints stewardEndpoints(Steward steward, org.springframework.beans.factory.BeanFactory beans,
                                    ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactions,
-                                   ObjectProvider<FreshnessPolicy> policy) {
+                                   ObjectProvider<StalenessPolicy> policy) {
             var tm = transactions.getIfUnique();
             Endpoints e = new Endpoints(steward, new org.springframework.context.expression.BeanFactoryResolver(beans),
                     tm == null ? org.springframework.transaction.support.TransactionOperations.withoutTransaction()

@@ -30,7 +30,7 @@ import java.util.List;
  *       per-user-period: day     # ... a day (default: the allowance's period)
  *       fetch:                   # endpoints (Endpoints): when a call is due again, by path, first match wins
  *         - path: /fixtures/**
- *           fresh-for: 6h        # a duration, or forever
+ *           stale-after: 6h        # a duration, or forever
  *       stale-if-low: 24h        # only the reserve left: a due read uses what's saved up to this old
  * </pre>
  */
@@ -42,7 +42,7 @@ public record AllowanceProperties(String label, String unit, Long limit, Allowan
                                   Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader,
                                   List<FetchRule> fetch, Duration staleIfLow) {
 
-    /** When an endpoint's calls are due again: a path pattern, fresh for a duration ("6h") or "forever". */
-    public record FetchRule(String path, String freshFor) {
+    /** When an endpoint's calls are due again: a path pattern, stale after a duration ("6h") or "forever". */
+    public record FetchRule(String path, String staleAfter) {
     }
 }

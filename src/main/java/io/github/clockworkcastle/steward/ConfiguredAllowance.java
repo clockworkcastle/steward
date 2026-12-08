@@ -23,7 +23,7 @@ final class ConfiguredAllowance implements Allowance {
     private final Headers headers;
     private final Pace pace;
     private final URI usageUrl;
-    private final Map<String, Duration> freshFor;
+    private final Map<String, Duration> staleAfter;
     private HttpClient usageClient;   // made on the first usage check
 
     /** Every allowance under steward.allowances, in name order. */
@@ -46,21 +46,21 @@ final class ConfiguredAllowance implements Allowance {
         this.headers = headers(resource, p);
         this.pace = pace(resource, p.pace(), p.paceWait());
         this.usageUrl = usageUrl(resource, p.usageUrl(), headers);
-        this.freshFor = freshFor(resource, p.fetch());
+        this.staleAfter = staleAfter(resource, p.fetch());
     }
 
-    private static Map<String, Duration> freshFor(String resource, List<AllowanceProperties.FetchRule> rules) {
+    private static Map<String, Duration> staleAfter(String resource, List<AllowanceProperties.FetchRule> rules) {
         Map<String, Duration> out = new LinkedHashMap<>();
         for (AllowanceProperties.FetchRule r : rules == null ? List.<AllowanceProperties.FetchRule>of() : rules) {
-            if (r.path() == null || r.freshFor() == null) {
-                throw new IllegalStateException("steward.allowances." + resource + ".fetch: each rule needs a path and a fresh-for");
+            if (r.path() == null || r.staleAfter() == null) {
+                throw new IllegalStateException("steward.allowances." + resource + ".fetch: each rule needs a path and a stale-after");
             }
             try {
-                out.put(r.path(), r.freshFor().trim().equalsIgnoreCase("forever") ? FreshnessPolicy.FOREVER
-                        : org.springframework.boot.convert.DurationStyle.detectAndParse(r.freshFor().trim()));
+                out.put(r.path(), r.staleAfter().trim().equalsIgnoreCase("forever") ? StalenessPolicy.FOREVER
+                        : org.springframework.boot.convert.DurationStyle.detectAndParse(r.staleAfter().trim()));
             } catch (RuntimeException e) {
                 throw new IllegalStateException("steward.allowances." + resource + ".fetch " + r.path()
-                        + ": fresh-for is a duration (6h, 30m, 1d) or forever, not " + r.freshFor());
+                        + ": stale-after is a duration (6h, 30m, 1d) or forever, not " + r.staleAfter());
             }
         }
         return out;
@@ -223,7 +223,7 @@ final class ConfiguredAllowance implements Allowance {
     }
     public Duration recheckAfter() { return p.recheckAfter() != null ? p.recheckAfter() : Allowance.super.recheckAfter(); }
     public long usageCost() { return p.usageCost() != null ? p.usageCost() : Allowance.super.usageCost(); }
-    public Map<String, Duration> freshFor() { return freshFor; }
+    public Map<String, Duration> staleAfter() { return staleAfter; }
     public Duration staleIfLow() { return p.staleIfLow(); }
 
     /** used-up-status and used-up-retry-after; with neither, the interface's own rule. */

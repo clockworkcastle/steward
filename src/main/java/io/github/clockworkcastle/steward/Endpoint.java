@@ -23,7 +23,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 import io.github.clockworkcastle.steward.endpoint.At;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.FreshFor;
+import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
@@ -49,7 +49,7 @@ final class Endpoint {
     final boolean stepByStep;
     final String after;
     final Long fixedCost;
-    final Duration freshFor;         // @FreshFor (null: none)
+    final Duration staleAfter;         // @StaleAfter (null: none)
     final Expression cost, values, atMost, until, save, has;
     final int forEachIndex, pageIndex, pagesAtMost;
     final Map<Integer, Expression> with = new LinkedHashMap<>();
@@ -93,8 +93,8 @@ final class Endpoint {
         this.pageIndex = pages != null ? index(pages.param(), "@Pages") : -1;
         this.pagesAtMost = pages != null ? Math.max(1, pages.atMost()) : 1;
         this.until = pages != null ? parse(parser, "@Pages until", pages.until()) : null;
-        FreshFor f = method.getAnnotation(FreshFor.class);
-        this.freshFor = f != null ? duration(f.value()) : null;
+        StaleAfter f = method.getAnnotation(StaleAfter.class);
+        this.staleAfter = f != null ? duration(f.value()) : null;
         SaveWith s = method.getAnnotation(SaveWith.class);
         this.save = s != null ? parse(parser, "@SaveWith", s.value()) : null;
         this.has = s != null && !s.has().isBlank() ? parse(parser, "@SaveWith has", s.has()) : null;
@@ -150,20 +150,20 @@ final class Endpoint {
     }
 
     /**
-     * How long this endpoint's data stays fresh: the first of the allowance's fresh-for rules whose path pattern matches
-     * its path (configuration overrides code), else its @FreshFor (null: neither).
+     * When this endpoint's data goes stale: the first of the allowance's stale-after rules whose path pattern matches
+     * its path (configuration overrides code), else its @StaleAfter (null: neither).
      */
-    Duration freshFor(Allowance a) {
-        for (Map.Entry<String, Duration> rule : a.freshFor().entrySet()) {
+    Duration staleAfter(Allowance a) {
+        for (Map.Entry<String, Duration> rule : a.staleAfter().entrySet()) {
             if (PathPatternParser.defaultInstance.parse(rule.getKey()).matches(PathContainer.parsePath(path))) {
                 return rule.getValue();
             }
         }
-        return freshFor;
+        return staleAfter;
     }
 
     /**
-     * A @FreshFor value: "forever", ISO-8601 ("PT6H"), or a number and a unit (ms, s, m, h, d), as in application.yaml.
+     * A @StaleAfter value: "forever", ISO-8601 ("PT6H"), or a number and a unit (ms, s, m, h, d), as in application.yaml.
      * Our own, as Spring's DurationFormatterUtils needs spring-context, which endpoints don't otherwise (switch to it if
      * they ever do).
      */
@@ -171,7 +171,7 @@ final class Endpoint {
         String t = text.trim().toLowerCase(Locale.ROOT);
         try {
             if (t.equals("forever")) {
-                return FreshnessPolicy.FOREVER;
+                return StalenessPolicy.FOREVER;
             }
             if (t.startsWith("p")) {
                 return Duration.parse(t.toUpperCase(Locale.ROOT));
@@ -190,7 +190,7 @@ final class Endpoint {
         } catch (RuntimeException ignored) {
             // falls through to the message below
         }
-        throw new IllegalStateException(name + ": @FreshFor is a duration (6h, 30m, 1d) or forever, not " + text);
+        throw new IllegalStateException(name + ": @StaleAfter is a duration (6h, 30m, 1d) or forever, not " + text);
     }
 
     /** A parameter's index by name, or the start stops. */
