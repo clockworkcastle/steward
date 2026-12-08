@@ -251,33 +251,23 @@ public interface ScoresApi {
 
 <sub>Source: [Football Example](#example)</sub>
 
-`@GetExchange`, `@PathVariable` and `@RequestParam` are Spring's: without Steward's lines it's a plain Spring client,
-and its calls are still checked and counted.
-
 ###### Annotations
 
-Spring's say what the HTTP call is:
+| Annotation | From | What it says | Default |
+|---|---|---|---|
+| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | Steward | what one call costs: a number, or worked out from its arguments before it's sent (`#markets` is its `markets` parameter) | learnt from the API's headers; 1 until then |
+| `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
+| `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
+| `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
+| `@Importance(Priority.OPTIONAL)` | Steward | how important its calls are: the [priority](#priorities) they run at | the caller's, else `NORMAL` |
+| `@Pages(param = "page", atMost = 5, until = "…")` | Steward | it comes a page at a time, until the response says it's the last | one page |
+| `@PathVariable` | Spring | this parameter fills `{league}` in the path | – |
+| `@RequestBody` | Spring | this parameter is sent as the request's body | – |
+| `@RequestHeader("X-Season")` | Spring | this parameter is sent as a header | – |
+| `@RequestParam` | Spring | this parameter is sent in the query: `?page=2` | – |
+| `@StaleAfter("6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 
-| Annotation | What it says |
-|---|---|
-| `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | the same, for DELETE, PATCH, POST and PUT |
-| `@GetExchange("/fixtures/{league}")` | send a GET request to this path |
-| `@HttpExchange` | on the interface: it's an HTTP client; with a path, the start every method's path shares |
-| `@PathVariable` | this parameter fills `{league}` in the path |
-| `@RequestBody` | this parameter is sent as the request's body |
-| `@RequestHeader("X-Season")` | this parameter is sent as a header |
-| `@RequestParam` | this parameter is sent in the query: `?page=2` |
-
-Steward's say what's true of each endpoint. None of these name anything in your app:
-
-| Annotation | What it says | Default |
-|---|---|---|
-| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | what one call costs: a number, or worked out from its arguments | learnt from the API's headers; 1 until then |
-| `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | the caller's, else `NORMAL` |
-| `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
-| `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-
-The rest of Steward's annotations say which calls your app makes (`@ForEach`, `@With`) and where their responses go
+Without Steward's, it's a plain Spring client, and its calls are still checked and counted. The rest of Steward's annotations say which calls your app makes (`@ForEach`, `@With`) and where their responses go
 (`@SaveWith`), so they name your app's own beans: they're in [Fetching](#fetching), with the [full list](#annotations).
 
 ##### Register It
