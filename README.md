@@ -341,6 +341,9 @@ ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   
 
 The app needs Spring's `spring-web`, `spring-expression` and `spring-tx` jars: the libraries, not a Spring app.
 
+`new AllowanceInterceptor(steward, resource, cost)`: the `Steward`, which allowance the calls spend (`"scores-api"`), and
+what each costs until the API's headers say (`1`; an endpoint's own `@Cost` or learnt cost comes first).
+
 <!-- /tabs -->
 
 ##### Call It
@@ -362,14 +365,14 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 #### The API's Own SDK
 
-Checked and counted only: with no interface, Steward doesn't know which calls are due, doesn't save the
-responses, and can't make plans from them.
-
 When the API comes with its own Java library (such as Stripe's or AWS's), and you'd rather use that than define its
-endpoints. You never see its HTTP requests, so wrap each of its calls in `spend`, with what it costs. A reactive `WebClient` only with
-`.block()` inside `spend`, as it counts when the call returns.
+endpoints. Checked and counted only: Steward doesn't know which calls are due, doesn't save the responses, and can't
+make plans from them.
 
-The calls, the same with or without Spring Boot:
+##### Define The API's Endpoints
+
+You never see the SDK's HTTP requests, so wrap each of its calls you use in `spend`, with what it costs, in a class of
+your own:
 
 ```java
 class ScoresClient {
@@ -393,6 +396,22 @@ class ScoresClient {
 }
 ```
 
+```java
+steward.spend(resource, cost, call)
+steward.spend(resource, most, call, cost)          // the cost worked out from the response
+```
+
+| Argument | What it is | Required |
+|---|---|---|
+| `resource` | which allowance the call spends (such as `"scores-api"`) | yes |
+| `cost` | what the call costs (such as `1`); in the second form, a function working it out from the response (such as nothing for an empty one) | yes |
+| `most` | the most it may cost, checked before it runs (such as `100`) | yes |
+| `call` | the SDK call itself, such as `() -> sdk.fixtures("PL")` | yes |
+
+A reactive `WebClient` works only with `.block()` inside `spend`, as it counts when the call returns.
+
+##### Register It
+
 <!-- tabs: on the docs site, these are tabs -->
 
 ###### In Spring Boot
@@ -406,18 +425,8 @@ ScoresClient scoresClient(Steward steward, ScoresSdk sdk) {
 }
 ```
 
-###### Without Spring Boot
-
-With the `Steward` you created:
-
-```java
-ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
-```
-
-<!-- /tabs -->
-
-**Or, in Spring Boot, mark the methods** with `@Spends` instead of wrapping them: the same, counted once per method
-call at a fixed cost (1 unless you say), so `odds`, whose cost depends on its arguments, is better with `spend`.
+Or mark its methods with `@Spends` instead of wrapping them: the same, counted once per method call, at a fixed cost.
+So `odds`, whose cost depends on its arguments, is better with `spend`.
 
 ```java
 @Service
@@ -432,17 +441,38 @@ class ScoresClient {
 }
 ```
 
-`@Spends` needs Spring to wrap the bean: without Spring Boot, use `spend`.
+| Annotation | What it sets | Required | Default |
+|---|---|---|---|
+| `@Spends(cost = 1)` | what each call costs | no | 1 |
+| `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | the caller's, else `NORMAL` |
+| `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
+
+###### Without Spring Boot
+
+With the `Steward` you created (`@Spends` needs Spring, so it's `spend` here):
+
+```java
+ScoresClient scoresClient = new ScoresClient(steward, new ScoresSdk());
+```
+
+<!-- /tabs -->
+
+##### Call It
+
+```java
+List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, run, counted
+EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
+Live live = scoresClient.live(9001);
+```
 
 #### Java's HttpClient
 
-Checked and counted only: with no interface, Steward doesn't know which calls are due, doesn't save the
-responses, and can't make plans from them.
+For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Checked and counted only: Steward
+doesn't know which calls are due, doesn't save the responses, and can't make plans from them.
 
-For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Wrapped once, it's still an `HttpClient`, and every request is checked and counted,
-`sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
+##### Define The API's Endpoints
 
-The calls, the same with or without Spring Boot:
+Each endpoint you use as a method of a class of your own:
 
 ```java
 class ScoresClient {
@@ -476,6 +506,22 @@ class ScoresClient {
 }
 ```
 
+##### Register It
+
+Give it Java's `HttpClient` wrapped by Steward. Wrapped once, it's still an `HttpClient`, and every request is checked
+and counted, `sendAsync` too, at the cost you give (1 here); the API's headers correct the count after each call.
+
+```java
+new AllowanceHttpClient(client, steward, resource, cost)
+```
+
+| Argument | What it is | Required |
+|---|---|---|
+| `client` | the `HttpClient` it wraps | yes |
+| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
+| `resource` | which allowance the requests spend (such as `"scores-api"`) | yes |
+| `cost` | what each request costs, until the API's headers say (such as `1`) | yes |
+
 <!-- tabs: on the docs site, these are tabs -->
 
 ###### In Spring Boot
@@ -500,35 +546,15 @@ ScoresClient scoresClient = new ScoresClient(http, JsonMapper.builder().build())
 
 <!-- /tabs -->
 
+##### Call It
+
+```java
+List<Fixture> fixtures = scoresClient.fixtures("PL");              // checked, sent, counted
+EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
+Live live = scoresClient.live(9001);
+```
+
 <!-- /tabs -->
-
-#### Arguments
-
-In the order each call takes them:
-
-| Call | 1st | 2nd | 3rd | 4th |
-|---|---|---|---|---|
-| `new AllowanceInterceptor(...)` | `steward` | `resource` | `cost` | |
-| `new AllowanceHttpClient(...)` | `client` | `steward` | `resource` | `cost` |
-| `steward.spend(...)` | `resource` | `cost` | `call` | |
-| `steward.spend(...)`, the cost from the response | `resource` | `most` | `call` | `cost` |
-
-| Argument | What it is | Required |
-|---|---|---|
-| `steward` | the `Steward` (in Spring Boot, the bean) | yes |
-| `client` | the `HttpClient` it wraps | yes |
-| `resource` | which allowance the calls spend (such as `"scores-api"`) | yes |
-| `cost` | what each call costs, until the API says (such as `1`); after `most`, a function working it out from the response (such as nothing for an empty one) | yes |
-| `most` | the most it may cost, checked before it runs (such as `100`) | yes |
-| `call` | the work itself, such as `() -> sdk.fixtures("PL")` | yes |
-
-#### @Spends
-
-| Annotation | What it sets | Required | Default |
-|---|---|---|---|
-| `@Spends(cost = 1)` | what each call costs | no | 1 |
-| `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | the caller's, else `NORMAL` |
-| `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
 
 
 ### API Keys
