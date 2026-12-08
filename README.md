@@ -146,7 +146,7 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 
 Define each endpoint of the API you're using. Every call to it then goes through Steward, so you can then
 [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation) with
-the user before spending, and [run](#run) it so only the calls that are due are spent.
+the user before spending, and [run](#run) it so only calls that are due (stale) are spent.
 
 Set it up in one of three ways:
 
