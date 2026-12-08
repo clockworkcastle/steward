@@ -259,7 +259,7 @@ public interface ScoresApi {
 | `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
 | `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
 | `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
-| `@Importance(Priority.OPTIONAL)` | Steward | how important its calls are: the [priority](#priorities) they run at | the caller's, else `NORMAL` |
+| `@Importance(Priority.OPTIONAL)` | Steward | how important its calls are: the [priority](#priorities) they run at | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = "…")` | Steward | it comes a page at a time, until the response says it's the last | one page |
 | `@PathVariable` | Spring | this parameter fills `{league}` in the path | – |
 | `@RequestBody` | Spring | this parameter is sent as the request's body | – |
@@ -361,7 +361,7 @@ steward.spend(resource, most, call, cost)          // the cost worked out from t
 |---|---|---|
 | `resource` | which allowance the call spends (such as `"scores-api"`) | yes |
 | `cost` | what the call costs (such as `1`); in the last form, a function working it out from the response (such as nothing for an empty one) | yes |
-| `priority` | how important the call is: the [priority](#priorities) it runs at (such as `Priority.OPTIONAL`) | no: the caller's, else `NORMAL` |
+| `priority` | how important the call is: the [priority](#priorities) it runs at (such as `Priority.OPTIONAL`) | no: `NORMAL` |
 | `most` | the most it may cost, checked before it runs (such as `100`) | yes, in the last form |
 | `call` | the SDK call itself, such as `() -> sdk.fixtures("PL")` | yes |
 
@@ -462,7 +462,7 @@ class ScoresClient {
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
 | `@Spends(cost = 1)` | what each call costs | no | 1 |
-| `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | the caller's, else `NORMAL` |
+| `@Spends(priority = Priority.OPTIONAL)` | the method's own [priority](#priorities) | no | `NORMAL` |
 | `@Spends(resource = "scores-api")` | which allowance the method's calls spend | yes | – |
 
 ###### Without Spring Boot
@@ -1692,7 +1692,7 @@ it's saved".
 |---|---|---|---|
 | `@Cost("…")` | what one call costs: a number, or an expression over its arguments | no | learnt; 1 until then |
 | `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
-| `@Importance(priority)` | the [priority](#priorities) its calls run at | no | the caller's (`Steward.at`), else `NORMAL` |
+| `@Importance(priority)` | the [priority](#priorities) its calls run at | no | `NORMAL` |
 | `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
 | `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale: a duration or `forever` | no | always due |
