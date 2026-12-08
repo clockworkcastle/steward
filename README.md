@@ -4,7 +4,7 @@
 
 **Start:** [Install](#install) · [APIs](#apis)<br>
 **Guide:** [Spending](#spending) · [Planning](#planning) · [Fetching](#fetching) · [Running It](#running-it)<br>
-**Reference:** [How Calls Are Counted](#how-calls-are-counted) · [Annotations](#annotations) · [Warnings](#warnings) ·
+**Reference:** [How Calls Are Counted](#how-calls-are-counted) · [Annotations](#annotations) · [Warnings](#warnings) · [Errors](#errors) ·
 [Limitations](#limitations)<br>
 **More:** [Example Projects](#example-projects)
 
@@ -278,7 +278,7 @@ Stats stats = scoresApi.stats(9001);
 MatchEvent event = scoresApi.event(9001, 3);
 ```
 
-A call that would go over the allowance isn't sent ([Exception Handling](#exception-handling)). To fetch only what's
+A call that would go over the allowance isn't sent ([Exception Handling](#when-a-call-is-refused)). To fetch only what's
 due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
 #### Java's HttpClient
@@ -953,11 +953,7 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
 | `per-user-limit`, `per-user-period` | `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
 | `steward.pooled.user-from-principal` | – | run each web request as its signed-in user | no | `false` |
 
-### Exception Handling
-
-Steward throws in two places: when a call can't go (while running), and when something is set up wrong (at start-up).
-
-#### A Refused Call
+### When A Call Is Refused
 
 When the allowance can't take a call at its priority, it throws `Steward.Refused` (an `IllegalStateException`)
 where your code made the call, before anything is sent. Its message says why, and `retryAfter()` when it could go:
@@ -967,7 +963,7 @@ the reset, the API's `Retry-After`, or the next free slot.
 1 call needed, 0 remaining (50 kept spare) until it resets
 ```
 
-##### In A Web Request
+#### In A Web Request
 
 Nothing to write: Steward answers `503 Service Unavailable`, with the reason as a Problem Detail (RFC 9457) and a
 `Retry-After`, so the page can show it.
@@ -995,7 +991,7 @@ class ApiLimits {
 }
 ```
 
-##### In A Scheduled Job
+#### In A Scheduled Job
 
 Catch it, and try again once it could go:
 
@@ -1010,7 +1006,7 @@ void refresh() {
 }
 ```
 
-##### With Endpoints
+#### With Endpoints
 
 Often there's nothing to catch. A [read](#reading) that's due but can't be afforded uses what's saved, up to
 `stale-if-low` old, and only throws when there's nothing recent enough; a plan's `run()` doesn't throw at all, it
@@ -1023,23 +1019,6 @@ r.stale();          // true: the allowance was low, so this is the saved copy
 Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad)).run();
 ran.stopped();      // "Stopped: 1 call needed, 0 remaining until it resets", or null
 ```
-
-#### At Start-Up
-
-A mistake in how Steward is set up stops the app as it starts, naming what's wrong, so it's never found later:
-
-| Mistake | Message |
-|---|---|
-| two allowances with one name | "Two allowances are named scores-api" |
-| an allowance with no limit or period | "steward.allowances.scores-api needs a limit and a period (day or month)" |
-| a `@StaleAfter` that isn't a duration | "ScoresApi.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often" |
-| a `stale-after` that isn't a duration | "steward.allowances.scores-api.fetch /fixtures/**: stale-after is a duration (6h, 30m, 1d) or forever, not often" |
-| an endpoint expression naming a missing method | "ScoresApi.fixtures: @ForEach values: no method leages() on bean settings" |
-| `@ForEach after` naming no method | "ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs" |
-| two endpoint methods with one name and number of parameters | "ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one)" |
-
-Asking about an allowance that isn't declared, such as `steward.balance("scores-ap")`, throws an
-`IllegalArgumentException`: "No allowance declared for scores-ap".
 
 ## Planning
 
@@ -2119,6 +2098,23 @@ API said.
 | "3 calls through scores-api's client today weren't any ScoresApi method" | code calls the API around the interface | call it through the interface |
 | "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where it's saved" | code calls the API where it should [read](#reading) | `endpoints.read(...)`, or your own store |
 | "Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for." | the allowance keeps running out (3 or more of the last 7 periods) | a plan of about that size, or less work; it counts what was refused, so it may be a little low |
+
+### Errors
+
+A mistake in how Steward is set up stops the app as it starts, naming what's wrong, so it's never found later:
+
+| Mistake | Message |
+|---|---|
+| two allowances with one name | "Two allowances are named scores-api" |
+| an allowance with no limit or period | "steward.allowances.scores-api needs a limit and a period (day or month)" |
+| a `@StaleAfter` that isn't a duration | "ScoresApi.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often" |
+| a `stale-after` that isn't a duration | "steward.allowances.scores-api.fetch /fixtures/**: stale-after is a duration (6h, 30m, 1d) or forever, not often" |
+| an endpoint expression naming a missing method | "ScoresApi.fixtures: @ForEach values: no method leages() on bean settings" |
+| `@ForEach after` naming no method | "ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs" |
+| two endpoint methods with one name and number of parameters | "ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one)" |
+
+Asking about an allowance that isn't declared, such as `steward.balance("scores-ap")`, throws an
+`IllegalArgumentException`: "No allowance declared for scores-ap".
 
 ### Limitations
 
