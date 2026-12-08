@@ -290,7 +290,7 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 ##### Define Each Endpoint
 
-Each endpoint you use, defined once with `steward.call`: the request it sends through Java HttpClient, and what's
+Each endpoint you use, defined once with `steward.call`: the request it sends through a Java HttpClient, and what's
 true of it (what a call costs, how important it is, when its data goes stale). Steward wraps the client, so every
 request, `sendAsync` too, is checked and counted from the API's own numbers.
 
@@ -360,7 +360,7 @@ see [Without An Interface](#without-an-interface) in Fetching.
 
 ##### Register It
 
-Give it Java HttpClient wrapped by Steward, so each request is counted from the API's own numbers (and not counted
+Give it a Java HttpClient wrapped by Steward, so each request is counted from the API's own numbers (and not counted
 again by the call). The wrapper takes the `HttpClient`, the `Steward`, the allowance and what a request costs until
 the API says (`1`; a call's own `.cost` comes first).
 
