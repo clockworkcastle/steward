@@ -298,7 +298,13 @@ public interface ScoresApi {
 ```
 
 That's enough for every call to be checked and counted. To also fetch only what's due, save responses with your own
-code and plan, add Steward's annotations ([Fetching](#fetching)).
+code and plan, add Steward's annotations to the same methods ([Fetching](#fetching)), for example:
+
+```java
+@GetExchange("/fixtures/{league}")
+@StaleAfter("6h")                                   // Steward's: due again once it's 6 hours old
+List<Fixture> fixtures(@PathVariable String league);
+```
 
 ##### Register It
 
@@ -370,8 +376,11 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 #### Vendor SDK
 
 A vendor's SDK is the API's own Java library, from the API's makers (such as Stripe's or AWS's). Use this when you'd
-rather call that than define the API's endpoints. Checked and counted only: Steward doesn't know which calls are due, doesn't save the responses, and can't
-make plans from them.
+rather call that than define the API's endpoints.
+
+With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
+works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
+save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
 
 ##### Define The API's Endpoints
 
@@ -469,10 +478,25 @@ EventOdds odds = scoresClient.odds("ev-123", List.of("h2h"), List.of("uk"));
 Live live = scoresClient.live(9001);
 ```
 
+##### When It Needs Care
+
+`spend` counts a call when the SDK's method returns. That fits most SDKs, where one method is one request. A few need
+care:
+
+| The SDK… | What goes wrong | What to do |
+|---|---|---|
+| is asynchronous (returns a `CompletableFuture` or `Mono`) | counted before the call has happened | wait inside `spend`: `.join()` or `.block()` |
+| fetches pages as you go through a list | later pages are fetched after `spend` returns, and aren't counted | go through the list inside `spend`, or wrap each page |
+| retries failed calls, or makes several requests per method | counted once; the API counts each | give the real cost, or turn its retries off |
+| hides the API's usage numbers | Steward can't correct its count from them, so it can drift | pass them to `steward.said(...)` if it shows them, or give the allowance a [usage endpoint](#not-in-a-header) |
+
 #### Java's HttpClient
 
-For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all. Checked and counted only: Steward
-doesn't know which calls are due, doesn't save the responses, and can't make plans from them.
+For Java's own `HttpClient`, in an app that doesn't want Spring's jars at all.
+
+With it, Steward only stops calls that won't fit and counts the ones that do. Everything in [Usage](#usage) still
+works (priorities, pace, plans from [actions](#actions) you describe), but it can't skip a call whose data isn't stale yet,
+save responses for you, or plan from the endpoints themselves: for those, use the HTTP Interface tab.
 
 ##### Define The API's Endpoints
 
@@ -1472,6 +1496,19 @@ A file, Redis, another service: any bean method that takes the response.
 
 Steward's note of what was fetched and your data should last as long as each other: data in tables with
 `steward.store: database`, data in memory with `steward.store: memory`, or a `has` check.
+
+#### Endpoints Or Spring's Cache?
+
+Spring's `@Cacheable` also reuses a copy until it expires, and with Steward counting its misses it's enough when you
+only need "don't call this again for a while", an in-memory copy is fine, and the allowance is roomy. Endpoints add
+what a cache can't know:
+
+- **What's coming** – a cache only knows what it was asked for, and can't say how old it is. Steward knows every call
+  your app will make (`@ForEach`) and when each was fetched, so a plan can say what tomorrow costs before it runs.
+- **The allowance** – a cache refetches when an entry expires, however little is left. Steward checks first, and with
+  only the reserve left it uses what's saved (`stale-if-low`).
+- **Your own tables** – a cache holds each response as it came; with endpoints the data goes where you can query it,
+  and survives a restart.
 
 ### Reading
 
