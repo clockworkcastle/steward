@@ -155,12 +155,13 @@ Every example in these docs is one football app calling an external API: a made-
 | Endpoint | Gives | Costs |
 |---|---|---|
 | `GET /fixtures/{league}` | this week's fixtures | 1 call |
-| `GET /results/{league}?season=&page=` | a season's results, a page at a time | 1 call a page |
+| `GET /results/{league}?page=` | last season's results, a page at a time | 1 call a page |
 | `GET /teams/{id}/squad` | a team's players | 1 call |
+| `GET /odds/{event}?markets=&regions=` | a fixture's odds | 1 call per market per region |
 | `GET /matches/{id}/live` | a live match's score and minute | 1 call |
 | `GET /matches/{id}/stats` | a live match's stats | 1 call |
 | `GET /matches/{id}/events/{n}` | a goal, card or substitution's details | 1 call each |
-| `GET /usage` | calls remaining today | free |
+| `GET /usage` | calls remaining today (read by the [allowance](#not-in-a-header), not the interface) | free |
 
 Described once as an [interface](#http-interface), with where each call's values come from and where its response goes:
 
@@ -169,24 +170,41 @@ Described once as an [interface](#http-interface), with where each call's values
 public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")
-    @SaveWith("@fixtureRepository.saveAll(#response)")
+    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
+    @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
     List<Fixture> fixtures(@PathVariable String league);
-
-    @GetExchange("/teams/{id}/squad")
-    @ForEach(param = "id", values = "@settings.teamIds()", atMost = "@settings.clubCount()", after = "fixtures")
-    @SaveWith("@squadSaver.save(#id, #response)")
-    Squad squad(@PathVariable long id);
 
     @GetExchange("/results/{league}")
     @ForEach(param = "league", values = "@settings.leagues()")
     @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
-    @At(Priority.OPTIONAL)
+    @At(Priority.OPTIONAL)                                               // only while plenty is left
     @SaveWith("@resultRepository.saveAll(#response.results())")
     Results results(@PathVariable String league, @RequestParam int page);
 
+    @GetExchange("/teams/{id}/squad")
+    @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
+             atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+    @StepByStep                                                           // a plan may make some, in order
+    @SaveWith("@squadSaver.save(#id, #response)")
+    Squad squad(@PathVariable long id);
+
+    @GetExchange("/odds/{event}")
+    @ForEach(param = "event", values = "@fixtureRepository.upcomingIds()", after = "fixtures")
+    @With(param = "markets", value = "@settings.markets()")              // the same for every call
+    @With(param = "regions", value = "@settings.regions()")
+    @Cost("#markets.size() * #regions.size()")                           // known before the call
+    @SaveWith("@oddsRepository.save(#event, #response)")
+    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+
+    // A live match: called directly while it's followed, as an action (Usage → Actions)
     @GetExchange("/matches/{id}/live")
-    Live live(@PathVariable long id);                     // a live match's refreshes: an action, every 2 minutes
+    Live live(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/stats")
+    Stats stats(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/events/{n}")
+    MatchEvent event(@PathVariable long id, @PathVariable int n);
 }
 ```
 
@@ -251,11 +269,15 @@ steward:
       period: day                # starts again at midnight UTC
       reserve: 50                # only essential work may spend these
       headers: x-ratelimit       # where its responses say what's remaining
-      fetch:                     # when an endpoint's calls are due again
+      fetch:                     # when an endpoint's calls are due again (no rule: always due)
         - path: /fixtures/**
           fresh-for: 6h
+        - path: /results/**
+          fresh-for: forever     # last season never changes
         - path: /teams/*/squad
           fresh-for: 1d
+        - path: /odds/**
+          fresh-for: 10m
       stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
 ```
 
@@ -273,7 +295,8 @@ class ScoresAllowance implements Allowance {
     public long reserve()    { return 50; }                    // only essential work may spend these
     public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
     public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
-        return Map.of("/fixtures/**", Duration.ofHours(6), "/teams/*/squad", Duration.ofDays(1));
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
+                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
     }
     public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
@@ -293,7 +316,8 @@ class ScoresAllowance implements Allowance {
     public long reserve()    { return 50; }                    // only essential work may spend these
     public Headers headers() { return Headers.X_RATELIMIT; }   // where its responses say what's remaining
     public Map<String, Duration> freshFor() {                  // when an endpoint's calls are due again
-        return Map.of("/fixtures/**", Duration.ofHours(6), "/teams/*/squad", Duration.ofDays(1));
+        return Map.of("/fixtures/**", Duration.ofHours(6), "/results/**", FreshnessPolicy.FOREVER,
+                "/teams/*/squad", Duration.ofDays(1), "/odds/**", Duration.ofMinutes(10));
     }
     public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
@@ -439,10 +463,37 @@ public interface ScoresApi {
     @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
     List<Fixture> fixtures(@PathVariable String league);
 
+    @GetExchange("/results/{league}")
+    @ForEach(param = "league", values = "@settings.leagues()")
+    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @At(Priority.OPTIONAL)                                               // only while plenty is left
+    @SaveWith("@resultRepository.saveAll(#response.results())")
+    Results results(@PathVariable String league, @RequestParam int page);
+
     @GetExchange("/teams/{id}/squad")
-    @ForEach(param = "id", values = "@settings.teamIds()")
+    @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
+             atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+    @StepByStep                                                           // a plan may make some, in order
     @SaveWith("@squadSaver.save(#id, #response)")
     Squad squad(@PathVariable long id);
+
+    @GetExchange("/odds/{event}")
+    @ForEach(param = "event", values = "@fixtureRepository.upcomingIds()", after = "fixtures")
+    @With(param = "markets", value = "@settings.markets()")              // the same for every call
+    @With(param = "regions", value = "@settings.regions()")
+    @Cost("#markets.size() * #regions.size()")                           // known before the call
+    @SaveWith("@oddsRepository.save(#event, #response)")
+    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+
+    // A live match: called directly while it's followed, as an action (Usage → Actions)
+    @GetExchange("/matches/{id}/live")
+    Live live(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/stats")
+    Stats stats(@PathVariable long id);
+
+    @GetExchange("/matches/{id}/events/{n}")
+    MatchEvent event(@PathVariable long id, @PathVariable int n);
 }
 ```
 
@@ -479,7 +530,8 @@ ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(clie
         .createClient(ScoresApi.class);
 
 Endpoints endpoints = new Endpoints(steward, Map.of(                    // the beans its expressions name
-        "settings", settings, "fixtureRepository", fixtures, "squadSaver", squads));
+        "settings", settings, "fixtureRepository", fixtures, "resultRepository", results,
+        "squadSaver", squads, "oddsRepository", odds));
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");
 
 scoresApi.fixtures("PL");                                                 // checked, sent, counted, saved
@@ -1294,6 +1346,7 @@ Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/odds/{event}")
 @With(param = "markets", value = "@settings.markets()")              // the same for every call
+@With(param = "regions", value = "@settings.regions()")
 @Cost("#markets.size() * #regions.size()")                           // known before the call
 EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
 ```
