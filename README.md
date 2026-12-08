@@ -159,7 +159,7 @@ Define them in one of three ways:
 
 #### HTTP Interface
 
-##### Define The API's Endpoints
+##### Define Each Endpoint
 
 One method for each endpoint you use. Spring's annotations describe the request, and Steward's describe the endpoint:
 what a call costs, how important it is, and when its data goes stale.
@@ -288,7 +288,7 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 #### Java's HttpClient
 
-##### Define The API's Endpoints
+##### Define Each Endpoint
 
 Each endpoint you use, defined once with `steward.call`: the request it sends through Java's `HttpClient`, and what's
 true of it (what a call costs, how important it is, when its data goes stale). Steward wraps the client, so every
@@ -395,7 +395,7 @@ To fetch only what's due and plan a day's calls, see [Fetching](#fetching). Most
 
 #### Vendor SDK
 
-##### Define The API's Endpoints
+##### Define Each Endpoint
 
 Each endpoint you use, defined once with `steward.call`: the SDK method it calls, and what's true of it (what a call
 costs, how important it is, when its data goes stale). An SDK usually hides the API's own numbers, so Steward learns
@@ -1448,11 +1448,11 @@ steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's un
 
 ## Fetching
 
-With the API's calls [described as an interface](#define-the-apis-endpoints), Steward knows every call your app can make: which are due,
+With the API's calls [described as an interface](#define-each-endpoint), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
 in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
 and plans take its calls. Here's the [example](#example)'s whole interface, with Steward's annotations: what's true of
-each endpoint ([APIs](#define-the-apis-endpoints)), and which calls your app makes and where their responses go (this
+each endpoint ([APIs](#define-each-endpoint)), and which calls your app makes and where their responses go (this
 section):
 
 ```java
