@@ -88,55 +88,6 @@ sequenceDiagram
     end
 ```
 
-The whole picture: what's in Steward around that call, and where each part shows up.
-
-```mermaid
-flowchart LR
-    subgraph App["Your app"]
-        Work["Your work<br/>reads, plans, runs"]
-        Screens["Your screens<br/>costs, confirmations, usage"]
-        Data[("Your data<br/>tables or a cache")]
-    end
-    subgraph S["Steward"]
-        Ends["Endpoints<br/>every call known, due or not"]
-        Guard["Guard<br/>every call checked and counted"]
-        Allow["Allowances<br/>limit, reserve, priorities, shares"]
-        Before["Before work<br/>plans, confirmations, What Fits, breakdowns"]
-        After["After work<br/>actual costs, history"]
-        Watch["Watching<br/>warnings, forecast, usage level"]
-    end
-    API["The API"]
-    Store[("Your database<br/>Steward's tables")]
-    Ops["Metrics and<br/>/actuator/steward"]
-    Work --> Ends --> Guard --> API
-    API -- "the response and its own count" --> Guard
-    Ends -- "your saver" --> Data
-    Work --> Data
-    Guard --> Allow
-    Work --> Before
-    Before --> Screens
-    Guard --> After
-    Allow --- Store
-    After --- Store
-    Ends --- Store
-    Allow --> Watch
-    After --> Watch
-    Watch --> Screens
-    Watch --> Ops
-```
-
-- **Endpoints** – the API's calls as an [interface](#define-the-apis-endpoints): which are due (Steward's note of what was fetched), what
-  they cost, and your saver for each response.
-- **Guard** – every call to an API ([its interface](#endpoints), `HttpClient`, `spend` or `@Spends`) is checked
-  before it's sent and counted from the response.
-- **Allowances** – what each API gives, what's kept spare, which work stops [first](#priorities), and in a
-  [pooled allowance](#pooled-allowances) each person's share.
-- **Before work** – what it will [cost](#plans), whether it fits, whether to [check with the person](#confirmation), and
-  [which calls it's made of](#calls).
-- **After work** – what runs [really cost](#actual-cost), and each period as it ended.
-- **Watching** – [warnings](#warnings) when something doesn't add up or won't last, and how heavy your settings are
-  as a [usage level](#usage-level), for your screens, your metrics and [Actuator](#monitoring).
-
 ### Example
 
 Every example in these docs is one app calling a made-up football scores API, with a limit of 1,000 calls a day.
