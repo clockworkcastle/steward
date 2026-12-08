@@ -302,6 +302,8 @@ public interface ScoresApi {
 }
 ```
 
+<sub>Source: [Football Example](#example)</sub>
+
 `@GetExchange`, `@PathVariable` and `@RequestParam` are Spring's: without Steward's lines it's a plain Spring client,
 and its calls are still checked and counted. To also say which calls your app makes and where their responses go,
 add the rest of Steward's annotations ([Fetching](#fetching)).
@@ -409,6 +411,8 @@ class ScoresClient {
 }
 ```
 
+<sub>Source: [Football Example](#example)</sub>
+
 ```java
 steward.spend(resource, cost, call)
 steward.spend(resource, most, call, cost)          // the cost worked out from the response
@@ -453,6 +457,8 @@ class ScoresClient {
     // ... and the same on each other method
 }
 ```
+
+<sub>Source: [Football Example](#example)</sub>
 
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
@@ -533,6 +539,8 @@ class ScoresClient {
     }
 }
 ```
+
+<sub>Source: [Football Example](#example)</sub>
 
 ##### Register It
 
@@ -1411,6 +1419,8 @@ Results results(@PathVariable String league, @RequestParam int page);
 EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
 ```
 
+<sub>Source: [Football Example](#example)</sub>
+
 - **Not known yet** – with no values yet, `atMost` is counted, as "up to 92 calls"; a plan makes the `after` call
   first, then lists the real values.
 - **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
@@ -1439,6 +1449,8 @@ List<Fixture> fixtures(@PathVariable String league);
 @StaleAfter("forever")                               // last season never changes
 Results results(@PathVariable String league, @RequestParam int page);
 ```
+
+<sub>Source: [Football Example](#example)</sub>
 
 To change it without a rebuild (busier on match days, say), an allowance's `fetch` rule overrides it, by path:
 
