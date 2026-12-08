@@ -267,26 +267,31 @@ but nothing more.
 
 ##### Define The API's Endpoints
 
-The external API's endpoints you use, one method each, with Spring's own annotations: their paths and parameters,
-nothing from your app.
+The external API's endpoints you use, one method each: Spring's annotations for the HTTP call, and Steward's for
+what's true of each endpoint (when its data goes stale, what it costs). Nothing from your app.
 
 ```java
 @HttpExchange
 public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
+    @StaleAfter("6h")                                   // due again once it's 6 hours old
     List<Fixture> fixtures(@PathVariable String league);
 
     @GetExchange("/results/{league}")
+    @StaleAfter("forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
 
     @GetExchange("/teams/{id}/squad")
+    @StaleAfter("1d")
     Squad squad(@PathVariable long id);
 
     @GetExchange("/odds/{event}")
+    @StaleAfter("10m")
+    @Cost("#markets.size() * #regions.size()")          // 1 per market per region
     EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
 
-    @GetExchange("/matches/{id}/live")
+    @GetExchange("/matches/{id}/live")                  // live: no @StaleAfter, so every call goes out
     Live live(@PathVariable long id);
 
     @GetExchange("/matches/{id}/stats")
@@ -297,14 +302,9 @@ public interface ScoresApi {
 }
 ```
 
-That's enough for every call to be checked and counted. To also fetch only what's due, save responses with your own
-code and plan, add Steward's annotations to the same methods ([Fetching](#fetching)), for example:
-
-```java
-@GetExchange("/fixtures/{league}")
-@StaleAfter("6h")                                   // Steward's: due again once it's 6 hours old
-List<Fixture> fixtures(@PathVariable String league);
-```
+`@GetExchange`, `@PathVariable` and `@RequestParam` are Spring's: without Steward's lines it's a plain Spring client,
+and its calls are still checked and counted. To also say which calls your app makes and where their responses go,
+add the rest of Steward's annotations ([Fetching](#fetching)).
 
 ##### Register It
 
