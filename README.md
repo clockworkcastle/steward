@@ -278,7 +278,7 @@ Stats stats = scoresApi.stats(9001);
 MatchEvent event = scoresApi.event(9001, 3);
 ```
 
-A call that would go over the allowance isn't sent ([Exception Handling](#when-a-call-is-refused)). To fetch only what's
+A call that would go over the allowance isn't sent ([When A Call Is Refused](#when-a-call-is-refused)). To fetch only what's
 due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
 
 #### Java's HttpClient
