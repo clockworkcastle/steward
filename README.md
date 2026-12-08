@@ -57,12 +57,7 @@ only the app itself spends (individual).
 
 ### How It Works
 
-Before a call, when your code [reads](#reading) through an endpoint:
-
-1. **Due?** – has its data gone stale (`@StaleAfter`), or is it gone? If neither, your reader runs and no call is
-   made.
-
-Then, on every call:
+On every call:
 
 1. **Check** – is there enough remaining at the call's priority? It asks the usage check first if the resource's count is
    old, and refuses the call, saying why, if not.
@@ -70,7 +65,6 @@ Then, on every call:
 3. **Send** – the request, untouched.
 4. **Count** – from the response: the resource's own count, or your estimated cost. A refused call isn't counted, and
    anything that doesn't add up becomes a warning.
-5. **Save** – for an endpoint, the response goes to your saver, and Steward notes when it was fetched, together.
 
 When a limit runs low, less important work stops first: optional work at 30% remaining (configurable), then normal work at
 the reserve. Essential work may spend everything.
