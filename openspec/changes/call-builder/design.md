@@ -11,8 +11,8 @@ directly. `Steward.java` is at 596 of its 600 lines. The core must work with no 
 **Goals:** a call defined by hand has everything an interface method has, used the same ways (call, read, plans);
 one-off calls; the `spend` forms deprecated.
 
-**Non-Goals:** moving endpoints onto the same engine (they keep theirs; a later change, once both are proven); the
-`refetch`/`savedOnly` scopes for hand calls; learning a cost from headers an SDK hides.
+**Non-Goals:** moving endpoints onto the same engine (they keep theirs; a later change, once both are proven); learning
+a cost from numbers an SDK hides.
 
 ## Decisions
 
@@ -31,6 +31,14 @@ one-off calls; the `spend` forms deprecated.
   both; endpoints keep their rules, policy and scopes on top.
 - **One-off calls** (`steward.call(resource)` with no name): `.cost`, `.importance`, `.costAtMost` and `run(call)` /
   `run(call, costFrom)` only; options that need a name (`staleAfter`, `saveWith`, `forEach`…) aren't on its type.
+- **Rules by name.** A `stale-after` rule takes `path` or `call`; `call` matches a hand call's name (and only hand calls,
+  so an endpoint's rules stay path-based). `StalenessPolicy` gets the call's name and argument for hand calls.
+- **Scopes and warnings.** `Endpoints.refetch`/`savedOnly` are `ScopedValue`s; they move to a core holder so hand calls
+  can see them (the public methods stay on `Endpoints`, delegating). The too-often warning moves to `Watching`.
+- **`countFrom`.** A function from the response to the API's remaining count (and optionally its cost), fed to
+  `steward.said(...)` and the cost learning, as headers are.
+- **No double count.** A hand call run inside the guard (`AllowanceHttpClient`, `AllowanceInterceptor`) sets a scoped
+  flag; the builder then checks but leaves the counting to the guard, which reads the headers.
 - **Save and note** happen after the call, outside any transaction (none without Spring): a note that fails after a
   good save leaves the call due, which costs a call but loses nothing.
 - **Deprecation**: each `spend` becomes one line calling the one-off builder, `@Deprecated(forRemoval = true)`.

@@ -22,12 +22,19 @@
 - [ ] 4.2 `.pages`, `.forEach`, `.upTo`, `.after`, `.stepByStep`; `.calls()` as plan work with `forEach(items)` and `times(n)`
 - [ ] 4.3 `FetchWork` shared by `EndpointCalls` and hand calls; `Plan.due()`/`run()` take either
 
-## 5. The old forms, and checks
+## 5. The rest endpoints have
 
-- [ ] 5.1 The three `spend` forms call the builder, deprecated; one scenario in `HandCallsTest`; old tests green
-- [ ] 5.2 `NoSpringTest` covers a hand call's read and plan with no Spring jar; `ClassSizeTest` green
+- [ ] 5.1 `HandCallsTest`: overridden by a `call:` rule; `StalenessPolicy`; `refetch` and `savedOnly`; called again and again
+- [ ] 5.2 `stale-after` rules by `call`; the policy, scopes and warning shared with hand calls
+- [ ] 5.3 `HandCallsTest`: `.countFrom` (count follows, cost learnt, warned); through a wrapped `HttpClient`, counted once
+- [ ] 5.4 `.countFrom`; the guard counts a hand call made through it, the builder doesn't
 
-## 6. Docs and release
+## 6. The old forms, and checks
 
-- [ ] 6.1 README: the Vendor SDK and Java's HttpClient tabs define their calls with the builder, its methods listed under the example; "what doesn't carry over" cut to what still can't
-- [ ] 6.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
+- [ ] 6.1 The three `spend` forms call the builder, deprecated; one scenario in `HandCallsTest`; old tests green
+- [ ] 6.2 `NoSpringTest` covers a hand call's read and plan with no Spring jar; `ClassSizeTest` green
+
+## 7. Docs and release
+
+- [ ] 7.1 README: the Vendor SDK and Java's HttpClient tabs define their calls with the builder, its methods listed under the example; the only difference noted: cost learning needs an SDK that shows the API's numbers (`.countFrom`)
+- [ ] 7.2 CHANGELOG (0.12); site rebuilt; `.\run test` green

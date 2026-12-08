@@ -16,15 +16,23 @@ An app using an SDK should be able to describe its calls by hand and get the sam
 - **Using it**, as endpoints are used: `.call("PL")` (sent, counted, saved, noted), `.read("PL", reader)` and
   `.readWithInfo(...)` (fetched only when stale), `.evict("PL")`, and `.calls()` as plan work: `estimate()`,
   `breakdown()`, `confirmation()`, `due()`, `run()`, with `forEach(items)` and `times(n)`.
+- **The rest endpoints have, for these calls too**: a `stale-after` rule in `application.yaml` matched by call name
+  (`- call: fixtures`) as well as by path, so it changes without a rebuild; the `StalenessPolicy` bean;
+  `Endpoints.refetch(...)` and `savedOnly(...)`; the warning for a call made directly again and again while it isn't
+  stale.
+- **The API's own numbers from an SDK**: `.countFrom(response -> remaining)` passes on what an SDK shows of the API's
+  count, so costs are learnt and a wrong cost is warned about, as from headers. An SDK that hides them can't.
+- **Java's HttpClient keeps its wrapper**: the wrapped client counts each request from its headers; a hand call made
+  through it isn't counted twice.
 - **A one-off call**: `steward.call("scores-api").cost(2).importance(...).run(() -> sdk.x())`, and a cost from the
   response with `.costAtMost(100).run(call, response -> cost)`.
 - **The three `spend` forms are deprecated** until 1.0, doing what they do now.
 - **Docs**: the Vendor SDK and Java's HttpClient tabs use it, its methods listed under the example; the "what doesn't
   carry over" lines go, except what still can't: learning a cost from headers an SDK hides.
 
-Out of scope: moving endpoints themselves onto this engine (they keep their own, sharing the fetch log); `@Spends`, the
-guard (`AllowanceInterceptor`, `AllowanceHttpClient`), and Steward's `Endpoints.refetch`/`savedOnly` scopes for these
-calls (a later change if wanted).
+Out of scope: moving endpoints themselves onto this engine (they keep their own, sharing the fetch log); `@Spends`, and
+the guard (`AllowanceInterceptor`, `AllowanceHttpClient`) beyond not counting a call twice. The one thing these calls
+can't have is what an SDK hides: its responses' usage numbers.
 
 ## Capabilities
 

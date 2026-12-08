@@ -67,6 +67,39 @@ Checked by: `HandCallsTest`
 - **WHEN** `squad` is for each team in what's saved, up to 4, after `fixtures`, and nothing is saved
 - **THEN** the estimate says "up to 4 calls", and a run makes `fixtures` first, then the squads it lists
 
+### Requirement: The rest, for calls defined by hand
+A `stale-after` rule SHALL match a call defined by hand by its name, overriding its own; the `StalenessPolicy`,
+`refetch` and `savedOnly` SHALL apply to its reads; and calling it directly while it isn't stale SHALL be warned about,
+as for endpoints.
+
+Checked by: `HandCallsTest`
+
+#### Scenario: Overridden in configuration
+- **WHEN** `fixtures` is stale after 1h, a rule says `call: fixtures` is stale after 6h, and PL was fetched at 10:00
+- **THEN** at 12:00 a read of PL doesn't call
+
+#### Scenario: A Refresh button
+- **WHEN** PL was fetched a minute ago and a read runs inside `Endpoints.refetch(...)`
+- **THEN** it's fetched again
+
+#### Scenario: Called again and again
+- **WHEN** `fixtures.call("PL")` runs 10 times in a day while PL isn't stale
+- **THEN** a warning reads "fixtures(PL) called 10 times today while fresh: read it from where it's saved"
+
+### Requirement: The API's numbers from an SDK
+A call defined by hand SHALL take the API's own numbers from its response when told where they are, as from headers:
+the count follows them, its cost is learnt, and a declared cost far from it is warned about.
+
+Checked by: `HandCallsTest`
+
+#### Scenario: What the SDK shows
+- **WHEN** a call declared at 1 returns a result whose usage says 587 remaining, after 590 before it
+- **THEN** 587 are left, and after 3 such calls a warning says it costs about 3, not 1
+
+#### Scenario: Through a wrapped HttpClient
+- **WHEN** a call defined by hand sends its request through Steward's wrapped `HttpClient`
+- **THEN** it's counted once, from the response's headers
+
 ### Requirement: A one-off call
 A call that isn't defined (no name) SHALL be checked before it runs and counted after, at its cost and importance; one
 whose cost is known only from its response SHALL be checked at its most and counted at what the response says. One
