@@ -435,11 +435,31 @@ hides the API's own numbers, so Steward learns real costs only if it shows them 
 ```java
 @StewardCalls("scores-api")
 public interface ScoresCalls {
-    // … exactly as in the Java HttpClient tab
+
+    @StaleAfter("6h")
+    List<Fixture> fixtures(String league);
+
+    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Importance(Priority.OPTIONAL)
+    @StaleAfter("forever")
+    Results results(String league, int page);
+
+    @StaleAfter("1d")
+    Squad squad(long id);
+
+    @Cost("#markets.size() * #regions.size()")
+    @StaleAfter("10m")
+    EventOdds odds(String event, List<String> markets, List<String> regions);
+
+    Live live(long id);
+
+    Stats stats(long id);
+
+    MatchEvent event(long id, int n);
 }
 
 class SdkScoresCalls implements ScoresCalls {
-    private final ScoresSdk sdk;                           // the API's own library
+    private final ScoresSdk sdk;                           // stands in for the API's own SDK
 
     SdkScoresCalls(ScoresSdk sdk) {
         this.sdk = sdk;
