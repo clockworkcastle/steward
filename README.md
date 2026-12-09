@@ -329,34 +329,16 @@ class HttpScoresCalls implements ScoresCalls {
         this.json = json;
     }
 
-    public List<Fixture> fixtures(String league) {
-        return getList("/fixtures/" + league, Fixture.class);
-    }
-
-    public Results results(String league, int page) {
-        return get("/results/" + league + "?page=" + page, Results.class);
-    }
-
-    public Squad squad(long id) {
-        return get("/teams/" + id + "/squad", Squad.class);
-    }
-
+    public List<Fixture> fixtures(String league) { return getList("/fixtures/" + league, Fixture.class); }
+    public Results results(String league, int page) { return get("/results/" + league + "?page=" + page, Results.class); }
+    public Squad squad(long id) { return get("/teams/" + id + "/squad", Squad.class); }
     public EventOdds odds(String event, List<String> markets, List<String> regions) {
         return get("/odds/" + event + "?markets=" + String.join(",", markets)
                 + "&regions=" + String.join(",", regions), EventOdds.class);
     }
-
-    public Live live(long id) {
-        return get("/matches/" + id + "/live", Live.class);
-    }
-
-    public Stats stats(long id) {
-        return get("/matches/" + id + "/stats", Stats.class);
-    }
-
-    public MatchEvent event(long id, int n) {
-        return get("/matches/" + id + "/events/" + n, MatchEvent.class);
-    }
+    public Live live(long id) { return get("/matches/" + id + "/live", Live.class); }
+    public Stats stats(long id) { return get("/matches/" + id + "/stats", Stats.class); }
+    public MatchEvent event(long id, int n) { return get("/matches/" + id + "/events/" + n, MatchEvent.class); }
 
     private <T> T get(String path, Class<T> type) {
         return json.readValue(send(path), type);
