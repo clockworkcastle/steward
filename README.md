@@ -161,7 +161,7 @@ Define them in one of three ways:
 
 ##### Define Each Endpoint
 
-One method for each endpoint you use. Spring's annotations describe the request, and Steward's describe the endpoint:
+Define an `@HttpExchange` interface, with one method for each endpoint you use. Spring's annotations describe the request, and Steward's describe the endpoint:
 what a call costs, how important it is, and when its data goes stale.
 
 ```java
