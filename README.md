@@ -289,8 +289,8 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 ##### Define Each Endpoint
 
-First, define the interface: the same as the HTTP interface, without Spring's request annotations, and marked with
-its allowance (`@StewardApi`):
+First, define the interface. It's the same as the HTTP interface, but without Spring's request annotations. Mark it
+with `@StewardApi` and the name of the [allowance](#allowances) its calls count against (`"scores-api"`):
 
 ```java
 @StewardApi("scores-api")
@@ -426,8 +426,8 @@ If a call won't fit in the allowance, it isn't sent ([When A Call Is Refused](#w
 
 ##### Define Each Endpoint
 
-First, define the interface: the same as the HTTP interface, without Spring's request annotations, and marked with
-its allowance (`@StewardApi`):
+First, define the interface. It's the same as the HTTP interface, but without Spring's request annotations. Mark it
+with `@StewardApi` and the name of the [allowance](#allowances) its calls count against (`"scores-api"`):
 
 ```java
 @StewardApi("scores-api")
