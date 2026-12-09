@@ -159,7 +159,7 @@ Define them in one of three ways:
 
 #### HTTP Interface
 
-##### Define Each Endpoint
+##### Define Endpoints
 
 Define an `@HttpExchange` interface, with one method for each endpoint you use. Spring's annotations describe the request, and Steward's describe the endpoint:
 what a call costs, how important it is, and when its data goes stale.
@@ -200,7 +200,7 @@ public interface ScoresApi {
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-###### Annotations
+##### Annotations
 
 | Annotation | From | What it says | Default |
 |---|---|---|---|
@@ -281,7 +281,7 @@ MatchEvent event = scoresApi.event(9001, 3);
 
 #### Java HttpClient
 
-##### Define Each Endpoint
+##### Define Endpoints
 
 First, define the interface. It's the same as the HTTP interface, but without Spring's request annotations. Mark it
 with `@StewardApi`:
@@ -361,7 +361,7 @@ class HttpScoresApi implements ScoresApi {
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-###### Annotations
+##### Annotations
 
 | Annotation | What it says | Default |
 |---|---|---|
@@ -427,7 +427,7 @@ MatchEvent event = scoresApi.event(9001, 3);
 
 #### Vendor SDK
 
-##### Define Each Endpoint
+##### Define Endpoints
 
 First, define the interface. It's the same as the HTTP interface, but without Spring's request annotations. Mark it
 with `@StewardApi`:
@@ -487,7 +487,7 @@ class SdkScoresApi implements ScoresApi {
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-###### Annotations
+##### Annotations
 
 | Annotation | What it says | Default |
 |---|---|---|
@@ -1502,11 +1502,11 @@ steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's un
 
 ## Fetching
 
-With the API's calls [described as an interface](#define-each-endpoint), Steward knows every call your app can make: which are due,
+With the API's calls [described as an interface](#define-endpoints), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
 in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
 and plans take its calls. Here's the [example](#example)'s whole interface, with Steward's annotations: what's true of
-each endpoint ([APIs](#define-each-endpoint)), and which calls your app makes and where their responses go (this
+each endpoint ([APIs](#define-endpoints)), and which calls your app makes and where their responses go (this
 section):
 
 ```java
