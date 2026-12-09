@@ -138,8 +138,7 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 [installing](#install), tell Steward about each one, and every call your app makes to it is checked and counted:
 
 1. **[Endpoints](#endpoints)** – define the endpoints you use once, as an interface, register it and call it.
-2. **[API Keys](#api-keys)** – add each API's key to its requests.
-3. **[Allowances](#allowances)** – how much of each API you may use, its [usage headers](#usage-headers), and how long
+2. **[Allowances](#allowances)** – how much of each API you may use, its [usage headers](#usage-headers), and how long
    its calls go stale.
 
 ### Endpoints
@@ -154,6 +153,10 @@ Define them in one of three ways:
 - **Spring HTTP interface** (recommended) – needs the least code.
 - **Java HttpClient** – for apps without Spring.
 - **Vendor SDK** – the API's own Java library.
+
+Add the API's key as you would without Steward: in an interceptor, your class or the SDK. Don't make it an argument of
+the interface's methods; Steward never stores a key, and skips a parameter named `key`, `apiKey`, `api_key`, `token`
+or `access_token` if you do.
 
 <!-- tabs: on the docs site, these are tabs -->
 
@@ -578,130 +581,6 @@ In Spring Boot, `@Spends(resource = "scores-api", cost = 2)` on a bean's method 
 
 <!-- /tabs -->
 
-
-### API Keys
-
-A key is never in a file, and never in Steward's tables. Read it from wherever your app keeps it (here `settings`, your
-app's settings), on each call, so a changed key is used straight away. Steward's note of what was fetched leaves it
-out: the key isn't one of an endpoint's parameters, and a parameter named `key`, `apiKey`, `api_key` or `token` is
-left out anyway.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-#### HTTP Interface
-
-Add an interceptor to the client that sets the key on each request:
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In Spring Boot
-
-A configurer bean adds it to the group's client:
-
-```java
-@Bean
-RestClientHttpServiceGroupConfigurer scoresApiKey(SettingsService settings) {
-    return groups -> groups.filterByName("scores-api").forEachClient((group, builder) ->
-            builder.requestInterceptor((request, body, execution) -> {
-                request.getHeaders().set("X-Api-Key", settings.apiKey("scores-api"));   // read on each call
-                return execution.execute(request, body);
-            }));
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-##### Without Spring Boot
-
-Add it to the `RestClient` the interface is built on, beside Steward's:
-
-```java
-RestClient client = RestClient.builder()
-        .baseUrl("https://api.football-scores.example")
-        .requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1))
-        .requestInterceptor((request, body, execution) -> {
-            request.getHeaders().set("X-Api-Key", settings.apiKey("scores-api"));       // read on each call
-            return execution.execute(request, body);
-        })
-        .build();
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-<!-- /tabs -->
-
-Use a header whenever the API takes one. A key in the address (`?apiKey=`) ends up in logs along the way, such as
-your own app's, a proxy's and the API's, so send it there only when the API accepts nothing else, and never log
-request addresses. Then the interceptor adds it to the address instead:
-
-```java
-(request, body, execution) -> {
-    URI withKey = UriComponentsBuilder.fromUri(request.getURI())
-            .queryParam("apiKey", settings.apiKey("scores-api")).build(true).toUri();
-    return execution.execute(new HttpRequestWrapper(request) {
-        @Override
-        public URI getURI() {
-            return withKey;
-        }
-    }, body);
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-#### Java HttpClient
-
-A Java HttpClient has no interceptors, so your class adds the key as it builds each request. Give it your app's
-settings, and set the key in its `send`:
-
-```java
-private String send(String path) {
-    HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path))
-            .header("X-Api-Key", settings.apiKey("scores-api"))                     // read on each call
-            .build();
-    try {
-        return http.send(request, BodyHandlers.ofString()).body();
-    } catch (IOException | InterruptedException e) {
-        throw new IllegalStateException(e);
-    }
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-Only if the API takes the key nowhere but the address (see the HTTP Interface tab): `URI.create(BASE + path + "?apiKey=" + settings.apiKey("scores-api"))`.
-
-#### Vendor SDK
-
-Give the SDK the key the way it asks for one, usually when you build it:
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In Spring Boot
-
-```java
-@Bean
-ScoresSdk scoresSdk(SettingsService settings) {
-    return ScoresSdk.builder().apiKey(settings.apiKey("scores-api")).build();   // stands in for the API's own SDK
-}
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-##### Without Spring Boot
-
-```java
-ScoresSdk sdk = ScoresSdk.builder().apiKey(settings.apiKey("scores-api")).build();   // stands in for the API's own SDK
-```
-
-<sub>Example: [Football Scores API](#example)</sub>
-
-<!-- /tabs -->
-
-A key given when the SDK is built is read once: when it changes, build the SDK again. If the SDK can take the key on
-each call, pass it there instead, and a changed key is used straight away.
-
-<!-- /tabs -->
 
 ### Allowances
 
@@ -1767,7 +1646,8 @@ Steward makes its tables itself at start-up, if they aren't there:
 - **`steward_share`** – each person's spend on a pooled allowance this period (an id the app passes, not personal data).
 - **`steward_period`** – each period as it ended (spent, refused, when it ran out), for the "keeps running out" warning.
 - **`steward_fetch`** – when each [endpoint](#endpoints) call was last fetched and saved, so it's due again only after
-  it goes stale (the call as "ScoresApi.fixtures(PL)", never with an API key).
+  it goes stale. The call is kept by name and arguments, such as "ScoresApi.fixtures(PL)", never with an API key: a
+  parameter named like a key is left out.
 
 They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-specific upserts) and tested on SQLite. The
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
