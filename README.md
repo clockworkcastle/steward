@@ -359,10 +359,7 @@ class HttpScoresApi implements ScoresApi {
     public Live live(long id) { return get("/matches/" + id + "/live", Live.class); }
     public Stats stats(long id) { return get("/matches/" + id + "/stats", Stats.class); }
     public MatchEvent event(long id, int n) { return get("/matches/" + id + "/events/" + n, MatchEvent.class); }
-
-    private <T> T get(String path, Class<T> type) {
-        return json.readValue(send(path), type);
-    }
+    private <T> T get(String path, Class<T> type) { return json.readValue(send(path), type); }
 
     private <T> List<T> getList(String path, Class<T> type) {
         return json.readValue(send(path), json.getTypeFactory().constructCollectionType(List.class, type));
@@ -738,39 +735,13 @@ A class that implements `Allowance`, overriding what it needs, made a bean with 
 ```java
 @Component
 class ScoresAllowance implements Allowance {
-    // its name, used everywhere else
-    public String resource() {
-        return "scores-api";
-    }
-
-    public String label() {
-        return "Football Scores API";
-    }
-
-    // a day: the fallback until the API says its own
-    public long limit() {
-        return 1000;
-    }
-
-    // starts again at midnight UTC
-    public Period period() {
-        return Period.DAY;
-    }
-
-    // only essential work may spend these
-    public long reserve() {
-        return 50;
-    }
-
-    // where its responses say what's remaining
-    public Headers headers() {
-        return Headers.X_RATELIMIT;
-    }
-
-    // only the reserve left: what's saved, up to a day old
-    public Duration staleIfLow() {
-        return Duration.ofHours(24);
-    }
+    public String resource() { return "scores-api"; }               // its name, used everywhere else
+    public String label() { return "Football Scores API"; }
+    public long limit() { return 1000; }                            // a day: the fallback until the API says its own
+    public Period period() { return Period.DAY; }                   // starts again at midnight UTC
+    public long reserve() { return 50; }                            // only essential work may spend these
+    public Headers headers() { return Headers.X_RATELIMIT; }        // where its responses say what's remaining
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
 ```
 
@@ -781,39 +752,13 @@ Steward with it once, and keep it for the app's life:
 
 ```java
 class ScoresAllowance implements Allowance {
-    // its name, used everywhere else
-    public String resource() {
-        return "scores-api";
-    }
-
-    public String label() {
-        return "Football Scores API";
-    }
-
-    // a day: the fallback until the API says its own
-    public long limit() {
-        return 1000;
-    }
-
-    // starts again at midnight UTC
-    public Period period() {
-        return Period.DAY;
-    }
-
-    // only essential work may spend these
-    public long reserve() {
-        return 50;
-    }
-
-    // where its responses say what's remaining
-    public Headers headers() {
-        return Headers.X_RATELIMIT;
-    }
-
-    // only the reserve left: what's saved, up to a day old
-    public Duration staleIfLow() {
-        return Duration.ofHours(24);
-    }
+    public String resource() { return "scores-api"; }               // its name, used everywhere else
+    public String label() { return "Football Scores API"; }
+    public long limit() { return 1000; }                            // a day: the fallback until the API says its own
+    public Period period() { return Period.DAY; }                   // starts again at midnight UTC
+    public long reserve() { return 50; }                            // only essential work may spend these
+    public Headers headers() { return Headers.X_RATELIMIT; }        // where its responses say what's remaining
+    public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
 
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the count is kept (Storage), or
