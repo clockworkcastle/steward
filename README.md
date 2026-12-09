@@ -470,37 +470,15 @@ public interface ScoresCalls {
 class SdkScoresCalls implements ScoresCalls {
     private final ScoresSdk sdk;                           // stands in for the API's own SDK
 
-    SdkScoresCalls(ScoresSdk sdk) {
-        this.sdk = sdk;
-    }
+    SdkScoresCalls(ScoresSdk sdk) { this.sdk = sdk; }
 
-    public List<Fixture> fixtures(String league) {
-        return sdk.fixtures(league);
-    }
-
-    public Results results(String league, int page) {
-        return sdk.results(league, page);
-    }
-
-    public Squad squad(long id) {
-        return sdk.squad(id);
-    }
-
-    public EventOdds odds(String event, List<String> markets, List<String> regions) {
-        return sdk.odds(event, markets, regions);
-    }
-
-    public Live live(long id) {
-        return sdk.live(id);
-    }
-
-    public Stats stats(long id) {
-        return sdk.stats(id);
-    }
-
-    public MatchEvent event(long id, int n) {
-        return sdk.event(id, n);
-    }
+    public List<Fixture> fixtures(String league) { return sdk.fixtures(league); }
+    public Results results(String league, int page) { return sdk.results(league, page); }
+    public Squad squad(long id) { return sdk.squad(id); }
+    public EventOdds odds(String event, List<String> markets, List<String> regions) { return sdk.odds(event, markets, regions); }
+    public Live live(long id) { return sdk.live(id); }
+    public Stats stats(long id) { return sdk.stats(id); }
+    public MatchEvent event(long id, int n) { return sdk.event(id, n); }
 }
 ```
 
