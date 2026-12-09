@@ -289,9 +289,9 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 
 ##### Define Each Endpoint
 
-The same interface as the HTTP tab's, without Spring's request annotations, marked with its allowance
-(`@StewardCalls`), and your own class that sends each request through a Java HttpClient. Steward wraps the client, so
-every request, `sendAsync` too, is counted from the API's own numbers.
+The same interface as the HTTP interface, without Spring's request annotations, marked with its allowance
+(`@StewardCalls`). Then create your own class that sends each request through a Java HttpClient. Steward wraps the
+client, so every request, `sendAsync` too, is counted from the API's own numbers.
 
 ```java
 @StewardCalls("scores-api")
@@ -438,8 +438,12 @@ If a call won't fit in the allowance, it isn't sent ([When A Call Is Refused](#w
 
 ##### Define Each Endpoint
 
-The same interface, marked with its allowance (`@StewardCalls`), and your own class that calls the SDK. An SDK usually
-hides the API's own numbers, so Steward learns real costs only if it shows them (`@CountFrom`).
+The same interface as the HTTP interface, without Spring's request annotations, marked with its allowance
+(`@StewardCalls`). Then create your own class that calls the SDK.
+
+An SDK sends each request itself and gives you back only the result, so Steward never sees the API's usage headers.
+It counts each call at the endpoint's `@Cost` instead (1 if there's none). If the SDK's results do include the API's
+count, such as a `usage()` with what's remaining, point `@CountFrom` at it, and Steward's count follows the API's.
 
 ```java
 @StewardCalls("scores-api")
@@ -497,7 +501,7 @@ class SdkScoresCalls implements ScoresCalls {
 
 The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
 
-When the SDK's responses show the API's count, say where, and Steward's count follows it:
+For an SDK whose results show what's remaining:
 
 ```java
 @CountFrom("#response.usage().remaining()")
