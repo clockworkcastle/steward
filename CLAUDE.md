@@ -11,7 +11,7 @@
   run again (`CREATE ... IF NOT EXISTS`), because apps also make it with their own migrations.
 - A test with every change. Run `.\run test` from `C:\Users\firei\Projects` (builds Steward, Quartermaster and the apps).
 - Change the spec in `openspec/specs/` in the same commit; a new feature starts as an OpenSpec change.
-- Docs (the README) follow the family's writing guide: https://clockworkcastle.github.io/writing-docs/ (start,
-  guide, reference; each guide section: when you need it, the shortest code, then the details).
+- Docs (the README) follow the family's docs spec, `openspec/specs/docs/spec.md` in clockworkcastle.github.io
+  (https://github.com/clockworkcastle/clockworkcastle.github.io/blob/main/openspec/specs/docs/spec.md).
 - Commit as `freid001 <freid001@users.noreply.github.com>`. Push only when asked (the org repo: the person pushes).
 - Never commit `target/`, `*.db`, `*.log`, `.env`.
