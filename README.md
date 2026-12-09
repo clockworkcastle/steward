@@ -216,8 +216,7 @@ public interface ScoresApi {
 | `@RequestParam` | Spring | this parameter is sent in the query: `?page=2` | – |
 | `@StaleAfter("6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 
-The rest of Steward's annotations say which calls your app makes (`@ForEach`, `@With`) and where their responses go
-(`@SaveWith`), so they name your app's own beans: they're in [Fetching](#fetching), with the [full list](#annotations).
+The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
 
 ##### Register It
 
@@ -380,7 +379,17 @@ class HttpScoresCalls implements ScoresCalls {
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-The annotations are the HTTP tab's, and do the same here; `@StewardCalls` names the allowance its calls spend.
+###### Annotations
+
+| Annotation | What it says | Default |
+|---|---|---|
+| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
+| `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@StewardCalls("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
+
+The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
 
 ##### Register It
 
@@ -496,6 +505,19 @@ class SdkScoresCalls implements ScoresCalls {
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
+
+###### Annotations
+
+| Annotation | What it says | Default |
+|---|---|---|
+| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@CountFrom("#response.usage().remaining()")` | where a response says the API's remaining count, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
+| `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
+| `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@StewardCalls("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
+
+The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
 
 When the SDK's responses show the API's count, say where, and Steward's count follows it:
 
