@@ -373,36 +373,49 @@ class HttpScoresApi implements ScoresApi {
 
 ##### Register It
 
-Give your class a Java HttpClient wrapped by Steward, which counts each request once, from the API's response. The
-wrapper takes the HttpClient, the `Steward`, the allowance's name, and a request's cost until the API reports it (an
-endpoint's `@Cost` is used first).
+Two things are wrapped by Steward: the Java HttpClient your class sends requests through, so each request is counted
+from the API's response, and your class, so Steward knows which endpoint each call is.
 
 <!-- tabs: on the docs site, these are tabs -->
 
 ###### In Spring Boot
 
-Make your class a bean: Steward wraps it, and the `ScoresApi` bean your code is given is Steward's.
+Make your class a bean, giving it a wrapped HttpClient. Steward wraps the bean too, so the `ScoresApi` your code is
+given is Steward's:
 
 ```java
 @Bean
 ScoresApi scoresApi(Steward steward, JsonMapper json) {
-    return new HttpScoresApi(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
+    HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // counts each request
+    return new HttpScoresApi(http, json);
 }
 ```
 
 ###### Without Spring Boot
 
-Give your class to `endpoints.register`, and use what it returns:
+Create Steward's `Endpoints` once, wrap the HttpClient, then register your class and use what it returns:
 
 ```java
-HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
-ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));
+Endpoints endpoints = new Endpoints(steward, Map.of());                                          // once, for every API
+HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // counts each request
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));      // use this, not your class
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries (for the annotations' expressions and saving),
 but not Spring Boot or Spring's web library.
 
 <!-- /tabs -->
+
+###### Arguments
+
+In the order `new AllowanceHttpClient(...)` takes them:
+
+| # | Argument | What it is | Required |
+|---|---|---|---|
+| 1 | `client` | the Java HttpClient to wrap | yes |
+| 2 | `steward` | the `Steward` that keeps the count ([Allowances](#allowances)) | yes |
+| 3 | `resource` | the allowance its requests spend (`"scores-api"`) | yes |
+| 4 | `cost` | what a request costs until the API's response says; an endpoint's own `@Cost` comes first | yes |
 
 ##### Call It
 
@@ -491,7 +504,7 @@ class SdkScoresApi implements ScoresApi {
 
 ###### In Spring Boot
 
-Make your class a bean: Steward wraps it, and the `ScoresApi` bean your code is given is Steward's.
+Make your class a bean. Steward wraps it, so the `ScoresApi` your code is given is Steward's:
 
 ```java
 @Bean
@@ -502,8 +515,11 @@ ScoresApi scoresApi(ScoresSdk sdk) {
 
 ###### Without Spring Boot
 
+Create Steward's `Endpoints` once, then register your class and use what it returns:
+
 ```java
-ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));
+Endpoints endpoints = new Endpoints(steward, Map.of());                                          // once, for every API
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));  // use this, not your class
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not Spring Boot.
