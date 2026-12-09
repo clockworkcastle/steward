@@ -12,7 +12,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
  * What Endpoint reads from Spring's web annotations: an HTTP interface's paths and parameter names. Only loaded when
- * spring-web is there, so an interface the app implements itself (@StewardCalls) needs no web jar.
+ * spring-web is there, so an interface the app implements itself (@StewardEndpoints) needs no web jar.
  */
 final class Web {
 

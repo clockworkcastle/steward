@@ -15,7 +15,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-public @interface StewardCalls {
+public @interface StewardEndpoints {
 
     /** The allowance its calls spend: "scores-api". */
     String value();

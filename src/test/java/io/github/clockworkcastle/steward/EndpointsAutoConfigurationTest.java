@@ -81,7 +81,7 @@ class EndpointsAutoConfigurationTest {
     static class SdkApp {
         @Bean
         ScoresCalls scoresCalls() {
-            return new ScoresCalls.Sdk();                  // the app's own class, for an interface marked @StewardCalls
+            return new ScoresCalls.Sdk();                  // the app's own class, for an interface marked @StewardEndpoints
         }
     }
 

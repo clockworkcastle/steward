@@ -13,7 +13,7 @@ annotations whichever client makes the call.
   (`@Cost`, `@Importance`, `@StaleAfter`, `@SaveWith`, `@Pages`, `@ForEach`, `@With`, `@StepByStep`), implemented by the
   app's own class that makes each call (through the SDK, or a wrapped `HttpClient`). Steward wraps that class as it
   wraps Spring's HTTP client: checked, counted, saved, noted, read, planned. Any number of parameters, no records.
-- **Registering it.** `@StewardCalls("scores-api")` on the interface: in Spring Boot, a bean implementing it is wrapped;
+- **Registering it.** `@StewardEndpoints("scores-api")` on the interface: in Spring Boot, a bean implementing it is wrapped;
   without, `endpoints.register(ScoresCalls.class, new SdkScoresCalls(sdk), "scores-api")`.
 - **Counting.** A call made through a guard (a wrapped `HttpClient`) is counted there, from the API's headers; otherwise
   Steward counts it, at its cost, or from `@CountFrom("#response.usage().remaining()")` when an SDK shows the API's count.
@@ -39,7 +39,7 @@ Out of scope: learning costs from an SDK that hides the API's numbers (nothing t
 
 - **Code**: `Endpoint` reads plain interfaces as well as HTTP ones (no path; its name for rules); `Endpoints` wraps the
   app's implementation and counts calls no guard counted; its Spring-web parts move out, so the expression and
-  transaction jars are all it needs; a Spring Boot post-processor for `@StewardCalls` beans; `HandCall`/`HandCalls` go.
+  transaction jars are all it needs; a Spring Boot post-processor for `@StewardEndpoints` beans; `HandCall`/`HandCalls` go.
 - **Dependencies**: apps without Spring that use this need `spring-expression` and `spring-tx` (as the HTTP interface
   without Spring Boot does); one-off calls need nothing.
 - **Apps**: nothing released changes.

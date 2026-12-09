@@ -167,13 +167,13 @@ public final class Endpoints {
     }
 
     /**
-     * Steward's around a bean the app wrote for an interface marked @StewardCalls (Spring Boot), the allowance its
+     * Steward's around a bean the app wrote for an interface marked @StewardEndpoints (Spring Boot), the allowance its
      * annotation names; any other bean as it is.
      */
     Object wrapCalls(Object bean) {
         for (Class<?> type : bean.getClass().getInterfaces()) {
-            io.github.clockworkcastle.steward.endpoint.StewardCalls marked =
-                    type.getAnnotation(io.github.clockworkcastle.steward.endpoint.StewardCalls.class);
+            io.github.clockworkcastle.steward.endpoint.StewardEndpoints marked =
+                    type.getAnnotation(io.github.clockworkcastle.steward.endpoint.StewardEndpoints.class);
             if (marked != null && !clients.containsKey(type)) {
                 steward.allowance(marked.value());
                 groups.put(type, marked.value());

@@ -9,8 +9,8 @@
 ## 2. Endpoints from any annotated interface
 
 - [x] 2.1 `AnnotatedCallsTest`: called through the app's class (cost from three arguments, noted); another market due; a plan; a read; pages; `@ForEach` with `after`
-- [x] 2.2 `@StewardCalls`; `Endpoint` reads plain interfaces (no path, Java parameter names); `Endpoints.register` wraps the app's class
-- [x] 2.3 Spring Boot: a bean implementing a `@StewardCalls` interface is wrapped (`EndpointsAutoConfigurationTest`)
+- [x] 2.2 `@StewardEndpoints`; `Endpoint` reads plain interfaces (no path, Java parameter names); `Endpoints.register` wraps the app's class
+- [x] 2.3 Spring Boot: a bean implementing a `@StewardEndpoints` interface is wrapped (`EndpointsAutoConfigurationTest`)
 
 ## 3. Counting once
 
@@ -25,5 +25,5 @@
 
 ## 5. Docs and release
 
-- [x] 5.1 README: the Java HttpClient and Vendor SDK tabs show the interface (as the HTTP tab's, less Spring's request annotations) and the class that makes the calls; one-off calls under Vendor SDK; "Without An Interface" goes; Annotations table gains `@StewardCalls` and `@CountFrom`
+- [x] 5.1 README: the Java HttpClient and Vendor SDK tabs show the interface (as the HTTP tab's, less Spring's request annotations) and the class that makes the calls; one-off calls under Vendor SDK; "Without An Interface" goes; Annotations table gains `@StewardEndpoints` and `@CountFrom`
 - [x] 5.2 CHANGELOG (0.12); site rebuilt; `.\run test` green
