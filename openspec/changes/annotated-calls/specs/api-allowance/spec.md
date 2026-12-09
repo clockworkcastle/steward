@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Endpoints from any annotated interface
-An interface marked as calling an allowance (`@StewardEndpoints`), implemented by the app's own class, SHALL be wrapped as an
+An interface marked as calling an allowance (`@StewardApi`), implemented by the app's own class, SHALL be wrapped as an
 HTTP interface's client is: each method an endpoint, with any number of parameters, its annotations read the same way
 (`@Cost`, `@Importance`, `@StaleAfter`, `@SaveWith`, `@Pages`, `@ForEach`, `@With`, `@StepByStep`), its calls checked,
 counted, saved and noted, read and planned.
@@ -21,7 +21,7 @@ Checked by: `AnnotatedCallsTest`
 - **THEN** `steward.plan().add(endpoints.calls(ScoresCalls::fixtures)).estimate()` counts 2 calls
 
 #### Scenario: In Spring Boot
-- **WHEN** a bean implements an interface marked `@StewardEndpoints("scores-api")`
+- **WHEN** a bean implements an interface marked `@StewardApi("scores-api")`
 - **THEN** the bean the app is given is Steward's, and its calls are counted for scores-api
 
 ### Requirement: Counted once

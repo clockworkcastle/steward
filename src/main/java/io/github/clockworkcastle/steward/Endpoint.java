@@ -22,7 +22,7 @@ import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
-import io.github.clockworkcastle.steward.endpoint.StewardEndpoints;
+import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.With;
 
 /**
@@ -99,14 +99,14 @@ final class Endpoint {
     }
 
     /**
-     * Whether a method of an interface is an endpoint: every method of one the app implements (@StewardEndpoints), or one
+     * Whether a method of an interface is an endpoint: every method of one the app implements (@StewardApi), or one
      * with @HttpExchange (or @GetExchange and the like) on an HTTP interface.
      */
     static boolean isEndpoint(Class<?> api, Method m) {
         if (m.isDefault() || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) {
             return false;
         }
-        return api.isAnnotationPresent(StewardEndpoints.class) || Web.PRESENT && Web.isExchange(m);
+        return api.isAnnotationPresent(StewardApi.class) || Web.PRESENT && Web.isExchange(m);
     }
 
     /** Whether an interface has endpoints. */
@@ -244,6 +244,6 @@ final class Endpoint {
 
     /** An HTTP interface's path; null for an interface the app implements itself. */
     private static String path(Class<?> api, Method method) {
-        return api.isAnnotationPresent(StewardEndpoints.class) || !Web.PRESENT ? null : Web.path(api, method);
+        return api.isAnnotationPresent(StewardApi.class) || !Web.PRESENT ? null : Web.path(api, method);
     }
 }

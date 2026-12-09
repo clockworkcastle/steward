@@ -290,12 +290,12 @@ due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [AP
 ##### Define Each Endpoint
 
 The same interface as the HTTP interface, without Spring's request annotations, marked with its allowance
-(`@StewardEndpoints`). Then create your own class that sends each request through a Java HttpClient. Steward wraps the
+(`@StewardApi`). Then create your own class that sends each request through a Java HttpClient. Steward wraps the
 client, so every request, `sendAsync` too, is counted from the API's own numbers.
 
 ```java
-@StewardEndpoints("scores-api")
-public interface ScoresCalls {
+@StewardApi("scores-api")
+public interface ScoresApi {
 
     @StaleAfter("6h")
     List<Fixture> fixtures(String league);
@@ -319,12 +319,12 @@ public interface ScoresCalls {
     MatchEvent event(long id, int n);
 }
 
-class HttpScoresCalls implements ScoresCalls {
+class HttpScoresApi implements ScoresApi {
     private static final String BASE = "https://api.football-scores.example";
     private final HttpClient http;
     private final JsonMapper json;
 
-    HttpScoresCalls(HttpClient http, JsonMapper json) {
+    HttpScoresApi(HttpClient http, JsonMapper json) {
         this.http = http;
         this.json = json;
     }
@@ -369,7 +369,7 @@ class HttpScoresCalls implements ScoresCalls {
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-| `@StewardEndpoints("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
+| `@StewardApi("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
 The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
 
@@ -383,12 +383,12 @@ endpoint's `@Cost` is used first).
 
 ###### In Spring Boot
 
-Make your class a bean: Steward wraps it, and the `ScoresCalls` bean your code is given is Steward's.
+Make your class a bean: Steward wraps it, and the `ScoresApi` bean your code is given is Steward's.
 
 ```java
 @Bean
-ScoresCalls scoresCalls(Steward steward, JsonMapper json) {
-    return new HttpScoresCalls(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
+ScoresApi scoresApi(Steward steward, JsonMapper json) {
+    return new HttpScoresApi(new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1), json);
 }
 ```
 
@@ -398,7 +398,7 @@ Give your class to `endpoints.register`, and use what it returns:
 
 ```java
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
-ScoresCalls scores = endpoints.register(ScoresCalls.class, new HttpScoresCalls(http, json), "scores-api");
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json), "scores-api");
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries (for the annotations' expressions and saving),
@@ -409,9 +409,9 @@ but not Spring Boot or Spring's web library.
 ##### Call It
 
 ```java
-List<Fixture> fixtures = scores.fixtures("PL");
-EventOdds odds = scores.odds("ev-123", List.of("h2h"), List.of("uk"));
-MatchEvent event = scores.event(9001, 3);
+List<Fixture> fixtures = scoresApi.fixtures("PL");
+EventOdds odds = scoresApi.odds("ev-123", List.of("h2h"), List.of("uk"));
+MatchEvent event = scoresApi.event(9001, 3);
 ```
 
 If a call won't fit in the allowance, it isn't sent ([When A Call Is Refused](#when-a-call-is-refused)).
@@ -421,15 +421,15 @@ If a call won't fit in the allowance, it isn't sent ([When A Call Is Refused](#w
 ##### Define Each Endpoint
 
 The same interface as the HTTP interface, without Spring's request annotations, marked with its allowance
-(`@StewardEndpoints`). Then create your own class that calls the SDK.
+(`@StewardApi`). Then create your own class that calls the SDK.
 
 An SDK sends each request itself and gives you back only the result, so Steward never sees the API's usage headers.
 It counts each call at the endpoint's `@Cost` instead (1 if there's none). If the SDK's results do include the API's
 count, such as a `usage()` with what's remaining, point `@CountFrom` at it, and Steward's count follows the API's.
 
 ```java
-@StewardEndpoints("scores-api")
-public interface ScoresCalls {
+@StewardApi("scores-api")
+public interface ScoresApi {
 
     @StaleAfter("6h")
     List<Fixture> fixtures(String league);
@@ -443,6 +443,7 @@ public interface ScoresCalls {
     Squad squad(long id);
 
     @Cost("#markets.size() * #regions.size()")
+    @CountFrom("#response.usage().remaining()")         // the SDK's result says what's remaining: follow it
     @StaleAfter("10m")
     EventOdds odds(String event, List<String> markets, List<String> regions);
 
@@ -453,10 +454,10 @@ public interface ScoresCalls {
     MatchEvent event(long id, int n);
 }
 
-class SdkScoresCalls implements ScoresCalls {
+class SdkScoresApi implements ScoresApi {
     private final ScoresSdk sdk;                           // stands in for the API's own SDK
 
-    SdkScoresCalls(ScoresSdk sdk) { this.sdk = sdk; }
+    SdkScoresApi(ScoresSdk sdk) { this.sdk = sdk; }
 
     public List<Fixture> fixtures(String league) { return sdk.fixtures(league); }
     public Results results(String league, int page) { return sdk.results(league, page); }
@@ -479,16 +480,9 @@ class SdkScoresCalls implements ScoresCalls {
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-| `@StewardEndpoints("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
+| `@StewardApi("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
 The rest of Steward's annotations are for planning which calls to make and saving their responses: see [Fetching](#fetching), and the [full list](#annotations).
-
-For an SDK whose results show what's remaining:
-
-```java
-@CountFrom("#response.usage().remaining()")
-EventOdds odds(String event, List<String> markets, List<String> regions);
-```
 
 ##### Register It
 
@@ -496,19 +490,19 @@ EventOdds odds(String event, List<String> markets, List<String> regions);
 
 ###### In Spring Boot
 
-Make your class a bean: Steward wraps it, and the `ScoresCalls` bean your code is given is Steward's.
+Make your class a bean: Steward wraps it, and the `ScoresApi` bean your code is given is Steward's.
 
 ```java
 @Bean
-ScoresCalls scoresCalls(ScoresSdk sdk) {
-    return new SdkScoresCalls(sdk);
+ScoresApi scoresApi(ScoresSdk sdk) {
+    return new SdkScoresApi(sdk);
 }
 ```
 
 ###### Without Spring Boot
 
 ```java
-ScoresCalls scores = endpoints.register(ScoresCalls.class, new SdkScoresCalls(new ScoresSdk()), "scores-api");
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()), "scores-api");
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not Spring Boot.
@@ -518,9 +512,9 @@ Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not S
 ##### Call It
 
 ```java
-List<Fixture> fixtures = scores.fixtures("PL");
-EventOdds odds = scores.odds("ev-123", List.of("h2h"), List.of("uk"));
-MatchEvent event = scores.event(9001, 3);
+List<Fixture> fixtures = scoresApi.fixtures("PL");
+EventOdds odds = scoresApi.odds("ev-123", List.of("h2h"), List.of("uk"));
+MatchEvent event = scoresApi.event(9001, 3);
 ```
 
 For a one-off call you don't want to define, `steward.call` checks and counts it:
@@ -2054,7 +2048,7 @@ own key if the API allows.
 | `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale: a duration or `forever` | no | always due |
 | `@StepByStep` | a plan may make some of its calls, in order | no | all or none |
-| `@StewardEndpoints("scores-api")` | on an interface your own class implements: the allowance its calls spend | yes, for one | – |
+| `@StewardApi("scores-api")` | on an interface your own class implements: the allowance its calls spend | yes, for one | – |
 | `@With(param, value)` | a parameter the same for every call | no | none |
 
 ### Fetching Options

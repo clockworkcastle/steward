@@ -8,10 +8,10 @@ import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StewardEndpoints;
+import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** The docs' Football Scores API as an interface the app implements itself (an SDK's calls), for AnnotatedCallsTest. */
-@StewardEndpoints("scores-api")
+@StewardApi("scores-api")
 public interface ScoresCalls {
 
     @ForEach(param = "league", values = "@settings.leagues()")

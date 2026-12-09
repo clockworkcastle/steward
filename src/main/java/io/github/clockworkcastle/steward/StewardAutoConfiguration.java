@@ -159,7 +159,7 @@ public class StewardAutoConfiguration {
                 @Override
                 public Object postProcessAfterInitialization(Object bean, String name) {
                     if (java.util.Arrays.stream(bean.getClass().getInterfaces())
-                            .anyMatch(i -> i.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.StewardEndpoints.class))) {
+                            .anyMatch(i -> i.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.StewardApi.class))) {
                         return endpoints.getObject().wrapCalls(bean);       // a class the app wrote for an API's calls
                     }
                     if (!java.lang.reflect.Proxy.isProxyClass(bean.getClass())

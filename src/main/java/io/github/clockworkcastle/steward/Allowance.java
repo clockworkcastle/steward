@@ -37,12 +37,12 @@ public interface Allowance {
         return 0;
     }
 
-    /** A {@link #staleAfter()} key naming an endpoint with no path (an interface the app implements): {@code "call:ScoresCalls.squad"}. */
+    /** A {@link #staleAfter()} key naming an endpoint with no path (an interface the app implements): {@code "call:ScoresApi.squad"}. */
     String CALL_RULE = "call:";
 
     /**
      * When calls are due again, overriding their own, first match wins: an endpoint's by path pattern ("/fixtures/**"
-     * stale after 6 hours), one with no path by its name ("call:ScoresCalls.squad"). Default: none.
+     * stale after 6 hours), one with no path by its name ("call:ScoresApi.squad"). Default: none.
      */
     default Map<String, Duration> staleAfter() {
         return Map.of();

@@ -12,10 +12,10 @@
 - **The `Endpoints` bean:** `read` and `readWithInfo` (fetch first only if due), `evict`, `Endpoints.refetch`,
   `Endpoints.savedOnly`, `stale-if-low`, `StalenessPolicy`; `calls(ScoresApi::fixtures)` as plan work, with
   `forEach(param, items)` and `times(n)`. Outside Spring Boot: `new Endpoints(steward, beans).register(...)`.
-- **Endpoints from any interface**: an interface marked `@StewardEndpoints("scores-api")`, implemented by the app's own
+- **Endpoints from any interface**: an interface marked `@StewardApi("scores-api")`, implemented by the app's own
   class (calling a vendor SDK, or a wrapped Java HttpClient), has every endpoint feature, read from the same annotations
   as an HTTP interface: any number of parameters. A call through a guard is counted there, once; `@CountFrom` takes
-  the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresCalls.fixtures`).
+  the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresApi.fixtures`).
 - **One-off calls**: `steward.call(resource)` with `.cost`, `.importance`, and `.costAtMost` for a cost from the
   response.
 - **`spend` is deprecated** (until 1.0): use `steward.call(resource)`.

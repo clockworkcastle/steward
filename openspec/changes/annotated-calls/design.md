@@ -15,12 +15,12 @@ once.
 
 ## Decisions
 
-- **A plain interface is an API.** `Endpoint.isApi` also accepts an interface with `@StewardEndpoints`; every one of its
+- **A plain interface is an API.** `Endpoint.isApi` also accepts an interface with `@StewardApi`; every one of its
   abstract methods is an endpoint. Its path is null, its parameter names are the Java names (compiled with
   `-parameters`, as Spring Boot does), its name is `ScoresCalls.odds`.
 - **The app's class is the client.** `Endpoints.register(api, impl, resource)` (and, in Spring Boot, the existing
-  post-processor, for beans whose interface has `@StewardEndpoints`) wraps it in the same proxy. Spring Boot reads the
-  allowance from `@StewardEndpoints`; an HTTP group's still comes from its name.
+  post-processor, for beans whose interface has `@StewardApi`) wraps it in the same proxy. Spring Boot reads the
+  allowance from `@StewardApi`; an HTTP group's still comes from its name.
 - **Counting once.** `Endpoints.once` binds `Declared.GUARDED` (as the builder did); after the app's method returns, if
   no guard counted it, Steward counts it at its cost, or through `Answers.answered` with `@CountFrom`'s number.
 - **`@CountFrom(expression)`**: SpEL over `#response`, giving the API's remaining count.

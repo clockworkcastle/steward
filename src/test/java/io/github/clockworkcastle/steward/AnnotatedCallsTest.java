@@ -14,7 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import io.github.clockworkcastle.steward.endpoint.StewardEndpoints;
+import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** An interface the app implements itself (a vendor SDK's calls): everything an HTTP interface has, no records. */
 class AnnotatedCallsTest {
@@ -112,7 +112,7 @@ class AnnotatedCallsTest {
     }
 
     /** An interface whose class sends its requests through Steward's wrapped client. */
-    @StewardEndpoints("scores-api")
+    @StewardApi("scores-api")
     public interface HttpCalls {
         String fixtures(String league);
     }

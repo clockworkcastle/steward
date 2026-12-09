@@ -10,12 +10,12 @@ import java.lang.annotation.Target;
  * An interface of an API's calls that the app implements itself (through a vendor's SDK, or Java's HttpClient): each
  * method is an endpoint, read as an HTTP interface's are ({@code @Cost}, {@code @StaleAfter}, {@code @SaveWith}...),
  * its calls spending this allowance. In Spring Boot, a bean implementing it is wrapped; elsewhere,
- * {@code endpoints.register(ScoresCalls.class, new SdkScoresCalls(sdk), "scores-api")}.
+ * {@code endpoints.register(ScoresApi.class, new SdkScoresApi(sdk), "scores-api")}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-public @interface StewardEndpoints {
+public @interface StewardApi {
 
     /** The allowance its calls spend: "scores-api". */
     String value();
