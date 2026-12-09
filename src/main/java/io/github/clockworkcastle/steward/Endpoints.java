@@ -22,6 +22,8 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.clockworkcastle.steward.endpoint.StewardApi;
+
 import org.springframework.expression.AccessException;
 import org.springframework.expression.BeanResolver;
 import org.springframework.expression.Expression;
@@ -101,6 +103,19 @@ public final class Endpoints {
     /** A rule for staleness that needs logic (a past season: forever), asked before the allowance's stale-after rules. */
     public void use(StalenessPolicy policy) {
         this.policy = policy;
+    }
+
+    /**
+     * The app's own class for an interface marked {@code @StewardApi("scores-api")}, its allowance read from the mark:
+     * {@code register(ScoresApi.class, new SdkScoresApi(sdk))}. Use what this gives back.
+     */
+    public <T> T register(Class<T> api, T client) {
+        StewardApi mark = api.getAnnotation(StewardApi.class);
+        if (mark == null) {
+            throw new IllegalArgumentException(api.getSimpleName()
+                    + " isn't marked @StewardApi: mark it, or name its allowance: register(api, client, \"scores-api\")");
+        }
+        return register(api, client, mark.value());
     }
 
     /**

@@ -224,8 +224,7 @@ The rest of Steward's annotations are for planning which calls to make and savin
 
 ###### In Spring Boot
 
-Two parts, both needed. First, put the interface in an HTTP service group named like its
-[allowance](#allowances) (the next step):
+Put the interface in an HTTP service group with the same name as its [allowance](#allowances):
 
 ```java
 @Configuration(proxyBeanMethods = false)
@@ -233,7 +232,7 @@ Two parts, both needed. First, put the interface in an HTTP service group named 
 class ApiConfig { }
 ```
 
-Then give the group the API's address:
+Give the group the API's address in `application.yaml`:
 
 ```yaml
 spring:
@@ -243,7 +242,7 @@ spring:
         base-url: https://api.football-scores.example
 ```
 
-Ask for the `ScoresApi` bean wherever you need it.
+Then use the `ScoresApi` bean wherever you need it.
 
 ###### Without Spring Boot
 
@@ -261,10 +260,10 @@ Endpoints endpoints = new Endpoints(steward, Map.of());                  // stew
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   // use this one, not raw
 ```
 
-The app needs Spring's `spring-web`, `spring-expression` and `spring-tx` jars: the libraries, not a Spring app.
+Your app needs Spring's `spring-web`, `spring-expression` and `spring-tx` libraries, but not Spring Boot.
 
-`new AllowanceInterceptor(steward, resource, cost)`: the `Steward`, which allowance the calls spend (`"scores-api"`), and
-what each costs until the API's headers say (`1`; an endpoint's own `@Cost` or learnt cost comes first).
+`AllowanceInterceptor` takes the `Steward`, the allowance's name, and what a call costs until the API's headers say. An
+endpoint's own `@Cost` comes first.
 
 <!-- /tabs -->
 
@@ -404,7 +403,7 @@ Give your class to `endpoints.register`, and use what it returns:
 
 ```java
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
-ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json), "scores-api");
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries (for the annotations' expressions and saving),
@@ -515,7 +514,7 @@ ScoresApi scoresApi(ScoresSdk sdk) {
 ###### Without Spring Boot
 
 ```java
-ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()), "scores-api");
+ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));
 ```
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not Spring Boot.

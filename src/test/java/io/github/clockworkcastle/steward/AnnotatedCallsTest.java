@@ -1,6 +1,7 @@
 package io.github.clockworkcastle.steward;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -47,7 +48,7 @@ class AnnotatedCallsTest {
         store = new ScoresApi.Store();
         endpoints = new Endpoints(steward, Map.of("settings", new ScoresApi.Settings(store), "store", store));
         sdk = new ScoresCalls.Sdk();
-        scores = endpoints.register(ScoresCalls.class, sdk, "scores-api");
+        scores = endpoints.register(ScoresCalls.class, sdk);                 // the allowance from @StewardApi
     }
 
     long left() {
@@ -128,5 +129,17 @@ class AnnotatedCallsTest {
         calls.fixtures("PL");
         assertThat(left()).isEqualTo(901);
         server.verify();
+    }
+
+    interface Unmarked {
+        String fixtures(String league);
+    }
+
+    @Test
+    void anUnmarkedInterfaceNeedsItsAllowanceNamed() {
+        assertThatThrownBy(() -> endpoints.register(Unmarked.class, league -> "[]"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unmarked isn't marked @StewardApi: mark it, or name its allowance: "
+                        + "register(api, client, \"scores-api\")");
     }
 }

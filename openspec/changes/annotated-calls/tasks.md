@@ -23,6 +23,8 @@
 - [x] 4.2 Rules by name for endpoints with no path; `configureGroup` out of `Endpoints`
 - [x] 4.3 Remove `HandCall`, `HandCalls`, `steward.call(resource, name)` and their tests; `NoSpringTest`, `ClassSizeTest` green
 
+- [x] 4.4 `endpoints.register(api, client)` reads the allowance from `@StewardApi`; an unmarked interface is refused, naming the fix
+
 ## 5. Docs and release
 
 - [x] 5.1 README: the Java HttpClient and Vendor SDK tabs show the interface (as the HTTP tab's, less Spring's request annotations) and the class that makes the calls; one-off calls under Vendor SDK; "Without An Interface" goes; Annotations table gains `@StewardApi` and `@CountFrom`

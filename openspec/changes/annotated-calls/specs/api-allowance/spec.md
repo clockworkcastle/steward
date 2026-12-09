@@ -20,6 +20,14 @@ Checked by: `AnnotatedCallsTest`
 - **WHEN** `fixtures` is `@ForEach` league in [PL, ELC, FAC], stale after 6h, and PL was fetched just now
 - **THEN** `steward.plan().add(endpoints.calls(ScoresCalls::fixtures)).estimate()` counts 2 calls
 
+#### Scenario: Without Spring Boot
+- **WHEN** `endpoints.register(ScoresCalls.class, sdk)` is given an interface marked `@StewardApi("scores-api")`
+- **THEN** its calls are counted for scores-api, the allowance read from the mark
+
+#### Scenario: Not marked
+- **WHEN** `endpoints.register(Unmarked.class, client)` is given an interface without `@StewardApi`
+- **THEN** it throws "Unmarked isn't marked @StewardApi: mark it, or name its allowance: register(api, client, "scores-api")"
+
 #### Scenario: In Spring Boot
 - **WHEN** a bean implements an interface marked `@StewardApi("scores-api")`
 - **THEN** the bean the app is given is Steward's, and its calls are counted for scores-api

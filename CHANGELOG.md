@@ -16,6 +16,7 @@
   class (calling a vendor SDK, or a wrapped Java HttpClient), has every endpoint feature, read from the same annotations
   as an HTTP interface: any number of parameters. A call through a guard is counted there, once; `@CountFrom` takes
   the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresApi.fixtures`).
+  Without Spring Boot, `endpoints.register(ScoresApi.class, impl)` reads the allowance from the mark.
 - **One-off calls**: `steward.call(resource)` with `.cost`, `.importance`, and `.costAtMost` for a cost from the
   response.
 - **`spend` is deprecated** (until 1.0): use `steward.call(resource)`.
