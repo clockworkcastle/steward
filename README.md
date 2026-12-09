@@ -549,16 +549,22 @@ In Spring Boot, `@Spends(resource = "scores-api", cost = 2)` on a bean's method 
 
 ### API Keys
 
-A key is never in a file, and never in Steward's tables. Add it to each request as it's sent, from wherever your app
-keeps it (such as a settings table), in a header or a query parameter. Steward's note of what was fetched leaves it
-out: the key isn't one of the call's parameters, and a parameter named `key`, `apiKey`, `api_key` or `token` is left
-out anyway.
+A key is never in a file, and never in Steward's tables. Read it from wherever your app keeps it (here `settings`, your
+app's settings), on each call, so a changed key is used straight away. Steward's note of what was fetched leaves it
+out: the key isn't one of an endpoint's parameters, and a parameter named `key`, `apiKey`, `api_key` or `token` is
+left out anyway.
 
 <!-- tabs: on the docs site, these are tabs -->
 
 #### HTTP Interface
 
-**In Spring Boot**, add an interceptor to the group with a configurer bean:
+Add an interceptor to the client that sets the key on each request:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+##### In Spring Boot
+
+A configurer bean adds it to the group's client:
 
 ```java
 @Bean
@@ -571,7 +577,9 @@ RestClientHttpServiceGroupConfigurer scoresApiKey(SettingsService settings) {
 }
 ```
 
-**Without Spring Boot**, add the same interceptor to the `RestClient` the interface is built on:
+##### Without Spring Boot
+
+Add it to the `RestClient` the interface is built on, beside Steward's:
 
 ```java
 RestClient client = RestClient.builder()
@@ -584,38 +592,16 @@ RestClient client = RestClient.builder()
         .build();
 ```
 
-#### Java HttpClient
-
-`HttpClient` has no interceptors, so add it to each request. **In Spring Boot** and **without**, the same:
-
-```java
-HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.football-scores.example/fixtures/PL"))
-        .header("X-Api-Key", settings.apiKey("scores-api"))                     // read on each call
-        .build();
-scores.send(request, BodyHandlers.ofString());
-```
-
-#### Vendor SDK
-
-Give the SDK the key the way it asks for one, read when you build it or on each call. **In Spring Boot** and
-**without**, the same:
-
-```java
-ScoresSdk sdk = ScoresSdk.builder().apiKey(                     // the API's own library
-        settings.apiKey("scores-api")).build();
-Fixtures f = steward.call("scores-api").run(() -> sdk.fixtures("PL"));
-```
-
 <!-- /tabs -->
 
-#### In The Query
+<sub>Example: [Football Scores API](#example)</sub>
 
-For a key in the query (`?apiKey=`), the interceptor wraps the request with the key added to its URI:
+For a key in the query (`?apiKey=`), the interceptor adds it to the request's address instead:
 
 ```java
 (request, body, execution) -> {
     URI withKey = UriComponentsBuilder.fromUri(request.getURI())
-            .queryParam("apiKey", settings.apiKey("odds-api")).build(true).toUri();
+            .queryParam("apiKey", settings.apiKey("scores-api")).build(true).toUri();
     return execution.execute(new HttpRequestWrapper(request) {
         @Override
         public URI getURI() {
@@ -624,6 +610,58 @@ For a key in the query (`?apiKey=`), the interceptor wraps the request with the 
     }, body);
 }
 ```
+
+#### Java HttpClient
+
+A Java HttpClient has no interceptors, so your class adds the key as it builds each request. Give it your app's
+settings, and set the key in its `send`:
+
+```java
+private String send(String path) {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path))
+            .header("X-Api-Key", settings.apiKey("scores-api"))                     // read on each call
+            .build();
+    try {
+        return http.send(request, BodyHandlers.ofString()).body();
+    } catch (IOException | InterruptedException e) {
+        throw new IllegalStateException(e);
+    }
+}
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+For a key in the query, add it to the address instead: `URI.create(BASE + path + "?apiKey=" + settings.apiKey("scores-api"))`.
+
+#### Vendor SDK
+
+Give the SDK the key the way it asks for one, usually when you build it:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+##### In Spring Boot
+
+```java
+@Bean
+ScoresSdk scoresSdk(SettingsService settings) {
+    return ScoresSdk.builder().apiKey(settings.apiKey("scores-api")).build();   // stands in for the API's own SDK
+}
+```
+
+##### Without Spring Boot
+
+```java
+ScoresSdk sdk = ScoresSdk.builder().apiKey(settings.apiKey("scores-api")).build();   // stands in for the API's own SDK
+```
+
+<!-- /tabs -->
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+A key given when the SDK is built is read once: when it changes, build the SDK again. If the SDK can take the key on
+each call, pass it there instead, and a changed key is used straight away.
+
+<!-- /tabs -->
 
 ### Allowances
 
