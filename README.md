@@ -144,7 +144,7 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 
 ### Endpoints
 
-Define each endpoint of the API you're using. Every call your app makes to it goes through Steward, which stops any call
+Define each endpoint of the API you're using. Every call your app makes to it goes through Steward, which [stops](#when-a-call-is-refused) any call
 that would go over your [allowance](#allowances) and saves the last of it for [important](#priorities) calls. You can
 then [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation)
 with the user before spending, and [run](#run) only the calls whose data is stale and needs fetching again.
@@ -279,9 +279,6 @@ Stats stats = scoresApi.stats(9001);
 MatchEvent event = scoresApi.event(9001, 3);
 ```
 
-A call that would go over the allowance isn't sent ([When A Call Is Refused](#when-a-call-is-refused)). To fetch only what's
-due and plan a day's calls, see [Fetching](#fetching). Most APIs need a key: [API Keys](#api-keys).
-
 #### Java HttpClient
 
 ##### Define Each Endpoint
@@ -414,8 +411,6 @@ List<Fixture> fixtures = scoresApi.fixtures("PL");
 EventOdds odds = scoresApi.odds("ev-123", List.of("h2h"), List.of("uk"));
 MatchEvent event = scoresApi.event(9001, 3);
 ```
-
-If a call won't fit in the allowance, it isn't sent ([When A Call Is Refused](#when-a-call-is-refused)).
 
 #### Vendor SDK
 
