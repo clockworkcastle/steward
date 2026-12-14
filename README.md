@@ -3,7 +3,7 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [APIs](#apis)<br>
-**Guide:** [Spend](#spend) · [Plan](#plan) · [Fetch](#fetch) · [Run](#run)<br>
+**Guide:** [Spend](#spend) · [Plan](#plan) · [Fetch](#fetch) · [Storage](#storage) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **More:** [Troubleshooting](#troubleshooting) · [Limitations](#limitations) · [Example Projects](#example-projects)
 
 ### Overview
@@ -1978,11 +1978,7 @@ and with a limited API each one costs a call. Two ways to offer a search:
   counted, like a [single call](#vendor-sdk); give it a `staleAfter` only if the same searches come up again.
 
 
-## Run
-
-Where Steward keeps its count, how to watch it, and how to test an app that uses it.
-
-### Storage
+## Storage
 
 Where Steward keeps its count of what's been spent:
 
@@ -1993,11 +1989,11 @@ Where Steward keeps its count of what's been spent:
 Pick one with `steward.store` in `application.yaml`, or, [without Spring](#as-a-plain-java-class), pass it to
 `new Steward(...)`.
 
-#### In Your Database
+### In Your Database
 
 <!-- tabs: on the docs site, these are tabs -->
 
-##### In application.yaml
+#### In application.yaml
 
 <!-- code-tabs -->
 
@@ -2006,7 +2002,7 @@ steward:
   store: database
 ```
 
-###### Options
+##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
 |---|---|---|---|
@@ -2015,7 +2011,7 @@ steward:
 
 <!-- /code-tabs -->
 
-##### Without Spring
+#### Without Spring
 
 <!-- code-tabs -->
 
@@ -2025,7 +2021,7 @@ store.createTable();                                              // its tables,
 Steward steward = new Steward(allowances, store);
 ```
 
-###### Methods
+##### Methods
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
@@ -2050,11 +2046,11 @@ They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-speci
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
 Oracle), make the tables with [your own migrations](#your-own-migrations-flyway-liquibase).
 
-#### In Memory
+### In Memory
 
 <!-- tabs: on the docs site, these are tabs -->
 
-##### In application.yaml
+#### In application.yaml
 
 <!-- code-tabs -->
 
@@ -2063,7 +2059,7 @@ steward:
   store: memory
 ```
 
-###### Options
+##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
 |---|---|---|---|
@@ -2071,7 +2067,7 @@ steward:
 
 <!-- /code-tabs -->
 
-##### Without Spring
+#### Without Spring
 
 <!-- code-tabs -->
 
@@ -2079,7 +2075,7 @@ steward:
 Steward steward = new Steward(allowances, new MemoryAllowanceStore());
 ```
 
-###### Methods
+##### Methods
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
@@ -2096,13 +2092,13 @@ A restart forgets what was spent, so:
 
 An API that says nothing about what's remaining is safest in the database.
 
-#### Somewhere Else
+### Somewhere Else
 
 Implement `AllowanceStore` (read and write a row per allowance, record and read runs) and make it a bean.
 `MemoryAllowanceStore` is a short example to start from.
 Without Spring, pass it to `new Steward(...)` instead.
 
-#### Your Own Migrations (Flyway, Liquibase)
+### Your Own Migrations (Flyway, Liquibase)
 
 Steward makes its tables itself; it doesn't use Flyway or Liquibase. This is only for an app whose own migrations
 must be the only thing that changes its database:
@@ -2135,11 +2131,11 @@ tables or columns; it never changes or removes them. 0.12 added `steward_fetch`,
 [endpoint](#endpoints) call was fetched: if your app ever wipes its data, empty `steward_fetch` too, or those calls
 look fresh while their data is gone.
 
-### Monitoring
+## Monitoring
 
 To watch the allowances from outside the app: on a dashboard, with alerts, or from an admin tool.
 
-#### Metrics
+### Metrics
 
 Each allowance becomes Micrometer meters tagged with its `resource`, ready for a dashboard and alerts. Spring Boot
 sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindTo(registry)`.
@@ -2149,7 +2145,7 @@ sets them up; without it, bind them yourself: `new StewardMetrics(steward).bindT
 - **`steward.refused`** – calls refused: too little remaining, or too fast.
 - **`steward.warnings`** – how many warnings there are now.
 
-#### Actuator Endpoint
+### Actuator Endpoint
 
 In an app with Spring Boot Actuator, `/actuator/steward` shows every allowance now, `/actuator/steward/{resource}`
 one, and `/actuator/steward/{resource}/{action}` the calls of an action your app declared a [`Calls`](#calls) bean for
@@ -2163,13 +2159,13 @@ management:
         include: steward
 ```
 
-### Testing
+## Testing
 
 So your app's tests never call a real API, keep the count in memory and turn the start-up check off.
 
 <!-- tabs: on the docs site, these are tabs -->
 
-##### In application.yaml
+#### In application.yaml
 
 ```yaml
 steward:
@@ -2177,7 +2173,7 @@ steward:
   catch-up-on-start: false
 ```
 
-##### By Hand
+#### By Hand
 
 With a fixed clock, too:
 
@@ -2189,7 +2185,7 @@ steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaini
 
 <!-- /tabs -->
 
-#### Testing Endpoints
+### Testing Endpoints
 
 Bind Spring's `MockRestServiceServer` to the group's client, so the interface's calls get your canned responses, and
 the saver, the note of what was fetched and plans all run as they would:
