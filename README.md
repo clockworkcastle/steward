@@ -3,10 +3,8 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [APIs](#apis)<br>
-**Guide:** [Spending](#spending) · [Planning](#planning) · [Fetching](#fetching) · [Running It](#running-it)<br>
-**Reference:** [How Calls Are Counted](#how-calls-are-counted) · [Annotations](#annotations) · [Warnings](#warnings) · [Errors](#errors) ·
-[Limitations](#limitations)<br>
-**More:** [Example Projects](#example-projects)
+**Guide:** [Spend](#spend) · [Plan](#plan) · [Fetch](#fetch) · [Run](#run)<br>
+**More:** [Warnings](#warnings) · [Errors](#errors) · [Limitations](#limitations) · [Example Projects](#example-projects)
 
 ### Overview
 
@@ -59,7 +57,7 @@ only the app itself spends (individual).
 
 On every call:
 
-1. **Check** – is there enough remaining at the call's priority? It asks the usage check first if the resource's count is
+1. **Check** – is there enough remaining at the call's priority? It asks the [usage check](#usage-check) first if the resource's count is
    old, and refuses the call, saying why, if not.
 2. **Wait** – for a free slot, if the resource also has a speed limit.
 3. **Send** – the request, untouched.
@@ -87,6 +85,60 @@ sequenceDiagram
         S-->>App: Steward.Refused: "1 call needed, 0 remaining until it resets"
     end
 ```
+
+#### How Calls Are Counted
+
+Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely
+on an API that doesn't send usage headers.
+
+##### Where "Remaining" Comes From
+
+Steward takes what's remaining from the best source it has:
+
+- **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's remaining, and Steward keeps that number, whatever
+  the API charged for the call. After each call, Steward's count is the API's.
+- **No headers** – Steward counts each call itself, from your estimated cost and [`charges()`](#which-responses-cost). That's a guess at
+  how the API counts, and it can [drift](#when-the-count-can-drift).
+- **The [usage check](#usage-check)** (the example's `GET /usage`) – puts it right.
+
+##### When The Count Can Drift
+
+Steward's count is only as good as what it can see. Where the number comes from after each response:
+
+```mermaid
+flowchart TD
+    A[A response comes back] --> B{Usage headers?}
+    B -->|yes| C["Keep the API's number<br/>(in sync)"]
+    B -->|no| D["Count it ourselves:<br/>estimated cost and charges()"]
+    D --> E["A guess at how the API counts<br/>(can drift)"]
+    E --> F["Put right by the usage check:<br/>asked again when the number is 15 minutes old"]
+    F --> C
+```
+
+What can put it out of step, and what puts it right:
+
+| What happens | API sends usage headers | API sends none |
+|---|---|---|
+| The API doesn't charge for some responses (empty, errors, a free endpoint) | in sync: its header says so | drifts, unless `charges()` matches the API's rules |
+| A call made without Steward (no interceptor on that client) | put right by the next counted response | put right by the next usage check |
+| Another app uses the same key | put right by the next response, with a warning | put right by the next usage check |
+| The day or month starts again | in sync | Steward starts again at the declared period |
+| A restart, count kept in memory | the next response, or the usage check at start-up | the usage check at start-up |
+
+An API with neither usage headers nor a usage check can only be counted by Steward. Give it the right `charges()`,
+and keep its key to this app.
+
+##### A Jump In The Count
+
+When the API's count falls well beyond what Steward counted since its last response (more than 10, or 5% of the
+limit), Steward warns and logs it:
+
+```
+The API's count fell 100 more than our 1 call since its last response: is another app using this key?
+```
+
+The usual cause is the same key in another program: a laptop and a server, a test script, a colleague. Give each its
+own key if the API allows.
 
 ### Example
 
@@ -146,7 +198,7 @@ The APIs your app calls, such as the Football Scores API in the [example](#examp
 Define each endpoint of the API you're using. Every call your app makes to it goes through Steward, which [stops](#when-a-call-is-refused) any call
 that would go over your [allowance](#allowances) and saves the last of it for [important](#priorities) calls. You can
 then [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation)
-with the user before spending, and [run](#run) only the calls whose data is stale and needs fetching again.
+with the user before spending, and [run](#plans) only the calls whose data is stale and needs fetching again.
 
 Define them in one of three ways:
 
@@ -630,7 +682,7 @@ steward:
 | `stale-if-low` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
 | `steward.allowances.<name>` | its name, used everywhere else | yes | – |
 | `usage-cost` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usage-url` | the API's usage endpoint, asked for [its own count](#usage-check); a class when it needs a key from outside configuration | no | none |
 | `used-up-status`, `used-up-retry-after` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
 
 <!-- /code-tabs -->
@@ -674,7 +726,7 @@ class ScoresAllowance implements Allowance {
 | `resource()` | its name, used everywhere else | yes | – |
 | `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
 | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
-| `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usage()` | the API's usage endpoint, asked for [its own count](#usage-check); a class when it needs a key from outside configuration | no | none |
 | `usageCost()` | what one usage check costs, counted each time | no | 0 |
 | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
 
@@ -723,7 +775,7 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 | `resource()` | its name, used everywhere else | yes | – |
 | `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
 | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
-| `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usage()` | the API's usage endpoint, asked for [its own count](#usage-check); a class when it needs a key from outside configuration | no | none |
 | `usageCost()` | what one usage check costs, counted each time | no | 0 |
 | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
 
@@ -737,12 +789,12 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [li
 `headers` is where the API's responses say what's remaining, so Steward's count matches the API's. Check which your API
 sends in [Usage Headers](#usage-headers). An allowance is about the whole API: what's
 true of one endpoint, such as what it costs or when its data goes stale, is on the endpoint
-([Fetching](#fetching)).
+([Fetch](#fetch)).
 
 ### Usage Headers
 
 Many APIs say in every response how much is remaining, in its HTTP headers. Steward reads them, so its count matches the
-API's. Without them, Steward counts each call itself, which can [drift](#where-remaining-comes-from) from the API's
+API's. Without them, Steward counts each call itself, which can [drift](#when-the-count-can-drift) from the API's
 count.
 
 #### Which Headers
@@ -833,6 +885,80 @@ steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.r
 An API that says nothing in its responses can still have a [usage endpoint](#allowances), or
 Steward counts the calls itself.
 
+### Usage Check
+
+Some APIs have an endpoint that says how much is remaining, such as the example's `GET /usage`. Steward asks it to put
+its own count right. Give the allowance its address, or a class that asks it:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+Its address; Steward sends a GET there (not counted as a call) and reads the response with the allowance's own
+headers:
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      headers: x-ratelimit
+      usage-url: https://api.football-scores.example/usage
+```
+
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `recheck-after` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `steward.catch-up-on-start` | ask each API's usage check at start-up; `false` in tests | no | `true` |
+| `usage-cost` | what one usage check costs, counted each time | no | 0 |
+| `usage-url` | the API's usage endpoint, asked for its own count | no | none |
+
+<!-- /code-tabs -->
+
+#### In A Class
+
+For a check that needs more, such as a key kept in your app's database, with a client that isn't connected to
+Steward (the check isn't a call):
+
+<!-- code-tabs -->
+
+```java
+public Count usage() {
+    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // GET /usage: what the API says is remaining
+    return new Count(u.remaining(), u.limit(), u.resetsAt());
+}
+```
+
+##### Methods
+
+| Method | What it sets | Required | Default |
+|---|---|---|---|
+| `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `usage()` | the API's usage endpoint, asked for its own count | no | none |
+| `usageCost()` | what one usage check costs, counted each time | no | 0 |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
+
+Steward asks the usage check:
+
+- **At start-up** – when it keeps its count in memory and doesn't know (`steward.catch-up-on-start: false` turns
+  this off, for tests).
+- **When the API refuses a call.**
+- **Before a decision** (a call, an estimate, how many more fit, spare capacity, a plan) – once the API's own number
+  is older than `recheckAfter()`: 15 minutes by default.
+
+It never asks for a plain read (`now`, `all`, `available`), or while responses keep bringing the API's number. If the
+API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage check
+is free.
+
+The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
+check. Buy a bigger plan, and Steward follows the API.
+
 ### Rate Limits
 
 Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it on the allowance:
@@ -890,7 +1016,116 @@ Too fast: 10 calls a minute, the next can go in 40 s
 It's a simple window, for one app. For bursts, several windows or retries, use a rate limiter such as Bucket4j
 beside Steward.
 
-## Spending
+### Which Responses Cost
+
+If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as your estimated
+cost, unless you say which responses are free:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      charges: not-for-empty     # empty responses (204, or no body) are free
+```
+
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `charges` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+
+<!-- /code-tabs -->
+
+#### In A Class
+
+<!-- code-tabs -->
+
+```java
+public Charges charges() { return Charges.NOT_FOR_EMPTY; }
+```
+
+##### Methods
+
+| Method | What it sets | Required | Default |
+|---|---|---|---|
+| `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
+
+- **`ALWAYS`** (default) – every response costs.
+- **`NOT_FOR_ERRORS`** – errors (4xx, 5xx) are free.
+- **`NOT_FOR_EMPTY`** – empty responses (204, or no body) are free.
+- **`ONLY_WITH_DATA`** – errors and empty responses are free.
+
+When only your app can tell, count from the response:
+
+```java
+steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
+```
+
+A `429 Too Many Requests` never counts: the call was refused, not used.
+
+### When The API Refuses A Call
+
+Sometimes Steward thinks there's room and the API says no: another app used the rest, or the count drifted. Steward
+doesn't count the refused call, and puts its count right straight away:
+
+1. **From the refusal's usage headers** – if it has them.
+2. **Else from the usage check** – if there is one.
+3. **Else by sending nothing** – until the refusal's `Retry-After`, or the reset.
+
+Which responses mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
+minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says it differently names it:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      used-up-status: 401        # an API that answers 401
+      used-up-retry-after: 0s    # whatever its Retry-After
+```
+
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `used-up-status`, `used-up-retry-after` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
+#### In A Class
+
+<!-- code-tabs -->
+
+```java
+public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // an API that answers 401
+```
+
+##### Methods
+
+| Method | What it sets | Required | Default |
+|---|---|---|---|
+| `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
+
+## Spend
 
 What happens to each call: the priority it runs at, what's left, sharing one key, and what to do when a call is
 refused. The numbers are the football app part way through a day: 952 of its 1,000 calls remaining, 50 of them kept
@@ -945,7 +1180,7 @@ steward.all();   // every allowance's balance, in the order declared
 ```
 
 To ask the API itself now, call `steward.catchUp("scores-api")`. It asks the allowance's
-[usage endpoint](#where-remaining-comes-from), if it has one, and the next balance shows the API's own count.
+[usage endpoint](#usage-check), if it has one, and the next balance shows the API's own count.
 
 #### Spare Capacity
 
@@ -1120,7 +1355,7 @@ Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad))
 ran.stopped();      // "Stopped: 1 call needed, 0 remaining until it resets", or null
 ```
 
-## Planning
+## Plan
 
 Knowing what work costs before doing it: a plan of the work, what goes into it, and what it really cost.
 
@@ -1154,7 +1389,7 @@ plan.estimate();
 <!-- /code-tabs -->
 
 Reading a plan is free: it never spends anything. If Steward's number is more than 15 minutes old, it may first ask
-the API's [usage endpoint](#where-remaining-comes-from). Most APIs don't count that against the allowance, but check
+the API's [usage endpoint](#usage-check). Most APIs don't count that against the allowance, but check
 yours, and set [`usage-cost`](#allowances) if it does.
 
 Read it four ways:
@@ -1537,7 +1772,7 @@ static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each
 steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
 
-## Fetching
+## Fetch
 
 With the API's calls [described as an interface](#define-endpoints), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
@@ -1545,6 +1780,8 @@ in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` 
 and plans take its calls. Here's the [example](#example)'s whole interface, with Steward's annotations: what's true of
 each endpoint ([APIs](#define-endpoints)), and which calls your app makes and where their responses go (this
 section):
+
+<!-- code-tabs -->
 
 ```java
 @HttpExchange
@@ -1594,6 +1831,19 @@ public interface ScoresApi {
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
+
+##### Annotations
+
+| Annotation | What it sets | Required | Default |
+|---|---|---|---|
+| `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
+| `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
+| `@StepByStep` | a plan may make some of its calls, in order | no | all or none |
+| `@With(param, value)` | a parameter the same for every call | no | none |
+
+The rest are explained with [Endpoints](#endpoints).
+
+<!-- /code-tabs -->
 
 These are Steward's annotations, added to the methods of Spring's interface, as `@Cacheable` or `@Transactional` are
 added to a method: Spring reads its own (the path, the parameters) and Steward reads its own. Without them, the
@@ -1728,7 +1978,7 @@ and with a limited API each one costs a call. Two ways to offer a search:
   counted, like a [single call](#vendor-sdk); give it a `staleAfter` only if the same searches come up again.
 
 
-## Running It
+## Run
 
 Where Steward keeps its count, how to watch it, and how to test an app that uses it.
 
@@ -1964,263 +2214,7 @@ void refreshSavesWhatsDue() {
 
 To test code that reads without any calls, run it inside `Endpoints.savedOnly(() -> …)`.
 
-## Reference
-
-What to look up: every warning, what Steward doesn't do, and projects that use it. Every allowance option is in
-[Allowances](#allowances).
-
-### How Calls Are Counted
-
-Steward keeps its count right on its own. Read this when the numbers look wrong, or before you rely on an API that
-doesn't send usage headers.
-
-#### Where "Remaining" Comes From
-
-Steward takes what's remaining from the best source it has:
-
-- **[Usage Headers](#usage-headers)** (the example sends them) – every response says what's remaining, and Steward keeps that number, whatever
-  the API charged for the call. After each call, Steward's count is the API's.
-- **No headers** – Steward counts each call itself, from your estimated cost and [`charges()`](#which-responses-cost). That's a guess at
-  how the API counts, and it can [drift](#when-the-count-can-drift).
-- **The usage check** (`usage()`, the example's `GET /usage`) – puts it right.
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In application.yaml
-
-Its address; Steward sends a GET there (not counted as a call) and reads the response with the allowance's own
-headers:
-
-<!-- code-tabs -->
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      headers: x-ratelimit
-      usage-url: https://api.football-scores.example/usage
-```
-
-###### Options
-
-| In `application.yaml` | What it sets | Required | Default |
-|---|---|---|---|
-| `recheck-after` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| `steward.catch-up-on-start` | ask each API's usage check at start-up; `false` in tests | no | `true` |
-| `usage-cost` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | the API's usage endpoint, asked for its own count | no | none |
-
-<!-- /code-tabs -->
-
-##### In A Class
-
-For a check that needs more, such as a key kept in your app's database, with a client that isn't connected to
-Steward (the check isn't a call):
-
-<!-- code-tabs -->
-
-```java
-public Count usage() {
-    Usage u = usageClient.get().uri("/usage").retrieve().body(Usage.class);   // GET /usage: what the API says is remaining
-    return new Count(u.remaining(), u.limit(), u.resetsAt());
-}
-```
-
-###### Methods
-
-| Method | What it sets | Required | Default |
-|---|---|---|---|
-| `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| `usage()` | the API's usage endpoint, asked for its own count | no | none |
-| `usageCost()` | what one usage check costs, counted each time | no | 0 |
-
-<!-- /code-tabs -->
-
-<!-- /tabs -->
-
-Steward asks the usage check:
-
-- **At start-up** – when it keeps its count in memory and doesn't know (`steward.catch-up-on-start: false` turns
-  this off, for tests).
-- **When the API refuses a call.**
-- **Before a decision** (a call, an estimate, how many more fit, spare capacity, a plan) – once the API's own number
-  is older than `recheckAfter()`: 15 minutes by default.
-
-It never asks for a plain read (`now`, `all`, `available`), or while responses keep bringing the API's number. If the
-API bills past its free amount rather than refusing, make `recheckAfter()` a minute or two, as long as its usage check
-is free.
-
-The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
-check. Buy a bigger plan, and Steward follows the API.
-
-#### Which Responses Cost
-
-If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as your estimated
-cost, unless you say which responses are free:
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In application.yaml
-
-<!-- code-tabs -->
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      charges: not-for-empty     # empty responses (204, or no body) are free
-```
-
-###### Options
-
-| In `application.yaml` | What it sets | Required | Default |
-|---|---|---|---|
-| `charges` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-
-<!-- /code-tabs -->
-
-##### In A Class
-
-<!-- code-tabs -->
-
-```java
-public Charges charges() { return Charges.NOT_FOR_EMPTY; }
-```
-
-###### Methods
-
-| Method | What it sets | Required | Default |
-|---|---|---|---|
-| `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-
-<!-- /code-tabs -->
-
-<!-- /tabs -->
-
-- **`ALWAYS`** (default) – every response costs.
-- **`NOT_FOR_ERRORS`** – errors (4xx, 5xx) are free.
-- **`NOT_FOR_EMPTY`** – empty responses (204, or no body) are free.
-- **`ONLY_WITH_DATA`** – errors and empty responses are free.
-
-When only your app can tell, count from the response:
-
-```java
-steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
-```
-
-A `429 Too Many Requests` never counts: the call was refused, not used.
-
-#### When The Count Can Drift
-
-Steward's count is only as good as what it can see. Where the number comes from after each response:
-
-```mermaid
-flowchart TD
-    A[A response comes back] --> B{Usage headers?}
-    B -->|yes| C["Keep the API's number<br/>(in sync)"]
-    B -->|no| D["Count it ourselves:<br/>estimated cost and charges()"]
-    D --> E["A guess at how the API counts<br/>(can drift)"]
-    E --> F["Put right by the usage check:<br/>asked again when the number is 15 minutes old"]
-    F --> C
-```
-
-What can put it out of step, and what puts it right:
-
-| What happens | API sends usage headers | API sends none |
-|---|---|---|
-| The API doesn't charge for some responses (empty, errors, a free endpoint) | in sync: its header says so | drifts, unless `charges()` matches the API's rules |
-| A call made without Steward (no interceptor on that client) | put right by the next counted response | put right by the next usage check |
-| Another app uses the same key | put right by the next response, with a warning | put right by the next usage check |
-| The day or month starts again | in sync | Steward starts again at the declared period |
-| A restart, count kept in memory | the next response, or the usage check at start-up | the usage check at start-up |
-
-An API with neither usage headers nor a usage check can only be counted by Steward. Give it the right `charges()`,
-and keep its key to this app.
-
-#### When The API Refuses A Call
-
-Sometimes Steward thinks there's room and the API says no: another app used the rest, or the count drifted. Steward
-doesn't count the refused call, and puts its count right straight away:
-
-1. **From the refusal's usage headers** – if it has them.
-2. **Else from the usage check** – if there is one.
-3. **Else by sending nothing** – until the refusal's `Retry-After`, or the reset.
-
-Which responses mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
-minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says it differently names it:
-
-<!-- tabs: on the docs site, these are tabs -->
-
-##### In application.yaml
-
-<!-- code-tabs -->
-
-```yaml
-steward:
-  allowances:
-    scores-api:
-      used-up-status: 401        # an API that answers 401
-      used-up-retry-after: 0s    # whatever its Retry-After
-```
-
-###### Options
-
-| In `application.yaml` | What it sets | Required | Default |
-|---|---|---|---|
-| `used-up-status`, `used-up-retry-after` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
-
-<!-- /code-tabs -->
-
-##### In A Class
-
-<!-- code-tabs -->
-
-```java
-public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // an API that answers 401
-```
-
-###### Methods
-
-| Method | What it sets | Required | Default |
-|---|---|---|---|
-| `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
-
-<!-- /code-tabs -->
-
-<!-- /tabs -->
-
-#### A Jump In The Count
-
-When the API's count falls well beyond what Steward counted since its last response (more than 10, or 5% of the
-limit), Steward warns and logs it:
-
-```
-The API's count fell 100 more than our 1 call since its last response: is another app using this key?
-```
-
-The usual cause is the same key in another program: a laptop and a server, a test script, a colleague. Give each its
-own key if the API allows.
-
-### Annotations
-
-| Annotation | What it sets | Required | Default |
-|---|---|---|---|
-| `@Cost("…")` | what one call costs: a number, an expression over its arguments, or your own bean's method | no | learnt; 1 until then |
-| `@CountFrom("#response…")` | where a response says the API's remaining count, when no headers do (an SDK that shows it) | no | – |
-| `@ForEach(param, values, atMost, after)` | one call per value; `atMost` while not known yet; the call that makes them known | no | one call |
-| `@Importance(priority)` | the [priority](#priorities) its calls run at | no | `Priority.NORMAL` |
-| `@Pages(param, atMost, until)` | a page loop whose length the responses say | no | one page |
-| `@SaveWith(value, has)` | where the response goes; whether it's still there | no | not saved |
-| `@StaleAfter("6h")` | how long after it's fetched its data goes stale: a duration or `forever` | no | always due |
-| `@StepByStep` | a plan may make some of its calls, in order | no | all or none |
-| `@StewardApi("scores-api")` | on an interface your own class implements: the allowance its calls spend | yes, for one | – |
-| `@With(param, value)` | a parameter the same for every call | no | none |
-
-### Fetching Options
-
-`fetch` (when calls are due again) and `stale-if-low` are an allowance's [options](#allowances), set with the rest of it.
-
-### Warnings
+## Warnings
 
 Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
 sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
@@ -2252,7 +2246,7 @@ API said.
 | "ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where it's saved" | code calls the API where it should [read](#reading) | `endpoints.read(...)`, or your own store |
 | "Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for." | the allowance keeps running out (3 or more of the last 7 periods) | a plan of about that size, or less work; it counts what was refused, so it may be a little low |
 
-### Errors
+## Errors
 
 A mistake in how Steward is set up stops the app as it starts, naming what's wrong, so it's never found later:
 
@@ -2269,7 +2263,7 @@ A mistake in how Steward is set up stops the app as it starts, naming what's wro
 Asking about an allowance that isn't declared, such as `steward.balance("scores-ap")`, throws an
 `IllegalArgumentException`: "No allowance declared for scores-ap".
 
-### Limitations
+## Limitations
 
 Where Steward falls short, and what to do about it:
 
