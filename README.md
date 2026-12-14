@@ -586,7 +586,7 @@ In Spring Boot, `@Spends(resource = "scores-api", cost = 2)` on a bean's method 
 
 An allowance is how much you may use of one API, such as 1,000
 calls a day, and Steward checks every call against it. Declare one for each: in `application.yaml`, as a Spring bean
-or as a plain Java class. All three have the same [options](#options). Only a usage check that needs something
+or as a plain Java class. All three have the same options, listed beside each. Only a usage check that needs something
 from outside your configuration, such as a key kept in your app's database, needs a class.
 
 <!-- tabs: on the docs site, these are tabs -->
@@ -594,6 +594,8 @@ from outside your configuration, such as a key kept in your app's database, need
 #### In application.yaml
 
 The simplest way, with no code (Spring Boot only). Under `steward.allowances`, by its name:
+
+<!-- code-tabs -->
 
 ```yaml
 steward:
@@ -607,9 +609,37 @@ steward:
       stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
 ```
 
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `ask-above` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `charges` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+| `fetch` (`path`, `stale-after`) | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `headers` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
+| `label`, `unit` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
+| `limit`, `period` | how many, and how often it starts again (`day`, `month`) | yes | – |
+| `mode` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
+| `optional-floor` | optional work stops below this share of the limit | no | 0.3 (30%) |
+| `pace` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
+| `pace-wait` | the longest a call waits for a free slot | no | a minute |
+| `per-user-limit`, `per-user-period` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
+| `recheck-after` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | the API's [own header names](#its-own-header-names) | no | none |
+| `reserve` | kept spare: only essential work may spend it | no | 0 |
+| `stale-if-low` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
+| `steward.allowances.<name>` | its name, used everywhere else | yes | – |
+| `usage-cost` | what one usage check costs, counted each time | no | 0 |
+| `usage-url` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `used-up-status`, `used-up-retry-after` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
 #### As A Spring Bean
 
 A class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
+
+<!-- code-tabs -->
 
 ```java
 @Component
@@ -624,10 +654,38 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
+##### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+| `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
+| `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
+| `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
+| `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
+| `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
+| `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
+| `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
+| `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
+| `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
+| `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `reserve()` | kept spare: only essential work may spend it | no | 0 |
+| `resource()` | its name, used everywhere else | yes | – |
+| `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
+| `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usageCost()` | what one usage check costs, counted each time | no | 0 |
+| `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
 #### As A Plain Java Class
 
 In plain Java, Dropwizard, Quarkus or any other app without Spring: the same class without `@Component`. Create
 Steward with it once, and keep it for the app's life:
+
+<!-- code-tabs -->
 
 ```java
 class ScoresAllowance implements Allowance {
@@ -645,6 +703,32 @@ store.createTable();                                              //   new Memor
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
 
+##### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+| `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
+| `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
+| `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
+| `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
+| `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
+| `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
+| `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
+| `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
+| `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
+| `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `reserve()` | kept spare: only essential work may spend it | no | 0 |
+| `resource()` | its name, used everywhere else | yes | – |
+| `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
+| `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
+| `usageCost()` | what one usage check costs, counted each time | no | 0 |
+| `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
 This `steward` is the one the [endpoints](#endpoints) are given (Without Spring Boot). Without Spring there's
 no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [limitations](#limitations).
 
@@ -654,31 +738,6 @@ no `application.yaml`, `@Spends`, 503 or Actuator endpoint: one of Steward's [li
 sends in [Usage Headers](#usage-headers). An allowance is about the whole API: what's
 true of one endpoint, such as what it costs or when its data goes stale, is on the endpoint
 ([Fetching](#fetching)).
-
-#### Options
-
-| In `application.yaml` | In a class (bean or plain) | What it sets | Required | Default |
-|---|---|---|---|---|
-| `ask-above` | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
-| `charges` | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-| `fetch` (`path`, `stale-after`) | `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
-| `headers` | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
-| `label`, `unit` | `label()`, `unit()` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
-| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
-| `limit`, `period` | `limit()`, `period()` | how many, and how often it starts again (`day`, `month`) | yes | – |
-| `mode` | `mode()` | [`individual`](#modes) (one person's or app's key) or [`pooled`](#pooled-allowances) (one key for everyone) | no | `individual` |
-| `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
-| `pace` | `pace()` | a [speed limit](#rate-limits) too, e.g. `10/minute` | no | none |
-| `pace-wait` | `pace().waitingAtMost(...)` | the longest a call waits for a free slot | no | a minute |
-| `per-user-limit`, `per-user-period` | `perUser()` | pooled: each person's ceiling and how often it starts again, e.g. 50 a day | no | none |
-| `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
-| `stale-if-low` | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
-| `steward.allowances.<name>` | `resource()` | its name, used everywhere else | yes | – |
-| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | `usage()` | the API's usage endpoint, asked for [its own count](#where-remaining-comes-from); a class when it needs a key from outside configuration | no | none |
-| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API [refused a call](#when-the-api-refuses-a-call) as used up | no | 429, over 60s |
-
 
 ### Usage Headers
 
@@ -707,6 +766,8 @@ An API with its own names: name each one it sends. Every part is optional.
 
 ##### In application.yaml
 
+<!-- code-tabs -->
+
 ```yaml
 steward:
   allowances:
@@ -719,7 +780,19 @@ steward:
       reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
 ```
 
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `headers` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
+| `remaining-header`, `limit-header`, `used-header`, `cost-header` | its own header names | no | none |
+| `reset-header`, `reset-format` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
+
+<!-- /code-tabs -->
+
 ##### In A Class
+
+<!-- code-tabs -->
 
 ```java
 public Headers headers() {
@@ -730,6 +803,16 @@ public Headers headers() {
             .withCost("x-call-cost");                                     // what this one call cost
 }
 ```
+
+###### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
+| `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
+| `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
+
+<!-- /code-tabs -->
 
 `Headers.Reset` is `EPOCH_SECONDS`, `SECONDS_FROM_NOW` or `ISO_8601`.
 
@@ -747,24 +830,53 @@ Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtur
 steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
-An API that says nothing in its responses can still have a [usage endpoint](#options), or
+An API that says nothing in its responses can still have a [usage endpoint](#allowances), or
 Steward counts the calls itself.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `headers` | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
-| `remaining-header`, `limit-header`, `used-header`, `cost-header` | `Headers.remaining(...)`, `.withLimit`, `.withUsed`, `.withCost` | its own header names | no | none |
-| `reset-header`, `reset-format` | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 
 ### Rate Limits
 
-Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it:
+Some APIs limit speed as well as the total: 1,000 a day **and** 10 a minute. Declare it on the allowance:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      pace: 10/minute            # default: none
+```
+
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `pace` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
+| `pace-wait` | the longest a call waits for a free slot (such as `5s`) | no | a minute |
+
+<!-- /code-tabs -->
+
+#### In A Class
+
+<!-- code-tabs -->
 
 ```java
 public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
+
+##### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `.waitingAtMost(Duration)` | the longest a call waits for a free slot (such as `5s`) | no | a minute |
+| `pace()` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
 
 A call past the pace waits for the next free slot, up to a minute. One that would wait longer is refused:
 
@@ -777,13 +889,6 @@ Too fast: 10 calls a minute, the next can go in 40 s
 
 It's a simple window, for one app. For bursts, several windows or retries, use a rate limiter such as Bucket4j
 beside Steward.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `pace` | `pace()` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
-| `pace-wait` | `.waitingAtMost(Duration)` | the longest a call waits for a free slot (such as `5s`) | no | a minute |
 
 ## Spending
 
@@ -819,14 +924,7 @@ flowchart LR
 
 At 0 Steward stops, even for essential work. It doesn't send calls and wait for the API to refuse them, because some
 APIs don't refuse past their free amount: they bill for it (Google Maps Platform, for one). The reserve and the 30%
-are set per allowance: see Options, below.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `optional-floor` | `optionalFloor()` | optional work stops below this share of the limit | no | 0.3 (30%) |
-| `reserve` | `reserve()` | kept spare: only essential work may spend it | no | 0 |
+are set on the [allowance](#allowances) (`reserve`, `optional-floor`).
 
 ### Balance
 
@@ -886,8 +984,57 @@ The same shows as a [warning](#warnings) once it's heading for empty.
 
 ### Pooled Allowances
 
-One paid key serves everyone (a hosted app). Mark its allowance pooled (`mode: pooled`), give each person a ceiling if
-you want one (`per-user-limit: 50` a day), and run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's:
+One paid key serves everyone (a hosted app). Mark its allowance pooled, and give each person a ceiling if you want
+one:
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      mode: pooled               # one key for everyone
+      per-user-limit: 50         # each person's ceiling ...
+      per-user-period: day       # ... a day
+  pooled:
+    user-from-principal: true    # a web request is its signed-in user's
+```
+
+##### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `mode` | `individual` or `pooled` | no | `individual` |
+| `per-user-limit`, `per-user-period` | each person's ceiling and how often it starts again | no | none; the allowance's period |
+| `steward.pooled.user-from-principal` | run each web request as its signed-in user | no | `false` |
+
+<!-- /code-tabs -->
+
+#### In A Class
+
+<!-- code-tabs -->
+
+```java
+public Mode mode() { return Mode.POOLED; }                         // one key for everyone
+public PerUser perUser() { return new PerUser(50, Period.DAY); }   // each person's ceiling: 50 a day
+```
+
+##### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `mode()` | `individual` or `pooled` | no | `individual` |
+| `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
+
+Then run each person's work as theirs. Work outside `as` (scheduled fetches, data everyone reads) is the pool's:
 
 ```java
 Steward.as("user-42", () -> scores.refresh(league));   // counts towards the pool and user-42
@@ -905,14 +1052,6 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
   signed-in user (the principal's name). Pass an id, never personal data: it's kept in `steward_share`.
 - **Only need "N a day each"?** That's a table and a check; you may not need Steward for it. Pooled allowances earn
   their place for keeping the pool in step with the API, priorities across people, and every answer being per person.
-
-#### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `mode` | `mode()` | `individual` or `pooled` | no | `individual` |
-| `per-user-limit`, `per-user-period` | `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
-| `steward.pooled.user-from-principal` | – | run each web request as its signed-in user | no | `false` |
 
 ### When A Call Is Refused
 
@@ -1003,6 +1142,8 @@ steward.plan()                 an empty plan
 
 A plan starts empty and `add` is the one way in, so it can be built step by step:
 
+<!-- code-tabs -->
+
 ```java
 Plan plan = steward.plan();
 if (settings.fixtures()) plan.add(fixtures);
@@ -1010,9 +1151,19 @@ if (settings.live())     plan.add(LIVE_MATCH.every(Duration.ofSeconds(seconds)).
 plan.estimate();
 ```
 
+##### Arguments
+
+| Method | Takes | What it adds |
+|---|---|---|
+| `add` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do now |
+| `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do after the allowance starts again |
+| `all` | – | count every listed call, not only the due ones |
+
+<!-- /code-tabs -->
+
 Reading a plan is free: it never spends anything. If Steward's number is more than 15 minutes old, it may first ask
 the API's [usage endpoint](#where-remaining-comes-from). Most APIs don't count that against the allowance, but check
-yours, and set [`usage-cost`](#options) if it does.
+yours, and set [`usage-cost`](#allowances) if it does.
 
 Read it four ways:
 
@@ -1020,12 +1171,28 @@ Read it four ways:
 
 #### Estimate
 
+<!-- code-tabs -->
+
 ```java
 steward.plan().add(FIXTURES.times(5)).estimate().text();           // "5 calls · 902 remaining · fits 180 times"
 steward.plan().add(LAST_SEASON.times(40)).estimate().text();       // "up to 40 calls · 652 remaining · fits 16 times"
 steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
         .estimate().text();                                        // "about 132 calls · 902 remaining · fits 6 times"
 ```
+
+##### Fields
+
+| Field | What it is |
+|---|---|
+| `afterTheReset()` | what it costs after the reset |
+| `cost()` | what it costs now |
+| `fits()` | whether all of it fits, the next period's part and the optional part too |
+| `howMany()` | how many times it fits in what's remaining (0: it doesn't) |
+| `optional()` | how much of it is optional work |
+| `remaining()` | what's remaining to it now, at its priority |
+| `text()` | its line: one job's, such as "about 132 calls · 902 remaining · fits 6 times", or several jobs' together, such as "309 calls · fits · 593 to spare" |
+
+<!-- /code-tabs -->
 
 - **"About"** – the [actual cost](#actual-cost) of recent runs. **"Up to"** – a ranged action, at its most.
 - **Fits N times** – how many more times it fits in what's remaining at its priority, also `estimate().howMany()`.
@@ -1055,20 +1222,6 @@ steward.plan()
 
 Every job in a plan must be on the same allowance; read the same plan with [`confirmation()`](#confirmation) to ask
 the person first.
-
-##### Fields
-
-What `estimate()` returns:
-
-| Field | What it is |
-|---|---|
-| `afterTheReset()` | what it costs after the reset |
-| `cost()` | what it costs now |
-| `fits()` | whether all of it fits, the next period's part and the optional part too |
-| `howMany()` | how many times it fits in what's remaining (0: it doesn't) |
-| `optional()` | how much of it is optional work |
-| `remaining()` | what's remaining to it now, at its priority |
-| `text()` | its line: one job's, such as "about 132 calls · 902 remaining · fits 6 times", or several jobs' together, such as "309 calls · fits · 593 to spare" |
 
 #### Breakdown
 
@@ -1110,7 +1263,7 @@ It asks when:
 
 - **It doesn't fit** – at the work's priority.
 - **It crosses a line** – it would spend the reserve, or take what's remaining below where optional work stops.
-- **It costs a lot** – more than 10% of what's remaining (`askAbove()`; 0 asks every time).
+- **It costs a lot** – more than 10% of what's remaining (the allowance's [`ask-above`](#allowances); 0 asks every time).
 
 Otherwise `ask()` is false, and the one choice is all of it. The choices:
 
@@ -1137,12 +1290,6 @@ Match follow(@PathVariable long id, @RequestParam long count) {
     return steward.run(LIVE_MATCH.times(count), () -> followMatch(id, count)).result();
 }
 ```
-
-##### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `ask-above` | `askAbove()` | ask the person before work costing more than this share of what's remaining; 0: every time | no | 0.1 (10%) |
 
 #### Run
 
@@ -1171,17 +1318,6 @@ it's saved".
 
 <!-- /tabs -->
 
-#### Arguments
-
-| Method | Takes | What it adds |
-|---|---|---|
-| `add` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do now |
-| `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do after the allowance starts again |
-| `all` | – | count every listed call, not only the due ones |
-
-Then read it with `estimate()` (below), `breakdown()` (a list of `Calls.Answer`, one per piece) or
-[`confirmation()`](#confirmation).
-
 For a single cost with no action, `steward.estimate(resource, cost)` takes an allowance's name and a plain cost instead:
 `steward.estimate("scores-api", 12).text()` gives "12 calls · 902 remaining".
 
@@ -1194,6 +1330,8 @@ What goes into a [plan](#plans): an action you declare, run as a job, or the cal
 Name each kind of work once, with your estimate of what one costs, and Steward can price it, check it and learn what it
 really costs. Most work is more than one call: a batch across several items, or a job that keeps calling for an hour or two.
 
+<!-- code-tabs -->
+
 ```java
 static final Action FIXTURES    = Action.of("scores-api", "fixtures", Cost.each(1));    // 1 per competition
 static final Action LAST_SEASON = Action.of("scores-api", "last season", Cost.each(1))  // 1 per page of results
@@ -1201,6 +1339,29 @@ static final Action LAST_SEASON = Action.of("scores-api", "last season", Cost.ea
 static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.each(2))   // 2 per refresh: /live, /stats
         .stepByStep();
 ```
+
+##### Arguments
+
+In the order `Action.of(...)` takes them:
+
+| # | Argument | What it sets | Required |
+|---|---|---|---|
+| 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
+| 2 | `name` | its name, shown in estimates, confirmations and breakdowns (such as `"live match"`) | yes |
+| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 each), `Cost.each(1).plus(2)` (2 plus 1 each); runs then learn the [actual cost](#actual-cost) | yes |
+
+##### Options
+
+| In code | What it sets | Required | Default |
+|---|---|---|---|
+| `.at(priority)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
+| `.every(frequency).over(span)` | a job: repeated at this frequency for this long | no | once |
+| `.ranged()` | the count is the most: "up to 40 calls" | no | exactly the count |
+| `.reserved()` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
+| `.stepByStep()` | each call checked; it stops when the next won't fit | no | all-or-nothing |
+| `.times(count)` | a job: this many | no | once |
+
+<!-- /code-tabs -->
 
 You choose what one is: an item, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
 before it starts unless its most fits.
@@ -1234,27 +1395,6 @@ LIVE_MATCH.every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2));   // fo
 - **A setting that changes how many** – work out the count in your app and pass it to `times(count)`.
 - **A setting that changes what one costs** – declare another action, such as one with full detail and one without, and
   pick the one the setting asks for.
-
-##### Arguments
-
-In the order `Action.of(...)` takes them:
-
-| # | Argument | What it sets | Required |
-|---|---|---|---|
-| 1 | `resource` | which allowance it spends (such as `"scores-api"`) | yes |
-| 2 | `name` | its name, shown in estimates, confirmations and breakdowns (such as `"live match"`) | yes |
-| 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 each), `Cost.each(1).plus(2)` (2 plus 1 each); runs then learn the [actual cost](#actual-cost) | yes |
-
-##### Options
-
-| In code | What it sets | Required | Default |
-|---|---|---|---|
-| `.at(priority)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
-| `.every(frequency).over(span)` | a job: repeated at this frequency for this long | no | once |
-| `.ranged()` | the count is the most: "up to 40 calls" | no | exactly the count |
-| `.reserved()` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
-| `.stepByStep()` | each call checked; it stops when the next won't fit | no | all-or-nothing |
-| `.times(count)` | a job: this many | no | once |
 
 #### Calls
 
@@ -1611,31 +1751,46 @@ Where Steward keeps its count of what's been spent:
 Pick one with `steward.store` in `application.yaml`, or, [without Spring](#as-a-plain-java-class), pass it to
 `new Steward(...)`.
 
-##### Options
-
-| In `application.yaml` | Without Spring | What it sets | Required | Default |
-|---|---|---|---|---|
-| `steward.create-tables` | `store.createTable()` | Steward makes its own tables; `false` if your migrations do | no | `true` |
-| `steward.store` | `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | no | the database, if there is one |
-
 #### In Your Database
 
 <!-- tabs: on the docs site, these are tabs -->
 
 ##### In application.yaml
 
+<!-- code-tabs -->
+
 ```yaml
 steward:
   store: database
 ```
 
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `steward.create-tables` | Steward makes its own tables; `false` if your migrations do | no | `true` |
+| `steward.store` | where the count is kept: `database` or `memory` | no | the database, if there is one |
+
+<!-- /code-tabs -->
+
 ##### Without Spring
+
+<!-- code-tabs -->
 
 ```java
 JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // any DataSource
 store.createTable();                                              // its tables, if they aren't there
 Steward steward = new Steward(allowances, store);
 ```
+
+###### Options
+
+| In code | What it sets | Required | Default |
+|---|---|---|---|
+| `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | no | the database, if there is one |
+| `store.createTable()` | Steward makes its own tables; `false` if your migrations do | no | `true` |
+
+<!-- /code-tabs -->
 
 <!-- /tabs -->
 
@@ -1659,16 +1814,36 @@ Oracle), make the tables with [your own migrations](#your-own-migrations-flyway-
 
 ##### In application.yaml
 
+<!-- code-tabs -->
+
 ```yaml
 steward:
   store: memory
 ```
 
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `steward.store` | where the count is kept: `database` or `memory` | no | the database, if there is one |
+
+<!-- /code-tabs -->
+
 ##### Without Spring
+
+<!-- code-tabs -->
 
 ```java
 Steward steward = new Steward(allowances, new MemoryAllowanceStore());
 ```
+
+###### Options
+
+| In code | What it sets | Required | Default |
+|---|---|---|---|
+| `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | no | the database, if there is one |
+
+<!-- /code-tabs -->
 
 <!-- /tabs -->
 
@@ -1800,7 +1975,7 @@ To test code that reads without any calls, run it inside `Endpoints.savedOnly(()
 ## Reference
 
 What to look up: every warning, what Steward doesn't do, and projects that use it. Every allowance option is in
-[Allowances](#options).
+[Allowances](#allowances).
 
 ### How Calls Are Counted
 
@@ -1824,6 +1999,8 @@ Steward takes what's remaining from the best source it has:
 Its address; Steward sends a GET there (not counted as a call) and reads the response with the allowance's own
 headers:
 
+<!-- code-tabs -->
+
 ```yaml
 steward:
   allowances:
@@ -1832,10 +2009,23 @@ steward:
       usage-url: https://api.football-scores.example/usage
 ```
 
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `recheck-after` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `steward.catch-up-on-start` | ask each API's usage check at start-up; `false` in tests | no | `true` |
+| `usage-cost` | what one usage check costs, counted each time | no | 0 |
+| `usage-url` | the API's usage endpoint, asked for its own count | no | none |
+
+<!-- /code-tabs -->
+
 ##### In A Class
 
 For a check that needs more, such as a key kept in your app's database, with a client that isn't connected to
 Steward (the check isn't a call):
+
+<!-- code-tabs -->
 
 ```java
 public Count usage() {
@@ -1843,6 +2033,16 @@ public Count usage() {
     return new Count(u.remaining(), u.limit(), u.resetsAt());
 }
 ```
+
+###### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
+| `usage()` | the API's usage endpoint, asked for its own count | no | none |
+| `usageCost()` | what one usage check costs, counted each time | no | 0 |
+
+<!-- /code-tabs -->
 
 <!-- /tabs -->
 
@@ -1861,23 +2061,49 @@ is free.
 The limit you declare works the same way: it's the fallback until the API says its own, in its headers or its usage
 check. Buy a bigger plan, and Steward follows the API.
 
-##### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `recheck-after` | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
-| `steward.catch-up-on-start` | – | ask each API's usage check at start-up; `false` in tests | no | `true` |
-| `usage-cost` | `usageCost()` | what one usage check costs, counted each time | no | 0 |
-| `usage-url` | `usage()` | the API's usage endpoint, asked for its own count | no | none |
-
 #### Which Responses Cost
 
 If the API says what a call cost (in its headers), Steward uses that. If not, every response counts as your estimated
 cost, unless you say which responses are free:
 
+<!-- tabs: on the docs site, these are tabs -->
+
+##### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      charges: not-for-empty     # empty responses (204, or no body) are free
+```
+
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `charges` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+
+<!-- /code-tabs -->
+
+##### In A Class
+
+<!-- code-tabs -->
+
 ```java
 public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 ```
+
+###### Options
+
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
 
 - **`ALWAYS`** (default) – every response costs.
 - **`NOT_FOR_ERRORS`** – errors (4xx, 5xx) are free.
@@ -1891,12 +2117,6 @@ steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.
 ```
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
-
-##### Options
-
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `charges` | `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 
 #### When The Count Can Drift
 
@@ -1937,15 +2157,45 @@ doesn't count the refused call, and puts its count right straight away:
 Which responses mean "used up" is the allowance's to say. By default it's a `429` whose `Retry-After` is more than a
 minute away (a shorter one is a [rate limit](#rate-limits)'s). An API that says it differently names it:
 
+<!-- tabs: on the docs site, these are tabs -->
+
+##### In application.yaml
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  allowances:
+    scores-api:
+      used-up-status: 401        # an API that answers 401
+      used-up-retry-after: 0s    # whatever its Retry-After
+```
+
+###### Options
+
+| In `application.yaml` | What it sets | Required | Default |
+|---|---|---|---|
+| `used-up-status`, `used-up-retry-after` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
+##### In A Class
+
+<!-- code-tabs -->
+
 ```java
 public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // an API that answers 401
 ```
 
-##### Options
+###### Options
 
-| In `application.yaml` | In a class | What it sets | Required | Default |
-|---|---|---|---|---|
-| `used-up-status`, `used-up-retry-after` | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
+| In a class | What it sets | Required | Default |
+|---|---|---|---|
+| `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
 
 #### A Jump In The Count
 
@@ -1976,7 +2226,7 @@ own key if the API allows.
 
 ### Fetching Options
 
-`fetch` (when calls are due again) and `stale-if-low` are an allowance's [options](#options), set with the rest of it.
+`fetch` (when calls are due again) and `stale-if-low` are an allowance's [options](#allowances), set with the rest of it.
 
 ### Warnings
 
