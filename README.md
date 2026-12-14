@@ -3,7 +3,7 @@
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
 **Start:** [Install](#install) · [APIs](#apis) · [Storage](#storage)<br>
-**Guide:** [Spend](#spend) · [Plan](#plan) · [Fetch](#fetch) · [Troubleshooting](#troubleshooting) · [Monitoring](#monitoring) · [Testing](#testing)<br>
+**Guide:** [Usage](#usage) ([Spend](#spend) · [Plan](#plan) · [Fetch](#fetch)) · [Troubleshooting](#troubleshooting) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **More:** [Limitations](#limitations) · [Example Projects](#example-projects)
 
 ### Overview
@@ -1278,7 +1278,12 @@ tables or columns; it never changes or removes them. 0.12 added `steward_fetch`,
 [endpoint](#endpoints) call was fetched: if your app ever wipes its data, empty `steward_fetch` too, or those calls
 look fresh while their data is gone.
 
-## Spend
+## Usage
+
+Using an API within its allowance: what each call may [spend](#spend), [planning](#plan) work before it runs,
+and [fetching](#fetch) only what's due.
+
+### Spend
 
 What happens to each call: the priority it runs at, what's left, sharing one key, and what to do when a call is
 refused. The numbers are the football app part way through a day: 952 of its 1,000 calls remaining, 50 of them kept
@@ -1508,7 +1513,7 @@ Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad))
 ran.stopped();      // "Stopped: 1 call needed, 0 remaining until it resets", or null
 ```
 
-## Plan
+### Plan
 
 Knowing what work costs before doing it: a plan of the work, what goes into it, and what it really cost.
 
@@ -1925,7 +1930,7 @@ static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each
 steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
 
-## Fetch
+### Fetch
 
 With the API's calls [described as an interface](#define-endpoints), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
