@@ -654,9 +654,9 @@ class ScoresAllowance implements Allowance {
 }
 ```
 
-##### Options
+##### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
@@ -703,9 +703,9 @@ store.createTable();                                              //   new Memor
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
 
-##### Options
+##### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
@@ -804,9 +804,9 @@ public Headers headers() {
 }
 ```
 
-###### Options
+###### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `.withReset(name, Headers.Reset...)` | the header saying when it starts again, and its format: `epoch-seconds`, `seconds-from-now`, `iso-8601` | no | none; `epoch-seconds` |
 | `headers()` | which standard headers it sends: `x-ratelimit`, `ietf`, `ietf-structured`, `none` | no | `none`: Steward counts |
@@ -867,9 +867,9 @@ steward:
 public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
 
-##### Options
+##### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `.waitingAtMost(Duration)` | the longest a call waits for a free slot (such as `5s`) | no | a minute |
 | `pace()` | a speed limit as well as the total (such as `10/minute`, `2/second`; `Pace.perMinute(10)`) | no | none |
@@ -1023,9 +1023,9 @@ public Mode mode() { return Mode.POOLED; }                         // one key fo
 public PerUser perUser() { return new PerUser(50, Period.DAY); }   // each person's ceiling: 50 a day
 ```
 
-##### Options
+##### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `mode()` | `individual` or `pooled` | no | `individual` |
 | `perUser()` | each person's ceiling and how often it starts again | no | none; the allowance's period |
@@ -1129,17 +1129,6 @@ Knowing what work costs before doing it: a plan of the work, what goes into it, 
 The work you're about to do, piece by piece, read before it runs: what it will cost and whether it fits, what it's made
 of, or what to ask the person. To check work before starting it, or to show its cost in your app.
 
-```
-steward.plan()                 an empty plan
-   .add(...)  .add(...)        what you're about to do: calls, times(count), every(…).over(…), or an action (once)
-   .afterTheReset(...)         work for after the allowance starts again
-   .all()                      count every listed call, not only the due ones
-   then read it as
-   .estimate()                 what it costs, whether it fits, how many times
-   .breakdown()                each piece, and for calls every call, due or not
-   .confirmation()             the choices to put to the person
-```
-
 A plan starts empty and `add` is the one way in, so it can be built step by step:
 
 <!-- code-tabs -->
@@ -1151,13 +1140,16 @@ if (settings.live())     plan.add(LIVE_MATCH.every(Duration.ofSeconds(seconds)).
 plan.estimate();
 ```
 
-##### Arguments
+##### Methods
 
-| Method | Takes | What it adds |
+| Method | Takes | What it does |
 |---|---|---|
-| `add` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do now |
-| `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | work to do after the allowance starts again |
-| `all` | – | count every listed call, not only the due ones |
+| `add` | a [job](#jobs), an action on its own (once), or [calls](#calls) | adds work to do now |
+| `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | adds work to do after the allowance starts again |
+| `all` | – | counts every listed call, not only the due ones |
+| `breakdown` | – | reads it piece by piece, and every call, due or not ([Breakdown](#breakdown)) |
+| `confirmation` | – | the choices to put to the person ([Confirmation](#confirmation)) |
+| `estimate` | – | what it costs, whether it fits, and how many times ([Estimate](#estimate)) |
 
 <!-- /code-tabs -->
 
@@ -1180,9 +1172,9 @@ steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHou
         .estimate().text();                                        // "about 132 calls · 902 remaining · fits 6 times"
 ```
 
-##### Fields
+##### Methods
 
-| Field | What it is |
+| Method | What it gives |
 |---|---|
 | `afterTheReset()` | what it costs after the reset |
 | `cost()` | what it costs now |
@@ -1350,9 +1342,9 @@ In the order `Action.of(...)` takes them:
 | 2 | `name` | its name, shown in estimates, confirmations and breakdowns (such as `"live match"`) | yes |
 | 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 each), `Cost.each(1).plus(2)` (2 plus 1 each); runs then learn the [actual cost](#actual-cost) | yes |
 
-##### Options
+##### Methods
 
-| In code | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `.at(priority)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
 | `.every(frequency).over(span)` | a job: repeated at this frequency for this long | no | once |
@@ -1783,9 +1775,9 @@ store.createTable();                                              // its tables,
 Steward steward = new Steward(allowances, store);
 ```
 
-###### Options
+###### Methods
 
-| In code | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | no | the database, if there is one |
 | `store.createTable()` | Steward makes its own tables; `false` if your migrations do | no | `true` |
@@ -1837,9 +1829,9 @@ steward:
 Steward steward = new Steward(allowances, new MemoryAllowanceStore());
 ```
 
-###### Options
+###### Methods
 
-| In code | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `new JdbcAllowanceStore(dataSource)`, `new MemoryAllowanceStore()` | where the count is kept: `database` or `memory` | no | the database, if there is one |
 
@@ -2034,9 +2026,9 @@ public Count usage() {
 }
 ```
 
-###### Options
+###### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
 | `usage()` | the API's usage endpoint, asked for its own count | no | none |
@@ -2095,9 +2087,9 @@ steward:
 public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 ```
 
-###### Options
+###### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `charges()` | which responses cost: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 
@@ -2187,9 +2179,9 @@ steward:
 public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // an API that answers 401
 ```
 
-###### Options
+###### Methods
 
-| In a class | What it sets | Required | Default |
+| Method | What it sets | Required | Default |
 |---|---|---|---|
 | `usedUp(status, retryAfter)` | which responses mean the API refused a call as used up (such as `401`, `0s`: any `Retry-After`) | no | 429, over 60s |
 
