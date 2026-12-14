@@ -4,7 +4,7 @@
 
 **Start:** [Install](#install) · [APIs](#apis)<br>
 **Guide:** [Spend](#spend) · [Plan](#plan) · [Fetch](#fetch) · [Run](#run)<br>
-**More:** [Warnings And Errors](#warnings-and-errors) · [Limitations](#limitations) · [Example Projects](#example-projects)
+**More:** [Troubleshooting](#troubleshooting) · [Limitations](#limitations) · [Example Projects](#example-projects)
 
 ### Overview
 
@@ -2214,21 +2214,28 @@ void refreshSavesWhatsDue() {
 
 To test code that reads without any calls, run it inside `Endpoints.savedOnly(() -> …)`.
 
-## Warnings And Errors
+## Troubleshooting
 
-What Steward tells you when something looks wrong, and what to do about it.
+When something looks wrong, Steward tells you in one of three ways:
+
+- **A warning** – something doesn't add up, such as its count and the API's, but calls go on. Read the warnings
+  below, and fix the cause.
+- **An error** – a mistake in how it's set up. The app doesn't start, and the start-up failure names what's wrong:
+  there's nothing to catch, only the setup to fix.
+- **A refused call** – the allowance can't take it. Your code gets a `Steward.Refused` where it made the call, which
+  you can [handle](#when-a-call-is-refused) in a web request or a scheduled job.
+
+### Reading Warnings
+
+```java
+List<Steward.Warning> warnings = steward.balance("scores-api").warnings();   // empty when all is well
+warnings.forEach(w -> log.warn("scores-api: {}", w.text()));
+```
+
+They're also on the [Actuator Endpoint](#actuator-endpoint) (`/actuator/steward`), and counted by the `steward.warnings`
+[meter](#metrics), for an alert.
 
 ### Warnings
-
-Steward compares its own count with what the API says. When something doesn't add up, it adds a **warning**: a
-sentence for a person, saying what looks wrong. Warnings never block a call; they're there so you can fix the cause.
-
-Where to see them:
-
-- **In code** – `steward.balance("scores-api").warnings()`.
-- **Actuator** – `/actuator/steward`.
-- **Metrics** – the `steward.warnings` meter.
-- **[Quartermaster](https://github.com/clockworkcastle/quartermaster)** – under each API's usage bar.
 
 A warning that starts "Possibly" is a guess from a pattern Steward has seen a few times; the others are what the
 API said.
