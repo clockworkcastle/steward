@@ -2,7 +2,7 @@
 
 *In a castle, the steward keeps the provisions and decides how they're shared out.* Steward is part of [Clockwork Castle](https://github.com/clockworkcastle).
 
-**Start:** [Install](#install) · [APIs](#apis) · [Storage](#storage)<br>
+**Start:** [Install](#install) · [Configuration](#configuration)<br>
 **Guide:** [Usage](#usage) ([Spend](#spend) · [Plan](#plan) · [Fetch](#fetch)) · [Troubleshooting](#troubleshooting) · [Monitoring](#monitoring) · [Testing](#testing)<br>
 **More:** [Limitations](#limitations) · [Example Projects](#example-projects)
 
@@ -184,14 +184,15 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 
 3. **Add** – it to your app, as above.
 
-## APIs
+## Configuration
 
-The APIs your app calls, such as the Football Scores API in the [example](#example): not an API your app serves. After
-[installing](#install), tell Steward about each one, and every call your app makes to it is checked and counted:
+After [installing](#install), tell Steward about each API your app calls, such as the Football Scores API in the
+[example](#example) (not an API your app serves), and where to keep its count:
 
 1. **[Endpoints](#endpoints)** – define the endpoints you use once, as an interface, register it and call it.
 2. **[Allowances](#allowances)** – how much of each API you may use, its [usage headers](#usage-headers), and how long
    its calls go stale.
+3. **[Storage](#storage)** – where Steward keeps its count: your database, memory, or somewhere else.
 
 ### Endpoints
 
@@ -1125,7 +1126,7 @@ public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401
 
 <!-- /tabs -->
 
-## Storage
+### Storage
 
 Where Steward keeps its count of what's been spent:
 
@@ -1136,11 +1137,11 @@ Where Steward keeps its count of what's been spent:
 Pick one with `steward.store` in `application.yaml`, or, [without Spring](#as-a-plain-java-class), pass it to
 `new Steward(...)`.
 
-### In Your Database
+#### In Your Database
 
 <!-- tabs: on the docs site, these are tabs -->
 
-#### In application.yaml
+##### In application.yaml
 
 <!-- code-tabs -->
 
@@ -1149,7 +1150,7 @@ steward:
   store: database
 ```
 
-##### Options
+###### Options
 
 | In `application.yaml` | What it sets | Required | Default |
 |---|---|---|---|
@@ -1158,7 +1159,7 @@ steward:
 
 <!-- /code-tabs -->
 
-#### Without Spring
+##### Without Spring
 
 <!-- code-tabs -->
 
@@ -1168,7 +1169,7 @@ store.createTable();                                              // its tables,
 Steward steward = new Steward(allowances, store);
 ```
 
-##### Methods
+###### Methods
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
@@ -1193,11 +1194,11 @@ They're in `steward/schema.sql`, in the jar. The SQL is plain (no database-speci
 schema uses `TEXT` and `INTEGER`, which SQLite and PostgreSQL accept. On a database that wants other types (MySQL,
 Oracle), make the tables with [your own migrations](#your-own-migrations-flyway-liquibase).
 
-### In Memory
+#### In Memory
 
 <!-- tabs: on the docs site, these are tabs -->
 
-#### In application.yaml
+##### In application.yaml
 
 <!-- code-tabs -->
 
@@ -1206,7 +1207,7 @@ steward:
   store: memory
 ```
 
-##### Options
+###### Options
 
 | In `application.yaml` | What it sets | Required | Default |
 |---|---|---|---|
@@ -1214,7 +1215,7 @@ steward:
 
 <!-- /code-tabs -->
 
-#### Without Spring
+##### Without Spring
 
 <!-- code-tabs -->
 
@@ -1222,7 +1223,7 @@ steward:
 Steward steward = new Steward(allowances, new MemoryAllowanceStore());
 ```
 
-##### Methods
+###### Methods
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
@@ -1239,13 +1240,13 @@ A restart forgets what was spent, so:
 
 An API that says nothing about what's remaining is safest in the database.
 
-### Somewhere Else
+#### Somewhere Else
 
 Implement `AllowanceStore` (read and write a row per allowance, record and read runs) and make it a bean.
 `MemoryAllowanceStore` is a short example to start from.
 Without Spring, pass it to `new Steward(...)` instead.
 
-### Your Own Migrations (Flyway, Liquibase)
+#### Your Own Migrations (Flyway, Liquibase)
 
 Steward makes its tables itself; it doesn't use Flyway or Liquibase. This is only for an app whose own migrations
 must be the only thing that changes its database:
