@@ -145,6 +145,21 @@ class ConfiguredAllowancesTest {
     }
 
     @Test
+    void aPooledAllowanceAsTheDocsShowIt() {                  // Pooled Allowances, In application.yaml
+        Allowance a = one(env().withProperty("steward.allowances.scores-api.mode", "pooled")
+                .withProperty("steward.allowances.scores-api.per-user-limit", "50")
+                .withProperty("steward.allowances.scores-api.per-user-period", "day"));
+        assertThat(a.mode()).isEqualTo(Allowance.Mode.POOLED);
+        assertThat(a.perUser()).isEqualTo(new Allowance.PerUser(50, Allowance.Period.DAY));
+    }
+
+    @Test
+    void whichResponsesCostAsTheDocsShowIt() {                // Which Responses Cost, In application.yaml
+        assertThat(one(env().withProperty("steward.allowances.scores-api.charges", "not-for-empty")).charges())
+                .isEqualTo(Charges.NOT_FOR_EMPTY);
+    }
+
+    @Test
     void itsOwnUsedUpRule() {
         Allowance a = one(env().withProperty("steward.allowances.scores-api.used-up-status", "401")
                 .withProperty("steward.allowances.scores-api.used-up-retry-after", "0s"));

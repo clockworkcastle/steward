@@ -104,4 +104,15 @@ class RefusedTest {
                 .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false")
                 .run(context -> assertThat(context).doesNotHaveBean(RefusedAdvice.class));
     }
+
+    @Test
+    void userFromPrincipalAsTheDocsShowIt() {                 // Pooled Allowances: steward.pooled.user-from-principal
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false",
+                        "steward.pooled.user-from-principal=true")
+                .run(context -> assertThat(context).hasSingleBean(StewardUserFilter.class));
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
+                .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false")
+                .run(context -> assertThat(context).doesNotHaveBean(StewardUserFilter.class));
+    }
 }

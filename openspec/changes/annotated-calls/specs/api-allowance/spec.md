@@ -32,6 +32,25 @@ Checked by: `AnnotatedCallsTest`
 - **WHEN** a bean implements an interface marked `@StewardApi("scores-api")`
 - **THEN** the bean the app is given is Steward's, and its calls are counted for scores-api
 
+### Requirement: Every way the docs show
+Each of the three ways to define endpoints (an HTTP interface, a Java HttpClient, a vendor's SDK) SHALL work as the
+docs show it, both in Spring Boot and without it; without Spring Boot, the Java HttpClient and SDK ways SHALL need
+only Steward, spring-expression and spring-tx, not Spring Boot or Spring's web library.
+
+Checked by: `EndpointsAutoConfigurationTest`, `EndpointsTest`, `HttpClientCallsTest`, `AnnotatedCallsTest`, `NoWebTest`
+
+#### Scenario: Java HttpClient, without Spring Boot
+- **WHEN** `endpoints.register(ScoresCalls.class, new HttpScoresCalls(new AllowanceHttpClient(…), url))` is called for PL and the API says 587 remaining
+- **THEN** one request is sent, 587 are remaining (not 586: counted once), PL is saved, and ELC and FAC are still due
+
+#### Scenario: Java HttpClient, in Spring Boot
+- **WHEN** the same class is a `@Bean` and the API says nothing of its count
+- **THEN** the bean the app is given is Steward's, one request is sent, and 1 is spent
+
+#### Scenario: Without Spring's web library
+- **WHEN** an app with only Steward, spring-expression and spring-tx registers its SDK class for an interface marked `@StewardApi("scores-api")` and calls it for PL
+- **THEN** 999 are remaining, the SDK was called once, PL is saved and ELC is due
+
 ### Requirement: Counted once
 A call made through a guard (Steward's wrapped `HttpClient` or `RestClient`) SHALL be counted there, from the API's
 headers; a call no guard saw SHALL be counted at its cost, or from what `@CountFrom` says the API's count is.

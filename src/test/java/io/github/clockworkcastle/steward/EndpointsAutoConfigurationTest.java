@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -93,6 +94,36 @@ class EndpointsAutoConfigurationTest {
             assertThat(java.lang.reflect.Proxy.isProxyClass(calls.getClass())).as("Steward's").isTrue();
             calls.fixtures("PL");
             assertThat(context.getBean(Steward.class).balance("scores-api").spent()).as("counted").isEqualTo(1);
+            assertThat(context.getBean(ScoresApi.Store.class).saved).as("saved").containsKey("PL");
+        });
+    }
+
+    static final HttpScoresCalls.Api HTTP_API = new HttpScoresCalls.Api(null);   // says nothing: Steward counts
+
+    @AfterAll
+    static void stopTheApi() {
+        HTTP_API.close();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class HttpClientApp {
+        @Bean
+        ScoresCalls scoresCalls(Steward steward) {          // the docs' Java HttpClient way, as a bean
+            java.net.http.HttpClient http = new AllowanceHttpClient(java.net.http.HttpClient.newHttpClient(), steward, "scores-api", 1);
+            return new HttpScoresCalls(http, HTTP_API.url());
+        }
+    }
+
+    @Test
+    void aBeanSendingThroughAJavaHttpClientIsWrappedAndCountedOnce() {
+        runner.withUserConfiguration(HttpClientApp.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            int before = HTTP_API.requests.get();
+            ScoresCalls calls = context.getBean(ScoresCalls.class);
+            assertThat(java.lang.reflect.Proxy.isProxyClass(calls.getClass())).as("Steward's").isTrue();
+            assertThat(calls.fixtures("PL")).containsExactly("PL game");
+            assertThat(HTTP_API.requests.get() - before).as("sent once").isEqualTo(1);
+            assertThat(context.getBean(Steward.class).balance("scores-api").spent()).as("counted once").isEqualTo(1);
             assertThat(context.getBean(ScoresApi.Store.class).saved).as("saved").containsKey("PL");
         });
     }
