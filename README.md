@@ -290,6 +290,8 @@ Put the interface in an HTTP service group with the same name as its [allowance]
 class ApiConfig { }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 Give the group the API's address in `application.yaml`:
 
 ```yaml
@@ -299,6 +301,8 @@ spring:
       scores-api:
         base-url: https://api.football-scores.example
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 Then use the `ScoresApi` bean wherever you need it.
 
@@ -317,6 +321,8 @@ ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(clie
 Endpoints endpoints = new Endpoints(steward, Map.of());                  // steward: see Allowances
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   // use this one, not raw
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 Your app needs Spring's `spring-web`, `spring-expression` and `spring-tx` libraries, but not Spring Boot.
 
@@ -338,6 +344,8 @@ Live live = scoresApi.live(9001);
 Stats stats = scoresApi.stats(9001);
 MatchEvent event = scoresApi.event(9001, 3);
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 #### Java HttpClient
 
@@ -456,6 +464,8 @@ ScoresApi scoresApi(Steward steward, JsonMapper json) {
 }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ###### Arguments
 
 In the order `new AllowanceHttpClient(...)` takes them:
@@ -480,6 +490,8 @@ Endpoints endpoints = new Endpoints(steward, Map.of());                         
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // counts each request
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));      // use this, not your class
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ###### Arguments
 
@@ -506,6 +518,8 @@ List<Fixture> fixtures = scoresApi.fixtures("PL");
 EventOdds odds = scoresApi.odds("ev-123", List.of("h2h"), List.of("uk"));
 MatchEvent event = scoresApi.event(9001, 3);
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 #### Vendor SDK
 
@@ -601,6 +615,8 @@ ScoresApi scoresApi(ScoresSdk sdk) {
 }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ###### Without Spring Boot
 
 Create Steward's `Endpoints` once, then register your class and use what it returns:
@@ -609,6 +625,8 @@ Create Steward's `Endpoints` once, then register your class and use what it retu
 Endpoints endpoints = new Endpoints(steward, Map.of());                                          // once, for every API
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));  // use this, not your class
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not Spring Boot.
 
@@ -622,6 +640,8 @@ EventOdds odds = scoresApi.odds("ev-123", List.of("h2h"), List.of("uk"));
 MatchEvent event = scoresApi.event(9001, 3);
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 For a one-off call you don't want to define, `steward.call` checks and counts it:
 
 ```java
@@ -629,6 +649,8 @@ EventOdds odds = steward.call("scores-api").cost(2).importance(Priority.OPTIONAL
 List<Fixture> found = steward.call("scores-api").costAtMost(1)
         .run(() -> sdk.search("Arsenal"), r -> r.isEmpty() ? 0 : 1);     // the cost from the response: nothing when empty
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 In Spring Boot, `@Spends(resource = "scores-api", cost = 2)` on a bean's method does the same.
 
@@ -661,6 +683,8 @@ steward:
       headers: x-ratelimit       # where its responses say what's remaining
       stale-if-low: 24h          # only the reserve left: a due read uses what's saved, up to a day old
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Options
 
@@ -706,6 +730,8 @@ class ScoresAllowance implements Allowance {
     public Duration staleIfLow() { return Duration.ofHours(24); }   // only the reserve left: what's saved, up to a day old
 }
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -755,6 +781,8 @@ JdbcAllowanceStore store = new JdbcAllowanceStore(dataSource);   // where the co
 store.createTable();                                              //   new MemoryAllowanceStore()
 Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -833,6 +861,8 @@ steward:
       reset-format: epoch-seconds  # ... as epoch-seconds, seconds-from-now or iso-8601
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ###### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -856,6 +886,8 @@ public Headers headers() {
             .withCost("x-call-cost");                                     // what this one call cost
 }
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ###### Methods
 
@@ -883,6 +915,8 @@ Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtur
 steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 An API that says nothing in its responses can still have a [usage endpoint](#allowances), or
 Steward counts the calls itself.
 
@@ -908,6 +942,8 @@ steward:
       usage-url: https://api.football-scores.example/usage
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -932,6 +968,8 @@ public Count usage() {
     return new Count(u.remaining(), u.limit(), u.resetsAt());
 }
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -977,6 +1015,8 @@ steward:
       pace: 10/minute            # default: none
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -993,6 +1033,8 @@ steward:
 ```java
 public Pace pace() { return Pace.perMinute(10); }   // default: none
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -1035,6 +1077,8 @@ steward:
       charges: not-for-empty     # empty responses (204, or no body) are free
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -1050,6 +1094,8 @@ steward:
 ```java
 public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -1071,6 +1117,8 @@ When only your app can tell, count from the response:
 ```java
 steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 A `429 Too Many Requests` never counts: the call was refused, not used.
 
@@ -1100,6 +1148,8 @@ steward:
       used-up-retry-after: 0s    # whatever its Retry-After
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -1115,6 +1165,8 @@ steward:
 ```java
 public boolean usedUp(int status, Long retryAfterSeconds) { return status == 401; }   // an API that answers 401
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -1300,6 +1352,8 @@ Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id
 Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is remaining
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 Every call made inside `Steward.at(...)`, however deep in your code, is checked at that priority. Calls outside it
 are `NORMAL`.
 
@@ -1338,6 +1392,8 @@ b.warnings();    // anything that doesn't add up (Warnings)
 steward.all();   // every allowance's balance, in the order declared
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 To ask the API itself now, call `steward.catchUp("scores-api")`. It asks the allowance's
 [usage endpoint](#usage-check), if it has one, and the next balance shows the API's own count.
 
@@ -1351,6 +1407,8 @@ Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
 if (a.yes()) loadLastSeason("PL");                // plenty remaining: go ahead
 if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **`yes()`** – there's plenty remaining at that priority.
 - **`useItOrLoseIt()`** – lots is unused and the reset is near: it would go to waste anyway.
@@ -1368,6 +1426,8 @@ l.text();    // "about 7 a day at 132 calls each"
 
 steward.level(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)), Level.Bands.of(10, 5));   // at a run's likely cost
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **A run that costs nothing** is LOW.
 - **Inside `Steward.as`** on a pooled allowance with a per-user limit, it's the person's limit that's covered.
@@ -1398,6 +1458,8 @@ steward:
     user-from-principal: true    # a web request is its signed-in user's
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Options
 
 | In `application.yaml` | What it sets | Required | Default |
@@ -1416,6 +1478,8 @@ steward:
 public Mode mode() { return Mode.POOLED; }                         // one key for everyone
 public PerUser perUser() { return new PerUser(50, Period.DAY); }   // each person's ceiling: 50 a day
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -1437,6 +1501,8 @@ Steward.Share s = steward.share("scores-api", "user-42");
 s.remaining();        // 10 (of their 50 today)
 s.available();   // 6: the pool can only give 6 now, so that's what they can do
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
   so every check, confirmation, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
@@ -1500,6 +1566,8 @@ void refresh() {
 }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 #### With Endpoints
 
 Often there's nothing to catch. A [read](#reading) that's due but can't be afforded uses what's saved, up to
@@ -1513,6 +1581,8 @@ r.stale();          // true: the allowance was low, so this is the saved copy
 Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad)).run();
 ran.stopped();      // "Stopped: 1 call needed, 0 remaining until it resets", or null
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ### Plan
 
@@ -1533,6 +1603,8 @@ if (settings.fixtures()) plan.add(fixtures);
 if (settings.live())     plan.add(LIVE_MATCH.every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2)));
 plan.estimate();
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Methods
 
@@ -1566,6 +1638,8 @@ steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHou
         .estimate().text();                                        // "about 132 calls · 902 remaining · fits 6 times"
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ##### Methods
 
 | Method | What it gives |
@@ -1597,6 +1671,8 @@ steward.plan()
         .estimate().text();   // "309 calls · fits · 593 to spare"
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 Work that will run after the allowance starts again counts against the next period, not this one:
 
 ```java
@@ -1605,6 +1681,8 @@ steward.plan()
         .afterTheReset(LAST_SEASON.times(40))   // tonight's backfill, after midnight UTC
         .estimate().afterTheReset();            // 40: checked against tomorrow's 950
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 Every job in a plan must be on the same allowance; read the same plan with [`confirmation()`](#confirmation) to ask
 the person first.
@@ -1622,6 +1700,8 @@ steward.plan()
 //                                     FA Cup · fixtures (not due: saved today)
 // live match   about 132 calls (60)   no calls listed: none are known in advance
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **[Calls](#calls)** – every call, the due ones numbered and the others with why not; after `all()`, all of them.
 - **A job or an action** – its count and cost, with no calls.
@@ -1644,6 +1724,8 @@ offer.why();       // "about 132 calls is 15% of the 902 remaining"
 offer.choices();   // "about 132 calls · 902 remaining"
                    // "Not now: starts again at 00:00 UTC"
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 It asks when:
 
@@ -1677,6 +1759,8 @@ Match follow(@PathVariable long id, @RequestParam long count) {
 }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 #### Run
 
 A plan of [endpoint](#endpoints) calls can make them itself: `endpoints.calls(...)` is work a plan takes, every call listed, the due ones counted.
@@ -1694,6 +1778,8 @@ refresh.run();                     // makes each due call, saved and noted; the 
 
 endpoints.calls(OddsApi::betWindow).forEach("event", followed).times(3);   // a call per game, 3 windows each
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 `run()` makes all of them or none, unless every endpoint is `@StepByStep`, which stops where the allowance can't take
 the next call and says why.
@@ -1725,6 +1811,8 @@ static final Action LAST_SEASON = Action.of("scores-api", "last season", Cost.ea
 static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.each(2))   // 2 per refresh: /live, /stats
         .stepByStep();
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ##### Arguments
 
@@ -1775,6 +1863,8 @@ int seconds = 120;                                              // refresh every
 LIVE_MATCH.every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2));   // for 2 hours: 60 refreshes
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 - **Once** – an action on its own counts as one: `.add(DAILY_SYNC)`.
 - **Repeated work** – `every(...).over(...)` works out the count (rounded down, at least 1), and its
   [actual cost](#actual-cost) is learnt separately for each frequency.
@@ -1803,6 +1893,8 @@ a.due();        // 2 (of a.total(): 3)
 a.cost();       // "up to 2 calls"
 a.calls();      // Brentford · squad (not due: saved after their last game), 1. Peterborough · squad, 2. Oxford · squad
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 - **Due or all** – a plan counts the due calls (what running it now costs); `all()` counts every one listed (what it
   costs from fresh, for a settings page). Jobs from `times` and `every`/`over` count the same either way.
@@ -1874,11 +1966,15 @@ class OddsPricing {
 }
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 In Spring Boot, `@name` is any bean. Without Spring Boot, give `Endpoints` the objects the expressions name:
 
 ```java
 Endpoints endpoints = new Endpoints(steward, Map.of("settings", settings, "fixtureRepository", fixtureRepository));
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ### Actual Cost
 
@@ -1890,6 +1986,8 @@ knows how many there will be.
 steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
         .estimate().cost();   // 132: the average of recent runs
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 Steward learns from the runs it has seen at the same frequency; you only read the result:
 
@@ -1918,6 +2016,8 @@ ran.spent();     // 129
 ran.stopped();   // null, or "Stopped: 1 call needed, 0 remaining (50 kept spare) until it resets"
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 - **All-or-nothing** – refused before it starts unless its most fits.
 - **Step-by-step** – stops part way when the next call won't fit, and `stopped()` says why.
 
@@ -1930,6 +2030,8 @@ static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each
 
 steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 ### Fetch
 
@@ -2013,6 +2115,8 @@ endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));   
 steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           // "2 calls · 902 remaining · fits 451 times"
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 ### When It's Due
 
 A call is due when it's never been fetched, when its data has gone stale, or when its `has` check says the data is gone.
@@ -2042,6 +2146,8 @@ steward:
           stale-after: 30m
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 Staleness that needs logic, such as "a past season never changes", is a `StalenessPolicy` bean, asked before both.
 
 ### Keeping The Data
@@ -2067,6 +2173,8 @@ public interface FixtureRepository extends ListCrudRepository<Fixture, Long> {
 @SaveWith("@fixtureRepository.saveAll(#response)")
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 #### In-Memory Cache
 
 Spring's cache (Caffeine, say), with `has` so a restart that empties it makes the calls due again:
@@ -2075,6 +2183,8 @@ Spring's cache (Caffeine, say), with `has` so a restart that empties it makes th
 @SaveWith(value = "@fixtureCache.put(#league, #response)", has = "@fixtureCache.has(#league)")
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 #### Anything Else
 
 A file, Redis, another service: any bean method that takes the response.
@@ -2082,6 +2192,8 @@ A file, Redis, another service: any bean method that takes the response.
 ```java
 @SaveWith("@fixtureFiles.write(#league, #response)")
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 <!-- /tabs -->
 
@@ -2113,6 +2225,8 @@ r.age();       // 2h: "updated 2 hours ago"
 r.fetched();   // whether it called the API just now
 r.stale();     // older than its @StaleAfter, because the allowance was low
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 | To | Write |
 |---|---|
@@ -2154,6 +2268,8 @@ When something looks wrong, Steward tells you in one of three ways:
 List<Steward.Warning> warnings = steward.balance("scores-api").warnings();   // empty when all is well
 warnings.forEach(w -> log.warn("scores-api: {}", w.text()));
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 They're also on the [Actuator Endpoint](#actuator-endpoint) (`/actuator/steward`), and counted by the `steward.warnings`
 [meter](#metrics), for an alert.
@@ -2249,6 +2365,8 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanc
 steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaining
 ```
 
+<sub>Example: [Football Scores API](#example)</sub>
+
 <!-- /tabs -->
 
 ### Testing Endpoints
@@ -2273,6 +2391,8 @@ void refreshSavesWhatsDue() {
     assertThat(fixtures.findByLeague("PL")).hasSize(1);
 }
 ```
+
+<sub>Example: [Football Scores API](#example)</sub>
 
 To test code that reads without any calls, run it inside `Endpoints.savedOnly(() -> …)`.
 
