@@ -32,6 +32,10 @@ Checked by: `BalanceTest`
 - **WHEN** 100 remain of "scores-api"
 - **THEN** the gauge `steward.remaining` is 100
 
+#### Scenario: The old names, until 1.0
+- **WHEN** an app written for 0.11 calls `now("scores-api").left()`
+- **THEN** it no longer compiles: `balance("scores-api").remaining()` gives the same 952
+
 ### Requirement: Breakdowns on the endpoint
 With Actuator, `GET /actuator/steward/{api}/{action}` SHALL answer the calls of the app's `Calls` bean for that action
 on that API, and a 404 when there's none. It SHALL be read-only and exposed only as the `steward` endpoint is.
