@@ -16,11 +16,13 @@ import org.springframework.expression.ExpressionParser;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
+import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
+import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.With;
@@ -50,6 +52,12 @@ final class Endpoint {
     final int forEachIndex, pageIndex, pagesAtMost;
     final Map<Integer, Expression> with = new LinkedHashMap<>();
     final Map<String, String> source = new LinkedHashMap<>();   // what each expression was written as: start-up checks
+    final List<Listen> listens = new ArrayList<>();             // @StaleOn
+    final String what, why, group;                              // @Describe ("": not said)
+
+    /** An action this endpoint goes stale on, and whether it's then fetched straight away. */
+    record Listen(Class<? extends StewardAction> action, boolean now) {
+    }
 
     Endpoint(Class<?> api, Method method, String resource, ExpressionParser parser) {
         this.api = api;
@@ -96,6 +104,16 @@ final class Endpoint {
         this.has = s != null && !s.has().isBlank() ? parse(parser, "@SaveWith has", s.has()) : null;
         CountFrom cf = method.getAnnotation(CountFrom.class);
         this.countFrom = cf != null ? parse(parser, "@CountFrom", cf.value()) : null;
+        StaleOn on = method.getAnnotation(StaleOn.class);
+        if (on != null) {
+            for (Class<? extends StewardAction> a : on.value()) {
+                listens.add(new Listen(a, on.now()));
+            }
+        }
+        Describe d = method.getAnnotation(Describe.class);
+        this.what = d != null ? d.what() : "";
+        this.why = d != null ? d.why() : "";
+        this.group = d != null && !d.group().isBlank() ? params[index(d.group(), "@Describe group")] : "";
     }
 
     /**

@@ -138,12 +138,13 @@ public class StewardAutoConfiguration {
         @ConditionalOnMissingBean
         Endpoints stewardEndpoints(Steward steward, org.springframework.beans.factory.BeanFactory beans,
                                    ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactions,
-                                   ObjectProvider<StalenessPolicy> policy) {
+                                   ObjectProvider<StalenessPolicy> policy, ObjectProvider<CallNames> names) {
             var tm = transactions.getIfUnique();
             Endpoints e = new Endpoints(steward, new org.springframework.context.expression.BeanFactoryResolver(beans),
                     tm == null ? org.springframework.transaction.support.TransactionOperations.withoutTransaction()
                             : new org.springframework.transaction.support.TransactionTemplate(tm));
             policy.ifAvailable(e::use);
+            names.ifAvailable(e::useNames);
             return e;
         }
 
@@ -192,8 +193,37 @@ public class StewardAutoConfiguration {
     /** The app's Action and Calls beans by name (two with one name fail at start): for the web API and the Actuator endpoint. */
     @Bean
     @ConditionalOnMissingBean
-    public Actions stewardActions(Steward steward, ObjectProvider<Action> actions, ObjectProvider<Calls> calls) {
-        return Actions.of(steward, actions.orderedStream().toList(), calls.orderedStream().toList());
+    public Actions stewardActions(Steward steward, ObjectProvider<Action> actions, ObjectProvider<Calls> calls,
+                                  org.springframework.beans.factory.BeanFactory beans) {
+        return Actions.of(steward, actions.orderedStream().toList(), calls.orderedStream().toList(), actionClasses(beans));
+    }
+
+    /** The app's action classes (StewardAction), found in its packages, for the web API by name. */
+    @SuppressWarnings("unchecked")
+    static List<Class<? extends StewardAction>> actionClasses(org.springframework.beans.factory.BeanFactory beans) {
+        List<Class<? extends StewardAction>> found = new ArrayList<>();
+        if (!org.springframework.boot.autoconfigure.AutoConfigurationPackages.has(beans)) {
+            return found;
+        }
+        var scan = new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
+        scan.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(StewardAction.class));
+        for (String pkg : org.springframework.boot.autoconfigure.AutoConfigurationPackages.get(beans)) {
+            for (var candidate : scan.findCandidateComponents(pkg)) {
+                found.add((Class<? extends StewardAction>) ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
+            }
+        }
+        return found;
+    }
+
+    /** An action published as a Spring event (publisher.publishEvent(new GameFinished(…))) is published to Steward too. */
+    @Bean
+    public org.springframework.context.ApplicationListener<org.springframework.context.ApplicationEvent> stewardActionEvents(Steward steward) {
+        return event -> {
+            Object payload = event instanceof org.springframework.context.PayloadApplicationEvent<?> p ? p.getPayload() : event;
+            if (payload instanceof StewardAction action) {
+                steward.publish(action);
+            }
+        };
     }
 
     /**

@@ -70,7 +70,8 @@ public final class EndpointCalls implements Calls, FetchWork {
             Endpoints.State s = endpoints.state(e, a, null);
             long pages = endpoints.pages(e, a);
             for (long p = 1; p <= pages; p++) {
-                out.add(new Call(e.key(a) + (pages > 1 ? " page " + p : ""), null, null, s.due(), s.due() ? null : s.why()));
+                out.add(new Call(label(a) + (pages > 1 ? " page " + p : ""), e.why.isBlank() ? null : e.why, group(a),
+                        s.due(), s.due() ? null : s.why()));
             }
         }
         return out;
@@ -101,6 +102,48 @@ public final class EndpointCalls implements Calls, FetchWork {
     @Override
     public boolean waitsFor(FetchWork other) {
         return e.after != null && other instanceof EndpointCalls o && o.e.api == e.api && o.e.method().equals(e.after);
+    }
+
+    /** Every call it lists, due or not (ActionRules: which an action matches). */
+    List<Object[]> listed() {
+        return args();
+    }
+
+    /** A call as people read it: with @Describe, its values' names and what ("Premier League · results"); else its key. */
+    private String label(Object[] a) {
+        CallNames names = endpoints.names;
+        if (e.what.isBlank() && names == null) {
+            return e.key(a);
+        }
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < e.params.length; i++) {
+            if (i != e.pageIndex && !e.with.containsKey(i) && e.argMap(a).containsKey(e.params[i])) {
+                parts.add(name(e.params[i], a[i]));
+            }
+        }
+        if (!e.what.isBlank()) {
+            parts.add(e.what);
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** The name of its @Describe group parameter's value (null: no group). */
+    private String group(Object[] a) {
+        if (e.group.isBlank()) {
+            return null;
+        }
+        for (int i = 0; i < e.params.length; i++) {
+            if (e.params[i].equals(e.group)) {
+                return name(e.group, a[i]);
+            }
+        }
+        return null;
+    }
+
+    private String name(String param, Object value) {
+        CallNames names = endpoints.names;
+        String n = names == null ? null : names.name(param, value);
+        return n != null ? n : String.valueOf(value);
     }
 
     /** Each call's arguments: the endpoint's @With filled, one per value (or item), each {@code times} times. */

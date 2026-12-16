@@ -16,6 +16,7 @@ public final class Actions {
     private final Steward steward;
     private final Map<String, Action> actions = new LinkedHashMap<>();
     private final Map<String, Calls> calls = new LinkedHashMap<>();
+    private final Map<String, Class<? extends StewardAction>> classes = new LinkedHashMap<>();   // "live-refresh"
 
     private Actions(Steward steward, Collection<Action> declared, Collection<? extends Calls> lists) {
         this.steward = steward;
@@ -38,6 +39,42 @@ public final class Actions {
     /** These actions and calls lists (two with one name fail here, naming it). */
     public static Actions of(Steward steward, Collection<Action> actions, Collection<? extends Calls> calls) {
         return new Actions(steward, actions, calls);
+    }
+
+    /** With the app's action classes too, by name in kebab case ("live-refresh"). */
+    public static Actions of(Steward steward, Collection<Action> actions, Collection<? extends Calls> calls,
+                             Collection<Class<? extends StewardAction>> classes) {
+        Actions a = new Actions(steward, actions, calls);
+        for (Class<? extends StewardAction> c : classes) {
+            String name = TypedActions.name(c);
+            if (a.actions.containsKey(name) || a.classes.putIfAbsent(name, c) != null) {
+                throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
+            }
+        }
+        return a;
+    }
+
+    /** Whether this name is an action class ("live-refresh"). */
+    public boolean isClass(String name) {
+        return classes.containsKey(name);
+    }
+
+    /** Whether to ask before an action class runs or is published: its own cost and what it sets off straight away. */
+    public Confirmation confirmation(StewardAction action) {
+        Plan plan = steward.plan().add(action);
+        if (plan.api() == null) {
+            throw new IllegalArgumentException(TypedActions.name(action.getClass()) + " costs nothing and sets nothing off");
+        }
+        return Confirmation.of(plan.confirmation(), steward.balance(plan.api()));
+    }
+
+    /** The same for an action class by name, built from its fields as text (the web API's query). */
+    public Confirmation confirmation(String action, Map<String, String> fields) {
+        Class<? extends StewardAction> c = classes.get(action);
+        if (c == null) {
+            throw new IllegalArgumentException("No action class named \"" + action + "\"");
+        }
+        return confirmation(TypedActions.build(c, fields));
     }
 
     /** The actions, by name, in the order given. */

@@ -60,9 +60,20 @@ public final class Plan {
         return put(work, false);
     }
 
+    /** An action class: its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
+    public Plan add(StewardAction action) {
+        TypedActions.work(steward, action).forEach(this::add);
+        return this;
+    }
+
     /** Work to do after the reset: it counts against the next period. */
     public Plan afterTheReset(Work work) {
         return put(work, true);
+    }
+
+    /** The API this plan is for (null: nothing added yet). */
+    String api() {
+        return resource;
     }
 
     /** Counts every listed call, due or not: what the work costs from fresh. Jobs count the same either way. */

@@ -1,6 +1,7 @@
 package io.github.clockworkcastle.steward;
 
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 import org.springframework.core.Ordered;
@@ -45,9 +46,19 @@ public class StewardWebController {
         return steward.level(resource, each, Level.Bands.of(low, medium));
     }
 
+    /** A declared action and units, or an action class ("live-refresh") from its fields as query parameters. */
     @GetMapping("/actions/{action}/confirmation")
-    public Confirmation confirmation(@PathVariable String action, @RequestParam long units,
-                                     @RequestParam(required = false) String settings) {
+    public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
+                                     @RequestParam(required = false) String settings, @RequestParam Map<String, String> query) {
+        if (actions.isClass(action)) {
+            Map<String, String> fields = new java.util.HashMap<>(query);
+            fields.remove("units");
+            fields.remove("settings");
+            return actions.confirmation(action, fields);
+        }
+        if (units == null) {
+            throw new IllegalArgumentException(action + " needs units");
+        }
         return actions.confirmation(action, units, settings);
     }
 

@@ -82,6 +82,8 @@ public final class Endpoints {
     private final Map<String, int[]> direct = new ConcurrentHashMap<>();          // a not-due call made directly: {day, times}
     private final Map<String, int[]> outside = new ConcurrentHashMap<>();         // calls outside the interface: {day, times}
     private volatile StalenessPolicy policy;
+    volatile CallNames names;
+    final ActionRules on = new ActionRules(this);
 
     /** Outside Spring Boot: the beans the expressions name ({@code @settings} → the "settings" entry). */
     public Endpoints(Steward steward, Map<String, ?> beans) {
@@ -98,11 +100,17 @@ public final class Endpoints {
         this.steward = steward;
         this.beans = beans;
         this.tx = tx;
+        steward.rules = on;                                  // steward.publish reaches @StaleOn
     }
 
     /** A rule for staleness that needs logic (a past season: forever), asked before the allowance's stale-after rules. */
     public void use(StalenessPolicy policy) {
         this.policy = policy;
+    }
+
+    /** How call lists name values ("PL" → "Premier League"), with @Describe. */
+    public void useNames(CallNames names) {
+        this.names = names;
     }
 
     /**
@@ -243,9 +251,14 @@ public final class Endpoints {
         if (age == null) {
             return new State(true, null, "never fetched");
         }
+        String changed = e.listens.isEmpty() ? null : on.changedSince(e, args, steward.clock.instant().minus(age));
+        if (changed != null) {
+            return new State(true, age, changed);
+        }
         Duration after = staleAfter != null ? staleAfter : rule(e, args);
         if (after == null) {
-            return new State(true, age, "no @StaleAfter or stale-after rule");
+            return e.listens.isEmpty() ? new State(true, age, "no @StaleAfter or stale-after rule")
+                    : new State(false, age, ActionRules.waiting(e));
         }
         return new State(age.compareTo(after) > 0, age, "fetched " + Fetches.words(age));
     }
@@ -412,7 +425,8 @@ public final class Endpoints {
                 throw new IllegalStateException(e.name + ": @ForEach after names no method of " + api.getSimpleName() + ": " + e.after);
             }
             e.source.forEach((where, text) -> checkBeans(e, where, text));
-            if (e.save != null && e.staleAfter(steward.allowance(e.resource)) == null && policy == null) {
+            ActionRules.check(e);
+            if (e.save != null && e.staleAfter(steward.allowance(e.resource)) == null && policy == null && e.listens.isEmpty()) {
                 LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @StaleAfter or stale-after rule for " + e.path
                         + ": every call of it is due");
             }
@@ -445,6 +459,11 @@ public final class Endpoints {
             context.setVariable("response", response);
         }
         return x.getValue(context);
+    }
+
+    /** Every endpoint Steward knows. */
+    java.util.Collection<Endpoint> all() {
+        return endpoints.values();
     }
 
     /** A method reference's endpoint: {@code ScoresApi::fixtures}. */
@@ -533,7 +552,8 @@ public final class Endpoints {
     }
 
     private static Object defaultNumber(Class<?> type) {
-        return type == long.class ? 0L : type == double.class ? 0.0 : type == float.class ? 0f : type == char.class ? '\0'
-                : type == short.class ? (short) 0 : type == byte.class ? (byte) 0 : 0;
+        // each branch an Object: mixed in one ?: they'd all be widened to a double (0.0 for a long)
+        return type == long.class ? (Object) 0L : type == double.class ? (Object) 0.0 : type == float.class ? (Object) 0f
+                : type == char.class ? (Object) '\0' : type == short.class ? (Object) (short) 0 : type == byte.class ? (Object) (byte) 0 : (Object) 0;
     }
 }

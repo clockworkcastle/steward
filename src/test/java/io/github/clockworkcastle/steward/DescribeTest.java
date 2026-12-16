@@ -1,0 +1,50 @@
+package io.github.clockworkcastle.steward;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
+
+/** typed-actions: lists of calls in the app's words (@Describe, CallNames) and why a call isn't due. */
+class DescribeTest {
+
+    EndpointsTest.Moving clock = new EndpointsTest.Moving();
+    Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(), clock);
+    Endpoints endpoints = new Endpoints(steward, OnActionsApi.beans());
+    OnActionsApi api = endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
+
+    @Test
+    void inTheAppsWords() {
+        endpoints.useNames((param, value) -> param.equals("league") && "PL".equals(value) ? "Premier League" : null);
+        endpoints.read(OnActionsApi::results, "PL", () -> "saved");
+        Calls.Call pl = endpoints.calls(OnActionsApi::results).calls().get(0);
+        assertThat(pl.label()).isEqualTo("Premier League · results");
+        assertThat(pl.why()).isEqualTo("scores for form and the model");
+        assertThat(pl.group()).isEqualTo("Premier League");
+        assertThat(pl.due()).isFalse();
+        assertThat(pl.notDueBecause()).isEqualTo("waiting for GameFinished");
+        Calls.Call elc = endpoints.calls(OnActionsApi::results).calls().get(1);
+        assertThat(elc.label()).as("no name given: the value").isEqualTo("ELC · results");
+        assertThat(elc.notDueBecause()).as("never fetched: due").isNull();
+    }
+
+    @Test
+    void theReasons() {
+        endpoints.read(OnActionsApi::results, "PL", () -> "saved");
+        endpoints.read(OnActionsApi::table, "PL", () -> "saved");
+        clock.now = clock.now.plus(Duration.ofHours(2));
+        assertThat(endpoints.state(endpoints.all().stream().filter(e -> e.name.equals("OnActionsApi.table")).findFirst().orElseThrow(),
+                new Object[] {"PL"}, null).why()).isEqualTo("fetched 2 h ago");
+        steward.publish(new GameFinished("PL", 5512, List.of()));
+        assertThat(endpoints.calls(OnActionsApi::results).calls().get(0).due()).isTrue();
+    }
+
+    @Test
+    void withoutDescribeTheCallsKey() {
+        assertThat(endpoints.calls(OnActionsApi::squad).calls()).extracting(Calls.Call::label).containsExactly("OnActionsApi.squad(0)");
+    }
+}

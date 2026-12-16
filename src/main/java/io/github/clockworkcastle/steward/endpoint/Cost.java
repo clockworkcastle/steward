@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  * ({@code "#markets.size() * #regions.size()"}). Without it, the cost is learnt from the API's headers (1 until then).
  * Either way, the API's headers are read after each call, and Steward warns when they disagree with it.
  */
-@Target(ElementType.METHOD)
+@Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface Cost {

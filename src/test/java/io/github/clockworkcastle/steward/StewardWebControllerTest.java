@@ -118,4 +118,17 @@ class StewardWebControllerTest {
                 .withBean("b", Action.class, () -> Action.of("scores-api", "squads", Cost.each(2)))
                 .run(context -> assertThat(context).hasFailed());
     }
+
+    @Test
+    void anActionClassByNameFromItsFields() throws Exception {
+        Endpoints endpoints = new Endpoints(steward, OnActionsApi.beans());
+        endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
+        StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
+                List.of(OnActionsApi.LiveRefresh.class, OnActionsApi.GameFinished.class)));
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
+        mvc.perform(get("/steward/actions/live-refresh/confirmation?game=42&league=PL")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.choices[0].text").value("3 calls · fits · 847 to spare"));     // 2 + the stats it sets off
+        mvc.perform(get("/steward/actions/live-refresh/confirmation?game=42")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("live-refresh needs league"));
+    }
 }

@@ -18,14 +18,14 @@ And Steward's calls lists read as method names, so apps keep their own lists for
   or run to the end). **`now = true`** fetches them straight away, within the allowance and at the endpoint's priority.
 - **Matching by name:** an action's fields match the endpoint's parameters of the same name; a field holding several
   values matches each. An action with no fields matches every call.
-- **Estimates and confirmations include what an action sets off** with `now = true`, following the chain; free
-  actions get an estimate too when they set off fetches. Steward learns the real total, chain included.
-- **Start-up checks:** an action named by `@StaleOn` whose fields fill none of the endpoint's parameters, and chains
-  that loop, fail the start, naming them.
+- **Estimates and confirmations include what an action sets off** with `now = true`; free actions get an estimate
+  too when they set off fetches. Only action classes can be named, so a fetch never sets off another: one step, no loops.
+- **Start-up check:** an action named by `@StaleOn` whose fields fill none of the endpoint's parameters fails the
+  start, naming both.
 - **Kept across restarts** in the fetch log (no new table): an action that happened after a call was fetched leaves it
   due until it's fetched again.
-- **`@Describe(what, why, group)`** and a `CallNames` bean: calls lists in the app's words ("Premier League ·
-  results"), with reasons in words ("fetched 2 hours ago", "waiting for GameFinished").
+- **`@Describe(what, why, group)`** and a `CallNames` bean (`endpoints.useNames(…)` outside Spring Boot): calls lists in the app's words ("Premier League ·
+  results"), with reasons in words ("fetched 2 h ago", "waiting for GameFinished").
 - **Web API:** actions by class name in kebab case, fields as query parameters
   (`/actions/live-refresh/confirmation?game=42&league=PL`).
 - **`Action.of(…)` keeps working until 1.0,** like the other old forms.

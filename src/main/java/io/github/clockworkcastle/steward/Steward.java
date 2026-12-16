@@ -120,6 +120,7 @@ public class Steward {
     final AllowanceStore saved;
     final Clock clock;
     final Watching watching = new Watching();
+    volatile ActionRules rules;                                    // endpoints' @StaleOn, once there are endpoints
     /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
     final Set<String> unsure = ConcurrentHashMap.newKeySet();
     /** Calls refused per API since the start (for metrics). */
@@ -357,6 +358,13 @@ public class Steward {
      * is refused (Refused) before it starts unless its most fits; a step-by-step one stops where the allowance can't
      * take the next call, and says so (Ran.stopped). Only runs that finish are learnt from.
      */
+    /** Says an action happened (free, or noticed): endpoints @StaleOn it go stale, or are fetched now. */
+    public void publish(StewardAction action) { ActionRules r = rules; if (r != null) { r.happened(action); } }
+    /** Runs an action class (its @StewardApi and @Cost); once it finishes, it has happened (publish). */
+    public <T> Ran<T> run(StewardAction action, Supplier<T> work) { return TypedActions.run(this, action, "", work); }
+    /** As run(action, work), its learnt cost kept apart for these settings. */
+    public <T> Ran<T> run(StewardAction action, String settings, Supplier<T> work) { return TypedActions.run(this, action, settings, work); }
+
     public <T> Ran<T> run(Work job, Supplier<T> work) {
         Job j = job.job();
         Action action = j.action();
