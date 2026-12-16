@@ -71,7 +71,7 @@ public final class EndpointCalls implements Calls, FetchWork {
             long pages = endpoints.pages(e, a);
             for (long p = 1; p <= pages; p++) {
                 out.add(new Call(label(a) + (pages > 1 ? " page " + p : ""), e.why.isBlank() ? null : e.why, group(a),
-                        s.due(), s.due() ? null : s.why()));
+                        s.due(), s.due() ? null : e.notDue.isBlank() ? s.why() : e.notDue));
             }
         }
         return out;
@@ -134,7 +134,9 @@ public final class EndpointCalls implements Calls, FetchWork {
         }
         for (int i = 0; i < e.params.length; i++) {
             if (e.params[i].equals(e.group)) {
-                return name(e.group, a[i]);
+                CallNames names = endpoints.names;
+                String g = names == null ? null : names.group(e.group, a[i]);
+                return g != null ? g : String.valueOf(a[i]);
             }
         }
         return null;

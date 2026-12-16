@@ -906,8 +906,9 @@ Checked by: `StaleOnTest`
 - **THEN** `results("PL")` is due
 
 ### Requirement: Calls lists in the app's words
-With `@Describe(what, why, group)`, a call SHALL read as its values' names and `what`, with `why`, grouped by the name
-of the `group` parameter's value; names come from a `CallNames`, else the values. A call not due SHALL say why.
+With `@Describe(what, why, group, notDue)`, a call SHALL read as its values' names and `what`, with `why`, grouped by
+the `group` parameter's value as `CallNames.group` names it; names come from a `CallNames`, else the values. A call not
+due SHALL say why: `notDue` if given, else Steward's reason.
 
 Checked by: `DescribeTest`
 
@@ -918,6 +919,10 @@ Checked by: `DescribeTest`
 #### Scenario: By age
 - **WHEN** `table(league)` has `@StaleAfter("6h")` and was fetched 2 hours ago
 - **THEN** it isn't due: "fetched 2 h ago"
+
+#### Scenario: The app's groups and words
+- **WHEN** `squad(team)` has `@Describe(what = "squad", group = "team", notDue = "saved after their last game")` and `CallNames` groups team 64 as "Playing Sat 20 Dec"
+- **THEN** its call reads "Brentford · squad" under "Playing Sat 20 Dec", not due: "saved after their last game"
 
 ### Requirement: Actions in the web API by class
 The web API SHALL answer `/actions/{name}/confirmation` for an action class by its kebab-case name, building it from

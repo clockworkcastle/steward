@@ -24,4 +24,7 @@ public @interface Describe {
 
     /** The parameter it's grouped by: "league". */
     String group() default "";
+
+    /** Why a call isn't due, in the app's words: "saved under 6 hours ago" (else Steward's: "fetched 2 h ago"). */
+    String notDue() default "";
 }

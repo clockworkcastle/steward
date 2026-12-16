@@ -1735,6 +1735,10 @@ CallNames names() { return (param, value) -> param.equals("league") ? leagues.na
 Its calls then read "Premier League · results", grouped under Premier League, and one that isn't due says why:
 "fetched 2 h ago", or "waiting for GameFinished". Without Spring Boot, `endpoints.useNames(names)`.
 
+- **Your own reason** – `@Describe(notDue = "no game finished since the last refresh")` replaces Steward's.
+- **Your own groups** – `CallNames.group(param, value)` names the group a value falls under, such as a team's next
+  kick-off ("Playing Sat 20 Dec"); without it, the group is the value's name.
+
 #### Confirmation
 
 Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the

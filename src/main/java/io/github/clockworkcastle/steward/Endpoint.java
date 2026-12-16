@@ -53,7 +53,7 @@ final class Endpoint {
     final Map<Integer, Expression> with = new LinkedHashMap<>();
     final Map<String, String> source = new LinkedHashMap<>();   // what each expression was written as: start-up checks
     final List<Listen> listens = new ArrayList<>();             // @StaleOn
-    final String what, why, group;                              // @Describe ("": not said)
+    final String what, why, group, notDue;                      // @Describe ("": not said)
 
     /** An action this endpoint goes stale on, and whether it's then fetched straight away. */
     record Listen(Class<? extends StewardAction> action, boolean now) {
@@ -113,6 +113,7 @@ final class Endpoint {
         Describe d = method.getAnnotation(Describe.class);
         this.what = d != null ? d.what() : "";
         this.why = d != null ? d.why() : "";
+        this.notDue = d != null ? d.notDue() : "";
         this.group = d != null && !d.group().isBlank() ? params[index(d.group(), "@Describe group")] : "";
     }
 

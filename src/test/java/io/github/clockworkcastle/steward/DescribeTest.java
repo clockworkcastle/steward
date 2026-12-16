@@ -47,4 +47,26 @@ class DescribeTest {
     void withoutDescribeTheCallsKey() {
         assertThat(endpoints.calls(OnActionsApi::squad).calls()).extracting(Calls.Call::label).containsExactly("OnActionsApi.squad(0)");
     }
+
+    @io.github.clockworkcastle.steward.endpoint.StewardApi("scores-api")
+    interface Squads {
+        @io.github.clockworkcastle.steward.endpoint.ForEach(param = "team", values = "{64}")      // Brentford
+        @io.github.clockworkcastle.steward.endpoint.StaleOn(GameFinished.class)
+        @io.github.clockworkcastle.steward.endpoint.Describe(what = "squad", group = "team", notDue = "saved after their last game")
+        String squad(long team);
+    }
+
+    @Test
+    void theAppsGroupsAndReasons() {
+        endpoints.useNames(new CallNames() {
+            public String name(String param, Object value) { return "Brentford"; }
+            public String group(String param, Object value) { return "Playing Sat 20 Dec"; }
+        });
+        endpoints.register(Squads.class, team -> "[]");
+        endpoints.read(Squads::squad, 64L, () -> "saved");
+        Calls.Call c = endpoints.calls(Squads::squad).calls().get(0);
+        assertThat(c.label()).isEqualTo("Brentford · squad");
+        assertThat(c.group()).isEqualTo("Playing Sat 20 Dec");
+        assertThat(c.notDueBecause()).isEqualTo("saved after their last game");
+    }
 }

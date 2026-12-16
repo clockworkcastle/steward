@@ -9,4 +9,9 @@ public interface CallNames {
 
     /** The name for this parameter's value, or null for the value as it is. */
     String name(String param, Object value);
+
+    /** The group a call falls under, from its @Describe group parameter's value ("Playing Sat 20 Dec"): its name by default. */
+    default String group(String param, Object value) {
+        return name(param, value);
+    }
 }
