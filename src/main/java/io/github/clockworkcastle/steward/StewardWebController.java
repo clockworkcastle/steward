@@ -3,6 +3,8 @@ package io.github.clockworkcastle.steward;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -55,8 +57,9 @@ public class StewardWebController {
     @GetMapping("/actions/{action}/calls")
     public Calls.Answer calls(@PathVariable String action) { return actions.calls(action); }
 
-    /** The web API's errors as Problem Details: only for this controller, so the app's own handling is unchanged. */
+    /** The web API's errors as Problem Details: only for this controller (first for it), so the app's own handling is unchanged. */
     @RestControllerAdvice(assignableTypes = StewardWebController.class)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     public static class Errors {
 
         @ExceptionHandler(IllegalArgumentException.class)
