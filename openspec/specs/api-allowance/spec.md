@@ -948,3 +948,23 @@ Checked by: `StaleOnTest`
 - **WHEN** `table("PL")` (`@StaleAfter("6h")`) is noted as fetched an hour ago, then again as two days ago
 - **THEN** reading it fetches nothing: the first time counts, and no call is made
 
+### Requirement: Calls named by writing them
+`endpoints.calls`, `read`, `evict` and `fetched` SHALL also take an endpoint's interface and a call written on a
+stand-in that only records it, for any number of parameters; writing no call SHALL be refused.
+
+Checked by: `WrittenCallsTest`
+
+#### Scenario: Four parameters
+- **WHEN** `endpoints.calls(Odds.class, o -> o.eventOdds(null, null, null, null))` is planned for 2 games of 2 markets each
+- **THEN** the estimate is 4 calls
+
+### Requirement: @ForEach items fill parameters by name
+`@ForEach` with no `param` SHALL take each value as an object whose fields fill the endpoint's parameters of the same
+names.
+
+Checked by: `WrittenCallsTest`
+
+#### Scenario: Games
+- **WHEN** `@ForEach(values = "@games.all()")` lists `Game("soccer_epl", "e1")` and `Game("soccer_efl_champ", "e2")` for `eventOdds(sport, event, markets, bookmaker)`
+- **THEN** a plan makes `eventOdds("soccer_epl", "e1", …)` and `eventOdds("soccer_efl_champ", "e2", …)`
+

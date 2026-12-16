@@ -146,7 +146,7 @@ final class ActionRules {
      */
     private List<Object[]> calls(Endpoint e, List<Integer> matched, Map<String, List<Object>> values) {
         List<Object[]> out = new ArrayList<>();
-        if (e.forEachIndex >= 0) {
+        if (e.forEachIndex >= 0 || e.forEachFields) {
             for (Object[] args : new EndpointCalls(endpoints, e, null, null, 1).listed()) {
                 if (matches(e, matched, values, args)) {
                     out.add(args);

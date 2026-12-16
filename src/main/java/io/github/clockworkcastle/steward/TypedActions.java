@@ -92,6 +92,26 @@ final class TypedActions {
         return publicFields(type).stream().map(Field::getName).toList();
     }
 
+    /** Its fields by name, as they are (a @ForEach item's: they fill the parameters of the same names). */
+    static Map<String, Object> fields(Object item) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        try {
+            if (item.getClass().isRecord()) {
+                for (RecordComponent c : item.getClass().getRecordComponents()) {
+                    c.getAccessor().setAccessible(true);
+                    out.put(c.getName(), c.getAccessor().invoke(item));
+                }
+            } else {
+                for (Field f : publicFields(item.getClass())) {
+                    out.put(f.getName(), f.get(item));
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Steward couldn't read " + item.getClass().getSimpleName() + "'s fields", e);
+        }
+        return out;
+    }
+
     /** Its fields by name, each as a list of values (a collection: each of its values). */
     static Map<String, List<Object>> values(Object action) {
         Map<String, List<Object>> out = new LinkedHashMap<>();

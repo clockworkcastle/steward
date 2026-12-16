@@ -16,8 +16,11 @@ import java.lang.annotation.Target;
 @Documented
 public @interface ForEach {
 
-    /** The parameter's name (its @PathVariable or @RequestParam name, else the Java name). */
-    String param();
+    /**
+     * The parameter's name (its @PathVariable or @RequestParam name, else the Java name). Empty: each value is an
+     * object whose fields fill the parameters of the same names, such as {@code record Game(String sport, String event)}.
+     */
+    String param() default "";
 
     /** SpEL giving a collection or array of values, such as {@code "@settings.leagues()"}. */
     String values();

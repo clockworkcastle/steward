@@ -155,6 +155,9 @@ public final class EndpointCalls implements Calls, FetchWork {
         if (param != null) {
             index = e.index(param, "forEach");
             values = items;
+        } else if (e.forEachFields) {
+            index = -1;
+            values = endpoints.values(e);
         } else if (e.forEachIndex >= 0) {
             index = e.forEachIndex;
             values = endpoints.values(e);
@@ -168,6 +171,14 @@ public final class EndpointCalls implements Calls, FetchWork {
                 Object[] a = endpoints.withs(e);
                 if (index >= 0) {
                     a[index] = v;
+                } else if (param == null && e.forEachFields) {
+                    TypedActions.fields(v).forEach((name, value) -> {   // an item's fields fill the parameters by name
+                        for (int i = 0; i < e.params.length; i++) {
+                            if (e.params[i].equals(name)) {
+                                a[i] = value;
+                            }
+                        }
+                    });
                 }
                 if (e.pages()) {
                     a[e.pageIndex] = 1;

@@ -1,12 +1,8 @@
 package io.github.clockworkcastle.steward;
 
 import java.io.Serializable;
-import java.lang.invoke.MethodType;
-import java.lang.invoke.SerializedLambda;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.lang.reflect.UndeclaredThrowableException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -185,6 +182,35 @@ public final class Endpoints {
 
     // ---- plans
 
+    /**
+     * Any endpoint, however many parameters, by writing its call on a stand-in: {@code endpoints.calls(OddsEndpoints.class,
+     * o -> o.eventOdds(null, null, null, null))} (the values @ForEach and @With give are placeholders here).
+     */
+    public <A> EndpointCalls calls(Class<A> api, Consumer<A> call) { return new EndpointCalls(this, called(api, call).e(), null, null, 1); }
+    /** A read of the call written, with its values: {@code read(OddsEndpoints.class, o -> o.odds("soccer_epl", "h2h", "skybet", 30), reader)}. */
+    public <A, T> T read(Class<A> api, Consumer<A> call, Supplier<T> reader) { Called c = called(api, call); return readNow(c.e(), c.given(), null, reader).value(); }
+    public <A> void evict(Class<A> api, Consumer<A> call) { Called c = called(api, call); evict(c.e(), c.given()); }
+    public <A> void fetched(Class<A> api, Consumer<A> call, Instant at) { Called c = called(api, call); fetched(c.e(), c.given(), at); }
+
+    /** The endpoint a written call names, and its values as a read takes them (without those @With gives). */
+    private record Called(Endpoint e, Object[] given) {
+    }
+
+    private <A> Called called(Class<A> api, Consumer<A> call) {
+        EndpointRefs.Recorded r = EndpointRefs.record(api, call);
+        Endpoint e = endpoints.get(r.method());
+        if (e == null) {
+            throw new IllegalArgumentException(api.getSimpleName() + "." + r.method().getName() + " isn't an endpoint Steward knows");
+        }
+        List<Object> given = new ArrayList<>();
+        for (int i = 0; i < r.args().length; i++) {
+            if (!e.with.containsKey(i)) {
+                given.add(r.args()[i]);
+            }
+        }
+        return new Called(e, given.toArray());
+    }
+
     /** An endpoint's calls, as plan work: every value of its @ForEach, the due ones counted (all after plan.all()). */
     public <A, R> EndpointCalls calls(M1<A, R> m) { return new EndpointCalls(this, endpoint(m), null, null, 1); }
     public <A, P, R> EndpointCalls calls(M2<A, P, R> m) { return new EndpointCalls(this, endpoint(m), null, null, 1); }
@@ -320,7 +346,7 @@ public final class Endpoints {
         Class<?>[] types = e.method.getParameterTypes();
         Object[] args = new Object[types.length];
         for (int i = 0; i < types.length; i++) {
-            args[i] = types[i] == boolean.class ? Boolean.FALSE : types[i].isPrimitive() ? defaultNumber(types[i]) : null;
+            args[i] = types[i] == boolean.class ? Boolean.FALSE : types[i].isPrimitive() ? EndpointRefs.defaultNumber(types[i]) : null;
         }
         e.with.forEach((i, x) -> args[i] = eval(x, e, args, null));
         return args;
@@ -344,7 +370,7 @@ public final class Endpoints {
         Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)
                 .where(Declared.CALL, e.name).where(Declared.GUARDED, guarded).call(() -> {
                     steward.pace(e.resource);
-                    Object r = invoke(e.method, client, args);
+                    Object r = EndpointRefs.invoke(e.method, client, args);
                     if (!guarded.get()) {
                         count(e, args, r, cost);                // no guard saw it (an SDK): counted here
                     }
@@ -424,7 +450,7 @@ public final class Endpoints {
         return (T) Proxy.newProxyInstance(api.getClassLoader(), new Class<?>[] {api}, (proxy, m, args) -> {
             Endpoint e = endpoints.get(m);
             Object[] given = args == null ? new Object[0] : args;
-            return e == null ? invoke(m, client, given) : call(e, client, given);
+            return e == null ? EndpointRefs.invoke(m, client, given) : call(e, client, given);
         });
     }
 
@@ -482,7 +508,7 @@ public final class Endpoints {
 
     /** A method reference's endpoint: {@code ScoresApi::fixtures}. */
     Endpoint endpoint(Serializable ref) {
-        Method m = method(ref);
+        Method m = EndpointRefs.method(ref);
         Endpoint e = endpoints.get(m);
         if (e == null) {
             throw new IllegalArgumentException(m.getDeclaringClass().getSimpleName() + "." + m.getName()
@@ -528,46 +554,5 @@ public final class Endpoints {
         int today = (int) LocalDate.ofInstant(steward.clock.instant(), ZoneOffset.UTC).toEpochDay();
         int[] c = counts.compute(key, (k, old) -> old == null || old[0] != today ? new int[] {today, 1} : new int[] {today, old[1] + 1});
         return c[1];
-    }
-
-    private static Object invoke(Method m, Object target, Object[] args) {
-        try {
-            return m.invoke(target, args);
-        } catch (InvocationTargetException failed) {
-            Throwable cause = failed.getCause();
-            if (cause instanceof RuntimeException r) {
-                throw r;
-            }
-            if (cause instanceof Error err) {
-                throw err;
-            }
-            throw new UndeclaredThrowableException(cause);
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException("Steward couldn't call " + m, e);
-        }
-    }
-
-    private static Method method(Serializable ref) {
-        try {
-            Method replace = ref.getClass().getDeclaredMethod("writeReplace");
-            replace.setAccessible(true);
-            SerializedLambda l = (SerializedLambda) replace.invoke(ref);
-            Class<?> owner = Class.forName(l.getImplClass().replace('/', '.'), false, ref.getClass().getClassLoader());
-            for (Method m : owner.getMethods()) {
-                if (m.getName().equals(l.getImplMethodName())
-                        && MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString().equals(l.getImplMethodSignature())) {
-                    return m;
-                }
-            }
-            throw new IllegalArgumentException("Not a method of an API's interface: " + l.getImplMethodName());
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException("Pass an endpoint as a method reference, such as ScoresApi::fixtures", e);
-        }
-    }
-
-    private static Object defaultNumber(Class<?> type) {
-        // each branch an Object: mixed in one ?: they'd all be widened to a double (0.0 for a long)
-        return type == long.class ? (Object) 0L : type == double.class ? (Object) 0.0 : type == float.class ? (Object) 0f
-                : type == char.class ? (Object) '\0' : type == short.class ? (Object) (short) 0 : type == byte.class ? (Object) (byte) 0 : (Object) 0;
     }
 }

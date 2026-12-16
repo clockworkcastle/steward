@@ -50,6 +50,7 @@ final class Endpoint {
     final Duration staleAfter;         // @StaleAfter (null: none)
     final Expression cost, values, atMost, until, save, has, countFrom;
     final int forEachIndex, pageIndex, pagesAtMost;
+    final boolean forEachFields;     // @ForEach with no param: each value's fields fill the parameters by name
     final Map<Integer, Expression> with = new LinkedHashMap<>();
     final Map<String, String> source = new LinkedHashMap<>();   // what each expression was written as: start-up checks
     final List<Listen> listens = new ArrayList<>();             // @StaleOn
@@ -74,7 +75,8 @@ final class Endpoint {
         this.priority = importance != null ? importance.value() : null;
         this.stepByStep = method.isAnnotationPresent(StepByStep.class);
         ForEach each = method.getAnnotation(ForEach.class);
-        this.forEachIndex = each != null ? index(each.param(), "@ForEach") : -1;
+        this.forEachIndex = each != null && !each.param().isBlank() ? index(each.param(), "@ForEach") : -1;
+        this.forEachFields = each != null && each.param().isBlank();
         this.values = each != null ? parse(parser, "@ForEach values", each.values()) : null;
         this.atMost = each != null && !each.atMost().isBlank() ? parse(parser, "@ForEach atMost", each.atMost()) : null;
         this.after = each != null && !each.after().isBlank() ? each.after() : null;
