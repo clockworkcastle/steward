@@ -22,5 +22,5 @@
 
 ## 5. Docs and wrap-up
 
-- [ ] 5.1 README: Usage → Actions (declaring, `run`, `publish`, estimates with what they set off); When It's Due (`@StaleOn`, `now`, matching); the annotation tables (`@StaleOn`, `@Describe`); Web API (action classes); Troubleshooting (the start-up errors); How It Works
-- [ ] 5.2 CHANGELOG; `docs/decisions.md`; `openspec validate --all --strict`; `.\run test` green; site rebuilt
+- [x] 5.1 README: Usage → Actions (declaring, `run`, `publish`, estimates with what they set off); When It's Due (`@StaleOn`, `now`, matching); the annotation tables (`@StaleOn`, `@Describe`); Web API (action classes); Troubleshooting (the start-up errors); How It Works
+- [x] 5.2 CHANGELOG (the reasons are in this change's design: Steward keeps no decisions file); `openspec validate --all --strict`; `.\run test` green; site rebuilt

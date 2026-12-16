@@ -221,6 +221,8 @@ public interface ScoresApi {
 | `@RequestHeader("X-Season")` | Spring | this parameter is sent as a header | – |
 | `@RequestParam` | Spring | this parameter is sent in the query: `?page=2` | – |
 | `@StaleAfter("6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@StaleOn(GameFinished.class)` | Steward | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Describe(what, why, group)` | Steward | how its calls read in [lists of calls](#breakdown) | its name and values |
 
 <!-- /code-tabs -->
 
@@ -341,6 +343,8 @@ public interface ScoresApi {
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
 | `@StewardApi("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
 <!-- /code-tabs -->
@@ -517,6 +521,8 @@ public interface ScoresApi {
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
 | `@StewardApi("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
 <!-- /code-tabs -->
@@ -1712,6 +1718,23 @@ steward.plan()
 Each piece is the same answer [calls](#calls) give on their own (`Calls.Answer`), so whatever shows one can show a
 plan's. Like every read of a plan, it makes no calls and holds nothing.
 
+An endpoint's calls read as its name and values ("ScoresApi.results(PL)") until you say how they should read, with
+`@Describe` and a `CallNames` bean for the values' names:
+
+```java
+@StaleOn(GameFinished.class)
+@Describe(what = "results", why = "scores for form and the model", group = "league")
+Results results(@PathVariable String league, @RequestParam int page);
+
+@Bean
+CallNames names() { return (param, value) -> param.equals("league") ? leagues.name((String) value) : null; }   // null: as it is
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+Its calls then read "Premier League · results", grouped under Premier League, and one that isn't due says why:
+"fetched 2 h ago", or "waiting for GameFinished". Without Spring Boot, `endpoints.useNames(names)`.
+
 #### Confirmation
 
 Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the
@@ -1801,8 +1824,44 @@ What goes into a [plan](#plans): an action you declare, run as a job, or the cal
 
 #### Actions
 
-Name each kind of work once, with your estimate of what one costs, and Steward can price it, check it and learn what it
-really costs. Most work is more than one call: a batch across several items, or a job that keeps calling for an hour or two.
+Name each kind of work once, and Steward can price it, check it and learn what it really costs. Most work is more than
+one call: a batch across several items, or a job that keeps calling for an hour or two. Things your app only notices,
+such as a game finishing, are actions too: they cost nothing, but they can make saved data out of date.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+##### As A Class
+
+A class of its own, usually a record whose fields say what it's about. One that spends calls says which allowance and
+what one costs; one that costs nothing needs nothing more.
+
+<!-- code-tabs -->
+
+```java
+@StewardApi("scores-api") @Cost("2")                                     // 2 per refresh: /live, /stats
+public record LiveRefresh(long game, String league) implements StewardAction {}
+
+public record GameFinished(String league, long game, List<Long> team) implements StewardAction {}   // costs nothing
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+###### Annotations
+
+| Annotation | What it sets | Required | Default |
+|---|---|---|---|
+| `@StewardApi("scores-api")` | which allowance it spends: without it, it costs nothing | for one that spends | costs nothing |
+| `@Cost("2")` | your estimated cost of one; runs then learn the [actual cost](#actual-cost) | no | 1 |
+| `@Importance(Priority.OPTIONAL)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
+| `@StepByStep` | each call checked; it stops when the next won't fit | no | all-or-nothing |
+
+<!-- /code-tabs -->
+
+Its name is the class's in kebab case (`live-refresh`), shown in estimates, confirmations and the [web API](#web-api).
+
+##### As A Value
+
+A constant, for work you'd rather not give a class of its own.
 
 <!-- code-tabs -->
 
@@ -1816,7 +1875,7 @@ static final Action LIVE_MATCH  = Action.of("scores-api", "live match", Cost.eac
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-##### Arguments
+###### Arguments
 
 In the order `Action.of(...)` takes them:
 
@@ -1826,7 +1885,7 @@ In the order `Action.of(...)` takes them:
 | 2 | `name` | its name, shown in estimates, confirmations and breakdowns (such as `"live match"`) | yes |
 | 3 | `estimatedCost` | your estimated cost: `Cost.fixed(2)` (2 calls), `Cost.each(1)` (1 each), `Cost.each(1).plus(2)` (2 plus 1 each); runs then learn the [actual cost](#actual-cost) | yes |
 
-##### Methods
+###### Methods
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
@@ -1839,12 +1898,42 @@ In the order `Action.of(...)` takes them:
 
 <!-- /code-tabs -->
 
-You choose what one is: an item, a page, a refresh. Without `.stepByStep()`, an action is all-or-nothing: refused
-before it starts unless its most fits.
+<!-- /tabs -->
 
-An action is a constant: declare it once, then say how many times as a [job](#jobs) wherever that work comes up:
+You choose what one is: an item, a page, a refresh. Without step by step, an action is all-or-nothing: refused before
+it starts unless its most fits. Either way, say how many times as a [job](#jobs) wherever that work comes up:
 [Plans](#plans), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
 [Usage Level](#usage-level) and [Calls](#calls). The calls inside are counted either way.
+
+##### Run Or Publish
+
+An action class that spends calls is run: Steward checks it fits, runs your code, and counts its calls. One that costs
+nothing is published, when your app notices it. Either way, once it has happened, endpoints that are
+[stale on](#when-its-due) it go stale:
+
+```java
+steward.run(new LiveRefresh(42, "PL"), () -> scores.live(42));        // checked, run, counted; then it has happened
+steward.publish(new GameFinished("PL", 5512, List.of(64L, 65L)));     // free: it happened
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+In Spring Boot, publishing it as a Spring event does the same: `publisher.publishEvent(new GameFinished(...))`. A run
+that's refused or stops early hasn't happened.
+
+##### What It Sets Off
+
+A plan of an action counts its own cost and the calls it [fetches straight away](#when-its-due), so the estimate is
+what it will really spend, and even a free action has one when it sets fetches off:
+
+```java
+steward.plan().add(new LiveRefresh(42, "PL")).estimate();                      // 2, and stats(42) fetched now: 3 calls
+steward.plan().add(new GameFinished("PL", 5512, List.of(64L))).estimate();    // only what it fetches now: 1 call
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+Calls that only go stale add nothing until they're fetched.
 
 ##### Jobs
 
@@ -2152,6 +2241,33 @@ steward:
 
 Staleness that needs logic, such as "a past season never changes", is a `StalenessPolicy` bean, asked before both.
 
+Data that goes stale when something happens, rather than with age, is `@StaleOn` an [action](#actions): its calls go
+stale once that action has happened (published, or run to the end):
+
+```java
+@GetExchange("/results/{league}")
+@StaleOn(GameFinished.class)                         // due again once a game in that league finishes
+Results results(@PathVariable String league, @RequestParam int page);
+
+@GetExchange("/teams/{team}/squad")
+@StaleOn(GameFinished.class)                         // due again for both teams
+Squad squad(@PathVariable long team);
+
+@GetExchange("/matches/{game}/stats")
+@StaleOn(value = LiveRefresh.class, now = true)      // fetched straight away after each live refresh
+Stats stats(@PathVariable long game);
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+- **Matched by name** – an action's fields match the endpoint's parameters with the same names, so
+  `GameFinished("PL", 5512, [64, 65])` makes `results("PL")`, `squad(64)` and `squad(65)` due, and nothing else. A
+  field holding several values matches each; an action with no fields matches every call.
+- **Due until fetched** – it's kept in the fetch log, so it lasts over a restart.
+- **`now = true`** – fetched as soon as the action happens, at the endpoint's priority and within the allowance; what
+  doesn't fit stays due, with a warning. Without it, nothing is spent until the data is next needed.
+- **With `@StaleAfter`** – due when either says so.
+
 ### Keeping The Data
 
 Steward never keeps or maps your data: `@SaveWith` hands each response to your own code (here
@@ -2270,11 +2386,12 @@ A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served un
 | `GET /steward/allowances/{resource}` | One allowance's balance |
 | `GET /steward/allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: Low, Medium or High |
 | `GET /steward/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
+| `GET /steward/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
 | `POST /steward/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]` |
 | `GET /steward/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
 
-Actions are found by name from your `Action` and `Calls` beans, so each needs its own name; two with one name stop the
-start. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
+Actions are found by name from your `Action` and `Calls` beans, and action classes in your app's packages by their
+kebab-case name, so each needs its own name; two with one name stop the start. A missing field is a 400 naming it. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
 
 Asking before 12 squads with 900 remaining and 50 kept spare (`usage` shortened here):
 
@@ -2401,6 +2518,7 @@ A mistake in how Steward is set up stops the app as it starts, naming what's wro
 | An endpoint expression naming a missing method | ScoresApi.fixtures: @ForEach values: no method leages() on bean settings |
 | A `@ForEach` whose `after` names no method | ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs |
 | Two endpoint methods with one name and number of parameters | ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one) |
+| A `@StaleOn` action whose fields match none of the endpoint's parameters | ScoresApi.fixtures: OrderShipped has no field named like its parameters (league) |
 
 Asking about an allowance that isn't declared, such as `steward.balance("scores-ap")`, throws an
 `IllegalArgumentException`: "No allowance declared for scores-ap".

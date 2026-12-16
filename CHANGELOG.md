@@ -2,6 +2,14 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
+  `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
+  `Action.of(…)` still works.
+- **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
+  list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
+- **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.
+- **`@Describe` and `CallNames`:** lists of calls in your words ("Premier League · results"), with why one isn't due.
+- **Fixed:** a `long` parameter Steward fills itself was given `0.0` instead of `0`.
 - **Web API** (Spring Boot): balances, usage level, whether to ask before work (one action or a plan) and an
   action's calls, for an app's pages, under `steward.web.base-path` (default `/steward`); off with
   `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.

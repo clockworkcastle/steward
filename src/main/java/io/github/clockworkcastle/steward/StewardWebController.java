@@ -49,9 +49,11 @@ public class StewardWebController {
     /** A declared action and units, or an action class ("live-refresh") from its fields as query parameters. */
     @GetMapping("/actions/{action}/confirmation")
     public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
-                                     @RequestParam(required = false) String settings, @RequestParam Map<String, String> query) {
-        if (actions.isClass(action)) {
-            Map<String, String> fields = new java.util.HashMap<>(query);
+                                     @RequestParam(required = false) String settings,
+                                     org.springframework.web.context.request.WebRequest request) {
+        if (actions.isClass(action)) {                       // its fields as query parameters (game=42&league=PL)
+            Map<String, String> fields = new java.util.HashMap<>();
+            request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
             fields.remove("units");
             fields.remove("settings");
             return actions.confirmation(action, fields);
