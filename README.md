@@ -2212,8 +2212,8 @@ steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           /
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-An endpoint with more than three parameters is named by writing its call; Steward only records which one it is, and
-the values `@ForEach` and `@With` give are placeholders:
+Any endpoint can also be named by writing its call on a stand-in, which only records which one it is: the only way
+for one with more than three parameters. The values `@ForEach` and `@With` give are placeholders:
 
 ```java
 endpoints.calls(ScoresApi.class, api -> api.odds(null, null, null));                  // any number of parameters
