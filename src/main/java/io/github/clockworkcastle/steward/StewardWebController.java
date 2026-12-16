@@ -46,12 +46,12 @@ public class StewardWebController {
         return steward.level(resource, each, Level.Bands.of(low, medium));
     }
 
-    /** A declared action and units, or an action class ("live-refresh") from its fields as query parameters. */
+    /** An action and units (declared, or a class run that many times), or an action class from its fields as query parameters. */
     @GetMapping("/actions/{action}/confirmation")
     public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
                                      @RequestParam(required = false) String settings,
                                      org.springframework.web.context.request.WebRequest request) {
-        if (actions.isClass(action)) {                       // its fields as query parameters (game=42&league=PL)
+        if (units == null && actions.isClass(action)) {     // its fields as query parameters (game=42&league=PL)
             Map<String, String> fields = new java.util.HashMap<>();
             request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
             fields.remove("units");

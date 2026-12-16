@@ -179,7 +179,7 @@ public interface ScoresApi {
     List<Fixture> fixtures(@PathVariable String league);
 
     @GetExchange("/results/{league}")
-    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Importance(Priority.OPTIONAL)                      // only while plenty is left
     @StaleAfter("forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
@@ -190,8 +190,9 @@ public interface ScoresApi {
 
     @GetExchange("/odds/{event}")
     @StaleAfter("10m")
-    @Cost("#markets.size() * #regions.size()")          // 1 per market per region
-    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+    @Cost(1)                                            // 1 per market per region
+    EventOdds odds(@PathVariable String event, @RequestParam @CostEach List<String> markets,
+                   @RequestParam @CostEach List<String> regions);
 
     @GetExchange("/matches/{id}/live")                  // live: no @StaleAfter, so every call goes out
     Live live(@PathVariable long id);
@@ -210,12 +211,13 @@ public interface ScoresApi {
 
 | Annotation | From | What it says | Default |
 |---|---|---|---|
-| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | Steward | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@Cost(1)` | Steward | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@CostEach` | Steward | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
 | `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
 | `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
 | `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
 | `@Importance(Priority.OPTIONAL)` | Steward | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
-| `@Pages(param = "page", atMost = 5, until = "…")` | Steward | it comes a page at a time, until the response says it's the last | one page |
+| `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | Steward | it comes a page at a time, until your class says the response was the last | one page |
 | `@PathVariable` | Spring | this parameter fills `{league}` in the path | – |
 | `@RequestBody` | Spring | this parameter is sent as the request's body | – |
 | `@RequestHeader("X-Season")` | Spring | this parameter is sent as a header | – |
@@ -268,13 +270,13 @@ RestClient client = RestClient.builder()
 ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client)).build()
         .createClient(ScoresApi.class);
 
-Endpoints endpoints = new Endpoints(steward, Map.of());                  // steward: see Allowances
+Endpoints endpoints = new Endpoints(steward);                                // steward: see Allowances
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   // use this one, not raw
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Your app needs Spring's `spring-web`, `spring-expression` and `spring-tx` libraries, but not Spring Boot.
+Your app needs Spring's `spring-web` and `spring-tx` libraries, but not Spring Boot.
 
 `AllowanceInterceptor` takes the `Steward`, the allowance's name, and what a call costs until the API's headers say. An
 endpoint's own `@Cost` comes first.
@@ -313,7 +315,7 @@ public interface ScoresApi {
     @StaleAfter("6h")
     List<Fixture> fixtures(String league);
 
-    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Importance(Priority.OPTIONAL)
     @StaleAfter("forever")
     Results results(String league, int page);
@@ -321,9 +323,9 @@ public interface ScoresApi {
     @StaleAfter("1d")
     Squad squad(long id);
 
-    @Cost("#markets.size() * #regions.size()")
+    @Cost(1)                                            // 1 per market per region
     @StaleAfter("10m")
-    EventOdds odds(String event, List<String> markets, List<String> regions);
+    EventOdds odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
     Live live(long id);
 
@@ -339,9 +341,10 @@ public interface ScoresApi {
 
 | Annotation | What it says | Default |
 |---|---|---|
-| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
-| `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
+| `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
 | `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
@@ -438,7 +441,7 @@ Create Steward's `Endpoints` once, wrap the HttpClient, then register your class
 <!-- code-tabs -->
 
 ```java
-Endpoints endpoints = new Endpoints(steward, Map.of());                                          // once, for every API
+Endpoints endpoints = new Endpoints(steward);                                                    // once, for every API
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // counts each request
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));      // use this, not your class
 ```
@@ -489,7 +492,7 @@ public interface ScoresApi {
     @StaleAfter("6h")
     List<Fixture> fixtures(String league);
 
-    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+    @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Importance(Priority.OPTIONAL)
     @StaleAfter("forever")
     Results results(String league, int page);
@@ -497,10 +500,10 @@ public interface ScoresApi {
     @StaleAfter("1d")
     Squad squad(long id);
 
-    @Cost("#markets.size() * #regions.size()")
-    @CountFrom("#response.usage().remaining()")         // the SDK's result says what's remaining: follow it
+    @Cost(1)
+    @CountFrom(UsageShown.class)                        // the SDK's result says what's remaining: follow it
     @StaleAfter("10m")
-    EventOdds odds(String event, List<String> markets, List<String> regions);
+    EventOdds odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
     Live live(long id);
 
@@ -516,10 +519,11 @@ public interface ScoresApi {
 
 | Annotation | What it says | Default |
 |---|---|---|
-| `@Cost("1")`, `@Cost("#markets.size() * #regions.size()")` | what one call costs, worked out before it's sent: a number, an expression over its arguments (`#markets` is its `markets` parameter), or your own bean's method ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
-| `@CountFrom("#response.usage().remaining()")` | where a response says the API's remaining count, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
+| `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
+| `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
+| `@CountFrom(UsageShown.class)` | your class reads the API's remaining count from a response, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
 | `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
-| `@Pages(param = "page", atMost = 5, until = "…")` | it comes a page at a time, until the response says it's the last | one page |
+| `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
 | `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
@@ -576,13 +580,13 @@ ScoresApi scoresApi(ScoresSdk sdk) {
 Create Steward's `Endpoints` once, then register your class and use what it returns:
 
 ```java
-Endpoints endpoints = new Endpoints(steward, Map.of());                                          // once, for every API
+Endpoints endpoints = new Endpoints(steward);                                                    // once, for every API
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));  // use this, not your class
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Your app needs Spring's `spring-expression` and `spring-tx` libraries, but not Spring Boot.
+Your app needs Spring's `spring-tx` library, but not Spring Boot.
 
 <!-- /tabs -->
 
@@ -1842,8 +1846,12 @@ what one costs; one that costs nothing needs nothing more.
 <!-- code-tabs -->
 
 ```java
-@StewardApi("scores-api") @Cost("2")                                     // 2 per refresh: /live, /stats
+@StewardApi("scores-api") @Cost(2)                                       // 2 per refresh: /live, /stats
 public record LiveRefresh(long game, String league) implements StewardAction {}
+
+@StewardApi("scores-api") @Cost(1) @UpTo                                 // 1 per page, up to that many
+@Importance(Priority.OPTIONAL)
+public record LastSeason() implements StewardAction {}
 
 public record GameFinished(String league, long game, List<Long> team) implements StewardAction {}   // costs nothing
 ```
@@ -1855,13 +1863,21 @@ public record GameFinished(String league, long game, List<Long> team) implements
 | Annotation | What it sets | Required | Default |
 |---|---|---|---|
 | `@StewardApi("scores-api")` | which allowance it spends: without it, it costs nothing | for one that spends | costs nothing |
-| `@Cost("2")` | your estimated cost of one; runs then learn the [actual cost](#actual-cost) | no | 1 |
+| `@Cost(2)` | your estimated cost of one; runs then learn the [actual cost](#actual-cost). Or `@CostEach` on a field, or your own `cost()` | no | 1 |
 | `@Importance(Priority.OPTIONAL)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
 | `@StepByStep` | each call checked; it stops when the next won't fit | no | all-or-nothing |
+| `@UpTo` | its units are a most, not an exact count ("up to 40 calls") | no | exact |
 
 <!-- /code-tabs -->
 
 Its name is the class's in kebab case (`live-refresh`), shown in estimates, confirmations and the [web API](#web-api).
+It does all a value does:
+
+- **Units** – `steward.run(new LastSeason().times(6), work)` runs it for 6 units; `times(6, settings)` keeps its
+  learnt cost apart for those settings. The web API takes `?units=6` for it too.
+- **A cost of its own** – one that depends on its fields: `@CostEach` on a field (`@CostEach List<String> markets`),
+  or a `cost()` method (`return commentary ? 3 : 2;`).
+- **A calls list** – `Calls.of(LastSeason.class, () -> ...)` lists the calls it would make.
 
 ##### As A Value
 
@@ -2005,68 +2021,81 @@ Declared as a Spring bean, its calls are also on the [Actuator Endpoint](#actuat
 
 ### Each Call's Values
 
-Where each parameter's values come from, as expressions over your own beans (here `@settings`, your app's settings),
-read each time they're needed, so a changed setting changes the calls. Steward only calls them:
+Where each parameter's values come from: a small class of yours for each, read each time it's needed, so a changed
+setting changes the calls. Steward only calls them:
 
 ```java
 @GetExchange("/teams/{id}/squad")
-@ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
-         atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+@ForEach(value = TeamIds.class, after = "fixtures")                  // known once fixtures are saved
 @StepByStep                                                           // a plan may make some, in order
 Squad squad(@PathVariable long id);
 
 @GetExchange("/results/{league}")
-@ForEach(param = "league", values = "@settings.leagues()")
-@Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
+@ForEach(Leagues.class)                                               // one call per ticked league
+@Pages(param = "page", atMost = 5, until = LastResultsPage.class)
 @Importance(Priority.OPTIONAL)
 Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/odds/{event}")
-@With(param = "markets", value = "@settings.markets()")              // the same for every call
-@With(param = "regions", value = "@settings.regions()")
-@Cost("#markets.size() * #regions.size()")                           // known before the call
-EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+@With(param = "markets", value = TickedMarkets.class)                // the same for every call
+@With(param = "regions", value = TickedRegions.class)
+@Cost(1)                                                              // 1 per market per region
+EventOdds odds(@PathVariable String event, @RequestParam @CostEach List<String> markets,
+               @RequestParam @CostEach List<String> regions);
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-- **Not known yet** – with no values yet, `atMost` is counted, as "up to 92 calls"; a plan makes the `after` call
-  first, then lists the real values.
-- **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
-  count is learnt.
-- **Costs** – `@Cost` when you know it before the call; otherwise learnt from the API's headers (1 until then). The
-  headers are read after every call either way, and Steward warns when they disagree with `@Cost`.
-
-`@Cost` takes any rule your API has, in one of three forms:
-
-| Form | When | Example |
-|---|---|---|
-| a number | every call costs the same | `@Cost("2")` |
-| an expression over the call's arguments | the cost follows what's sent, such as 1 per item in a list | `@Cost("#markets.size() * #regions.size()")` |
-| a method of your own bean | any other rule, such as one item priced higher than the rest | `@Cost("@oddsPricing.cost(#markets, #regions)")` |
-
-`#name` is one of the call's parameters, and `@name` one of your beans. An expression counts what's in the arguments,
-so where a setting adds several items (a checkbox that sends three markets), put them all in the list it gives; where
-one item costs more than one, use your own bean:
+The classes, each a few lines:
 
 ```java
-@Component
-class OddsPricing {
-    private static final Map<String, Long> PRICE = Map.of("player_props", 5L);   // the rest: 1
+record Leagues(Settings settings) implements Values {
+    public Collection<?> values() { return settings.leagues(); }               // "PL", "ELC"…
+}
 
-    long cost(List<String> markets, List<String> regions) {
-        long perRegion = markets.stream().mapToLong(m -> PRICE.getOrDefault(m, 1L)).sum();
-        return perRegion * regions.size();
-    }
+record TeamIds(FixtureRepository fixtures, Settings settings) implements Values {
+    public Collection<?> values() { return fixtures.teamIds(); }               // empty until fixtures are saved
+    public OptionalLong atMost() { return OptionalLong.of(settings.clubCount()); }   // until then: up to every club
+}
+
+record TickedMarkets(Settings settings) implements Value {
+    public Object value() { return settings.markets(); }
+}
+
+record LastResultsPage() implements LastPage<Results, Void> {
+    public boolean last(Results page, Void none) { return page.page() >= page.totalPages(); }
 }
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-In Spring Boot, `@name` is any bean. Without Spring Boot, give `Endpoints` the objects the expressions name:
+- **Values** – a plain value ("PL") fills the one parameter nothing else fills (or the one `@ForEach(param = …)`
+  names); a record's fields fill the parameters of the same names, such as `record Game(String sport, String event)`.
+- **Not known yet** – with no values yet, `atMost()` is counted, as "up to 92 calls"; a plan makes the `after` call
+  first, then lists the real values.
+- **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
+  count is learnt. A class that needs the call's arguments names a record of them: `LastPage<Results, League>` with
+  `record League(String league)`, filled by name.
+- **Costs** – `@Cost` when you know it before the call, times each `@CostEach` parameter's items; otherwise learnt
+  from the API's headers (1 until then). The headers are read after every call either way, and Steward warns when
+  they disagree with `@Cost`.
+
+`@Cost` takes your API's rule in one of three forms:
+
+| Form | When | Example |
+|---|---|---|
+| a number | every call costs the same | `@Cost(2)`, on the method or the whole interface |
+| per item | the cost follows what's sent, such as 1 per item in a list | `@Cost(1)` with `@CostEach List<String> markets` |
+| learnt | you can't say before the call | no `@Cost`: learnt from the API's headers |
+
+Where a setting adds several items (a checkbox that sends three markets), put them all in the list. Where one item
+costs more than the rest, count it in the list it gives, or leave the cost to be learnt.
+
+In Spring Boot, each class is your bean of that type, else one Steward builds with its dependencies. Without Spring
+Boot, give `Endpoints` the ones that need anything; one with a no-argument constructor is made for you:
 
 ```java
-Endpoints endpoints = new Endpoints(steward, Map.of("settings", settings, "fixtureRepository", fixtureRepository));
+Endpoints endpoints = new Endpoints(steward, new Leagues(settings), new TeamIds(fixtureRepository, settings));
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2144,35 +2173,35 @@ section):
 public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")           // one call per ticked league
-    @StaleAfter("6h")                                                      // due again once it's 6 hours old
-    @SaveWith("@fixtureRepository.saveAll(#response)")                  // where the response goes
+    @ForEach(Leagues.class)                                               // one call per ticked league
+    @StaleAfter("6h")                                                     // due again once it's 6 hours old
+    @SaveWith(FixtureSaver.class)                                         // where the response goes
     List<Fixture> fixtures(@PathVariable String league);
 
     @GetExchange("/results/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")
-    @Pages(param = "page", atMost = 5, until = "#response.page() >= #response.totalPages()")
-    @Importance(Priority.OPTIONAL)                                       // only while plenty is left
-    @StaleAfter("forever")                                                 // last season never changes
-    @SaveWith("@resultRepository.saveAll(#response.results())")
+    @ForEach(Leagues.class)
+    @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
+    @Importance(Priority.OPTIONAL)                                        // only while plenty is left
+    @StaleAfter("forever")                                                // last season never changes
+    @SaveWith(ResultSaver.class)
     Results results(@PathVariable String league, @RequestParam int page);
 
     @GetExchange("/teams/{id}/squad")
-    @ForEach(param = "id", values = "@settings.teamIds()",               // known once fixtures are saved
-             atMost = "@settings.clubCount()", after = "fixtures")        // until then: up to every club
+    @ForEach(value = TeamIds.class, after = "fixtures")                  // known once fixtures are saved
     @StepByStep                                                           // a plan may make some, in order
     @StaleAfter("1d")
-    @SaveWith("@squadSaver.save(#id, #response)")
+    @SaveWith(SquadSaver.class)
     Squad squad(@PathVariable long id);
 
     @GetExchange("/odds/{event}")
-    @ForEach(param = "event", values = "@fixtureRepository.upcomingIds()", after = "fixtures")
-    @With(param = "markets", value = "@settings.markets()")              // the same for every call
-    @With(param = "regions", value = "@settings.regions()")
-    @Cost("#markets.size() * #regions.size()")                           // known before the call
+    @ForEach(value = UpcomingEvents.class, after = "fixtures")
+    @With(param = "markets", value = TickedMarkets.class)                // the same for every call
+    @With(param = "regions", value = TickedRegions.class)
+    @Cost(1)                                                              // 1 per market per region
     @StaleAfter("10m")
-    @SaveWith("@oddsRepository.save(#event, #response)")
-    EventOdds odds(@PathVariable String event, @RequestParam List<String> markets, @RequestParam List<String> regions);
+    @SaveWith(OddsSaver.class)
+    EventOdds odds(@PathVariable String event, @RequestParam @CostEach List<String> markets,
+                   @RequestParam @CostEach List<String> regions);
 
     // A live match: called directly while it's followed, as an action (Usage → Actions)
     @GetExchange("/matches/{id}/live")
@@ -2302,7 +2331,11 @@ public interface FixtureRepository extends ListCrudRepository<Fixture, Long> {
     List<Fixture> findByLeague(String league);
 }
 
-@SaveWith("@fixtureRepository.saveAll(#response)")
+@SaveWith(FixtureSaver.class)
+
+record FixtureSaver(FixtureRepository fixtures) implements Saver<List<Fixture>, Void> {
+    public void save(List<Fixture> response, Void none) { fixtures.saveAll(response); }
+}
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2312,17 +2345,29 @@ public interface FixtureRepository extends ListCrudRepository<Fixture, Long> {
 Spring's cache (Caffeine, say), with `has` so a restart that empties it makes the calls due again:
 
 ```java
-@SaveWith(value = "@fixtureCache.put(#league, #response)", has = "@fixtureCache.has(#league)")
+@SaveWith(CachedFixtures.class)
+
+record League(String league) { }                                   // the call's arguments it needs, by name
+
+record CachedFixtures(FixtureCache cache) implements Saver<List<Fixture>, League> {
+    public void save(List<Fixture> response, League call) { cache.put(call.league(), response); }
+    public boolean has(League call) { return cache.has(call.league()); }
+}
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
 #### Anything Else
 
-A file, Redis, another service: any bean method that takes the response.
+A file, Redis, another service: any class that takes the response. With your own class for the interface (an SDK, the
+Java HttpClient), you can save in it instead, with the fetch:
 
 ```java
-@SaveWith("@fixtureFiles.write(#league, #response)")
+public List<Fixture> fixtures(String league) {
+    List<Fixture> fixtures = sdk.fixtures(league);
+    Endpoints.save(() -> fixtureFiles.write(league, fixtures));   // saved and noted together once this returns
+    return fixtures;
+}
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>

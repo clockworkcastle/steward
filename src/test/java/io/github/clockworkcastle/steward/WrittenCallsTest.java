@@ -10,8 +10,11 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
+import io.github.clockworkcastle.steward.endpoint.Value;
+import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
 
 /** Calls named by writing them (any number of parameters), and @ForEach items whose fields fill the parameters by name. */
@@ -23,20 +26,28 @@ class WrittenCallsTest {
 
     @StewardApi("scores-api")
     interface Odds {
-        @ForEach(values = "@games.all()")
-        @With(param = "markets", value = "'h2h,totals'")
-        @With(param = "bookmaker", value = "'skybet'")
-        @Cost("#markets.split(',').length")
-        String eventOdds(String sport, String event, String markets, String bookmaker);
+        @ForEach(Games.class)
+        @With(param = "markets", value = TwoMarkets.class)
+        @With(param = "bookmaker", value = SkyBet.class)
+        @Cost(1)                                         // a credit per market
+        String eventOdds(String sport, String event, @CostEach String markets, String bookmaker);
     }
 
-    static final class Games {
-        public List<Game> all() { return List.of(new Game("soccer_epl", "e1"), new Game("soccer_efl_champ", "e2")); }
+    static final class Games implements Values {
+        public java.util.Collection<?> values() { return List.of(new Game("soccer_epl", "e1"), new Game("soccer_efl_champ", "e2")); }
+    }
+
+    static final class TwoMarkets implements Value {
+        public Object value() { return "h2h,totals"; }
+    }
+
+    static final class SkyBet implements Value {
+        public Object value() { return "skybet"; }
     }
 
     final List<String> made = new ArrayList<>();
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Endpoints endpoints = new Endpoints(steward, Map.of("games", new Games()));
+    Endpoints endpoints = new Endpoints(steward);
     Odds odds = endpoints.register(Odds.class, (sport, event, markets, bookmaker) -> {
         made.add(sport + " " + event + " " + markets + " " + bookmaker);
         return "{}";
@@ -63,5 +74,22 @@ class WrittenCallsTest {
     void writingNoCallIsRefused() {
         assertThatThrownBy(() -> endpoints.calls(Odds.class, o -> { })).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Write one call of Odds");
+    }
+
+    @StewardApi("scores-api")
+    interface Tables {
+        @ForEach(Leagues.class)
+        String table(String league);
+    }
+
+    static final class Leagues implements Values {
+        public java.util.Collection<?> values() { return List.of("PL", "ELC"); }
+    }
+
+    @Test
+    void plainValuesFillTheOneParameterLeft() {
+        endpoints.register(Tables.class, league -> "[]");
+        assertThat(endpoints.calls(Tables::table).calls()).extracting(Calls.Call::label)
+                .containsExactly("Tables.table(PL)", "Tables.table(ELC)");
     }
 }

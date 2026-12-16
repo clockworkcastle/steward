@@ -130,7 +130,6 @@ public class StewardAutoConfiguration {
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = {"org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer",
-            "org.springframework.expression.spel.standard.SpelExpressionParser",
             "org.springframework.transaction.support.TransactionOperations"})
     static class HttpEndpoints {
 
@@ -140,7 +139,11 @@ public class StewardAutoConfiguration {
                                    ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactions,
                                    ObjectProvider<StalenessPolicy> policy, ObjectProvider<CallNames> names) {
             var tm = transactions.getIfUnique();
-            Endpoints e = new Endpoints(steward, new org.springframework.context.expression.BeanFactoryResolver(beans),
+            Endpoints e = new Endpoints(steward, type -> {          // a rule class: its bean, else one built with its dependencies
+                Object bean = beans.getBeanProvider(type).getIfUnique();
+                return bean != null || !(beans instanceof org.springframework.beans.factory.config.AutowireCapableBeanFactory f)
+                        ? bean : f.createBean(type);
+            },
                     tm == null ? org.springframework.transaction.support.TransactionOperations.withoutTransaction()
                             : new org.springframework.transaction.support.TransactionTemplate(tm));
             policy.ifAvailable(e::use);

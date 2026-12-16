@@ -49,7 +49,7 @@ public final class EndpointCalls implements Calls, FetchWork {
         List<Object[]> all = args();
         Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
         Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, first))).at(e.priority());
-        boolean unknown = all.isEmpty() && e.atMost != null;
+        boolean unknown = all.isEmpty() && endpoints.atMost(e).isPresent();
         boolean pagesGuessed = e.pages() && all.stream().anyMatch(x -> !endpoints.pagesLearnt(e, x));
         return unknown || pagesGuessed || e.stepByStep ? a.ranged() : a;
     }
@@ -58,8 +58,9 @@ public final class EndpointCalls implements Calls, FetchWork {
     public List<Call> calls() {
         List<Object[]> all = args();
         List<Call> out = new ArrayList<>();
-        if (all.isEmpty() && e.atMost != null) {
-            long most = endpoints.atMost(e);
+        java.util.OptionalLong atMost = all.isEmpty() ? endpoints.atMost(e) : java.util.OptionalLong.empty();
+        if (atMost.isPresent()) {
+            long most = atMost.getAsLong();
             String why = e.after != null ? "list known after " + e.after : "list not known yet";
             for (long i = 1; i <= most; i++) {
                 out.add(new Call(e.name + " (up to " + most + ", " + why + ")", null, null, true));
@@ -171,7 +172,7 @@ public final class EndpointCalls implements Calls, FetchWork {
                 Object[] a = endpoints.withs(e);
                 if (index >= 0) {
                     a[index] = v;
-                } else if (param == null && e.forEachFields) {
+                } else if (param == null && e.forEachFields && v != null && v.getClass().isRecord()) {
                     TypedActions.fields(v).forEach((name, value) -> {   // an item's fields fill the parameters by name
                         for (int i = 0; i < e.params.length; i++) {
                             if (e.params[i].equals(name)) {
@@ -179,6 +180,8 @@ public final class EndpointCalls implements Calls, FetchWork {
                             }
                         }
                     });
+                } else if (param == null && e.forEachFields && e.forEachIndex >= 0) {
+                    a[e.forEachIndex] = v;                               // a plain value: the one parameter left
                 }
                 if (e.pages()) {
                     a[e.pageIndex] = 1;

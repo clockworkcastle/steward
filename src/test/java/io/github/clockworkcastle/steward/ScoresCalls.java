@@ -3,9 +3,11 @@ package io.github.clockworkcastle.steward;
 import java.util.List;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Pages;
+import io.github.clockworkcastle.steward.endpoint.Remaining;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
@@ -14,25 +16,30 @@ import io.github.clockworkcastle.steward.endpoint.StewardApi;
 @StewardApi("scores-api")
 public interface ScoresCalls {
 
-    @ForEach(param = "league", values = "@settings.leagues()")
+    @ForEach(ScoresApi.Leagues.class)
     @StaleAfter("1h")                                  // a call: rule (6h) overrides it in one test
-    @SaveWith("@store.save(#league, #response)")
+    @SaveWith(ScoresApi.SaveFixtures.class)
     List<String> fixtures(String league);
 
-    @ForEach(param = "league", values = "@settings.leagues()")
-    @Pages(param = "page", atMost = 5, until = "#response.size() < 2")
-    @SaveWith("@store.save('results ' + #league + ' ' + #page, #response)")
+    @ForEach(ScoresApi.Leagues.class)
+    @Pages(param = "page", atMost = 5, until = ScoresApi.ShortPage.class)
+    @SaveWith(ScoresApi.SaveResults.class)
     List<String> results(String league, int page);
 
-    @Cost("#markets.size() * #regions.size()")
+    @Cost(1)                                           // a credit per market per region
     @StaleAfter("10m")
-    List<String> odds(String event, List<String> markets, List<String> regions);
+    List<String> odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
-    @Cost("1")
-    @CountFrom("#response.remaining()")
+    @Cost(1)
+    @CountFrom(UsageShown.class)
     Usage usage();
 
     record Usage(long remaining) { }
+
+    /** The SDK shows the API's count in its answer. */
+    class UsageShown implements Remaining<Usage> {
+        public Long remaining(Usage usage) { return usage.remaining(); }
+    }
 
     /** The app's own class: calls the made-up SDK, and counts how often. */
     class Sdk implements ScoresCalls {

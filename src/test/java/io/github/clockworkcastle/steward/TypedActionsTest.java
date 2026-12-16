@@ -9,6 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
 import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
+import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
+import io.github.clockworkcastle.steward.endpoint.StewardApi;
+import io.github.clockworkcastle.steward.endpoint.UpTo;
 
 /** typed-actions: an action class run, priced and confirmed like an Action; a free one published counts nothing. */
 class TypedActionsTest {
@@ -50,5 +54,42 @@ class TypedActionsTest {
         assertThat(a).isEqualTo(new GameFinished("PL", 5512, List.of(64L, 65L)));
         assertThatThrownBy(() -> TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("game-finished needs game");
+    }
+
+    // ---- classes in place of Action.of
+
+    @StewardApi("scores-api") @Cost(1) @UpTo
+    record Squads() implements StewardAction {
+    }
+
+    @StewardApi("scores-api")
+    record Refresh(int games, boolean commentary) implements StewardAction {
+        public long cost() { return games * (commentary ? 3L : 2L); }
+    }
+
+    @StewardApi("scores-api") @Cost(1)
+    record Window(@CostEach List<String> markets) implements StewardAction {
+    }
+
+    @Test
+    void aClassRunsAndIsConfirmedUnitsTimes() {
+        steward.said("scores-api", 900L, 1000L, null);
+        Actions actions = Actions.of(steward, List.of(), List.of(), List.of(Squads.class));
+        assertThat(actions.confirmation("squads", 40, null).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
+        assertThat(steward.run(new Squads().times(3), () -> "ok").finished()).isTrue();
+    }
+
+    @Test
+    void aClassHasACallsList() {
+        Calls list = Calls.of(Squads.class, () -> List.of(new Calls.Call("Brentford · squad", null, null, true)));
+        Actions actions = Actions.of(steward, List.of(), List.of(list), List.of(Squads.class));
+        assertThat(actions.calls("squads").calls()).hasSize(1);
+    }
+
+    @Test
+    void aCostWorkedOutOrPerItem() {
+        assertThat(new Refresh(2, true).cost()).isEqualTo(6);
+        assertThat(steward.plan().add(new Refresh(2, true)).estimate().cost()).isEqualTo(6);
+        assertThat(new Window(List.of("h2h", "totals", "btts")).cost()).isEqualTo(3);
     }
 }

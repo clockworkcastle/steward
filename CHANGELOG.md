@@ -4,7 +4,13 @@
 
 - **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
   `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
-  `Action.of(…)` still works.
+  They do all `Action.of(…)` does: `times(units)`, `@UpTo`, `@Importance`, a calls list (`Calls.of(Squads.class, …)`),
+  and a cost from `@CostEach` fields or their own `cost()`. `Action.of(…)` still works.
+- **No code in annotation strings:** endpoint rules name classes the compiler checks (`@ForEach(Leagues.class)`,
+  `@With(…, value = TickedMarkets.class)`, `@Pages(…, until = LastResultsPage.class)`, `@SaveWith(FixtureSaver.class)`,
+  `@CountFrom(UsageShown.class)`); `@Cost(1)` is a number, on a method or the whole interface, times each `@CostEach`
+  parameter's items. An app's own class saves with the fetch through `Endpoints.save(…)`. Endpoints no longer need
+  `spring-expression`; `new Endpoints(steward, rules…)` replaces the map of beans.
 - **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
   list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
 - **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.
@@ -14,9 +20,8 @@
   action's calls, for an app's pages, under `steward.web.base-path` (default `/allowances`); off with
   `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
-  (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `atMost` and `after`), `@With`, `@Pages`,
-  `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@StaleAfter`, `@Importance`,
-  `@StepByStep`.
+  (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `after`), `@With`, `@Pages`,
+  `@Cost` (else learnt from the headers), `@StaleAfter`, `@Importance`, `@StepByStep`.
 - **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `@StaleAfter` on the method says when
   it's due again, and an allowance's `fetch` rules (`path`, `stale-after`) override it without a rebuild. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed
   save leaves the call due. Steward never keeps or maps the data.

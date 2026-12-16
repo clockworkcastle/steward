@@ -14,7 +14,7 @@ class DescribeTest {
 
     EndpointsTest.Moving clock = new EndpointsTest.Moving();
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(), clock);
-    Endpoints endpoints = new Endpoints(steward, OnActionsApi.beans());
+    Endpoints endpoints = new Endpoints(steward, OnActionsApi.rules());
     OnActionsApi api = endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
 
     @Test
@@ -50,10 +50,15 @@ class DescribeTest {
 
     @io.github.clockworkcastle.steward.endpoint.StewardApi("scores-api")
     interface Squads {
-        @io.github.clockworkcastle.steward.endpoint.ForEach(param = "team", values = "{64}")      // Brentford
+        @io.github.clockworkcastle.steward.endpoint.ForEach(Brentford.class)
         @io.github.clockworkcastle.steward.endpoint.StaleOn(GameFinished.class)
         @io.github.clockworkcastle.steward.endpoint.Describe(what = "squad", group = "team", notDue = "saved after their last game")
         String squad(long team);
+    }
+
+    /** One team: 64. */
+    static final class Brentford implements io.github.clockworkcastle.steward.endpoint.Values {
+        public java.util.Collection<?> values() { return List.of(64L); }
     }
 
     @Test

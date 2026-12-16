@@ -15,7 +15,7 @@ import io.github.clockworkcastle.steward.endpoint.StewardApi;
 @StewardApi("scores-api")
 interface OnActionsApi {
 
-    @ForEach(param = "league", values = "@leagues.all()")
+    @ForEach(Leagues.class)
     @StaleOn(GameFinished.class)
     @Describe(what = "results", why = "scores for form and the model", group = "league")
     String results(String league);
@@ -46,13 +46,13 @@ interface OnActionsApi {
 
     /** A live refresh: 2 calls, run by the app. */
     @StewardApi("scores-api")
-    @Cost("2")
+    @Cost(2)
     record LiveRefresh(long game, String league) implements StewardAction {
     }
 
     /** The leagues @ForEach lists. */
-    final class Leagues {
-        public List<String> all() { return List.of("PL", "ELC"); }
+    final class Leagues implements io.github.clockworkcastle.steward.endpoint.Values {
+        public java.util.Collection<?> values() { return List.of("PL", "ELC"); }
     }
 
     /** The app's class: answers and counts every call. */
@@ -66,7 +66,7 @@ interface OnActionsApi {
         public String scorers(String league) { calls.add("scorers " + league); return "[]"; }
     }
 
-    static Map<String, Object> beans() {
-        return Map.of("leagues", new Leagues());
+    static Object[] rules() {
+        return new Object[] {new Leagues()};
     }
 }

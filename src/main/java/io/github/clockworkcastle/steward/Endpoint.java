@@ -11,26 +11,30 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.expression.Expression;
-import org.springframework.expression.ExpressionParser;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
 import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Importance;
+import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.clockworkcastle.steward.endpoint.Pages;
+import io.github.clockworkcastle.steward.endpoint.Remaining;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
+import io.github.clockworkcastle.steward.endpoint.Saver;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
+import io.github.clockworkcastle.steward.endpoint.Value;
+import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
 
 /**
  * One method of an API's HTTP service interface, as Steward reads it: its path, its parameters' names, where their
- * values come from, its cost, its saver and how a plan runs it. Its expressions are parsed when it's read, so a
- * badly written one stops the start. Endpoints' own.
+ * values come from, its cost, its saver and how a plan runs it. Its rules name classes, checked at the start.
+ * Endpoints' own.
  */
 final class Endpoint {
 
@@ -46,13 +50,16 @@ final class Endpoint {
     final Priority priority;         // @Importance (null: the caller's)
     final boolean stepByStep;
     final String after;
-    final Long fixedCost;
+    final Long fixedCost;            // @Cost on the method, else on the interface (null: learnt)
+    final int[] costEach;            // @CostEach parameters
     final Duration staleAfter;         // @StaleAfter (null: none)
-    final Expression cost, values, atMost, until, save, has, countFrom;
+    final Class<? extends Values> values;
+    @SuppressWarnings("rawtypes") final Class<? extends LastPage> until;
+    @SuppressWarnings("rawtypes") final Class<? extends Saver> save;
+    @SuppressWarnings("rawtypes") final Class<? extends Remaining> countFrom;
     final int forEachIndex, pageIndex, pagesAtMost;
-    final boolean forEachFields;     // @ForEach with no param: each value's fields fill the parameters by name
-    final Map<Integer, Expression> with = new LinkedHashMap<>();
-    final Map<String, String> source = new LinkedHashMap<>();   // what each expression was written as: start-up checks
+    final boolean forEachFields;     // @ForEach with no param: a record's fields fill the parameters by name, a plain value forEachIndex
+    final Map<Integer, Class<? extends Value>> with = new LinkedHashMap<>();
     final List<Listen> listens = new ArrayList<>();             // @StaleOn
     final String what, why, group, notDue;                      // @Describe ("": not said)
 
@@ -60,7 +67,7 @@ final class Endpoint {
     record Listen(Class<? extends StewardAction> action, boolean now) {
     }
 
-    Endpoint(Class<?> api, Method method, String resource, ExpressionParser parser) {
+    Endpoint(Class<?> api, Method method, String resource) {
         this.api = api;
         this.method = method;
         this.resource = resource;
@@ -74,38 +81,27 @@ final class Endpoint {
         Importance importance = method.getAnnotation(Importance.class);
         this.priority = importance != null ? importance.value() : null;
         this.stepByStep = method.isAnnotationPresent(StepByStep.class);
-        ForEach each = method.getAnnotation(ForEach.class);
-        this.forEachIndex = each != null && !each.param().isBlank() ? index(each.param(), "@ForEach") : -1;
-        this.forEachFields = each != null && each.param().isBlank();
-        this.values = each != null ? parse(parser, "@ForEach values", each.values()) : null;
-        this.atMost = each != null && !each.atMost().isBlank() ? parse(parser, "@ForEach atMost", each.atMost()) : null;
-        this.after = each != null && !each.after().isBlank() ? each.after() : null;
         for (With w : method.getAnnotationsByType(With.class)) {
-            with.put(index(w.param(), "@With"), parse(parser, "@With " + w.param(), w.value()));
+            with.put(index(w.param(), "@With"), w.value());
         }
-        Cost c = method.getAnnotation(Cost.class);
-        Long fixed = null;
-        Expression byArgs = null;
-        if (c != null) {
-            try {
-                fixed = Long.parseLong(c.value().trim());
-            } catch (NumberFormatException e) {
-                byArgs = parse(parser, "@Cost", c.value());
-            }
-        }
-        this.fixedCost = fixed;
-        this.cost = byArgs;
         Pages pages = method.getAnnotation(Pages.class);
         this.pageIndex = pages != null ? index(pages.param(), "@Pages") : -1;
         this.pagesAtMost = pages != null ? Math.max(1, pages.atMost()) : 1;
-        this.until = pages != null ? parse(parser, "@Pages until", pages.until()) : null;
+        this.until = pages != null ? pages.until() : null;
+        ForEach each = method.getAnnotation(ForEach.class);
+        this.forEachFields = each != null && each.param().isBlank();
+        this.forEachIndex = each == null ? -1 : !each.param().isBlank() ? index(each.param(), "@ForEach") : left();
+        this.values = each != null ? each.value() : null;
+        this.after = each != null && !each.after().isBlank() ? each.after() : null;
+        Cost c = method.isAnnotationPresent(Cost.class) ? method.getAnnotation(Cost.class) : api.getAnnotation(Cost.class);
+        this.costEach = java.util.stream.IntStream.range(0, ps.length).filter(i -> ps[i].isAnnotationPresent(CostEach.class)).toArray();
+        this.fixedCost = c != null ? Long.valueOf(c.value()) : costEach.length > 0 ? Long.valueOf(1) : null;
         StaleAfter f = method.getAnnotation(StaleAfter.class);
         this.staleAfter = f != null ? duration(f.value()) : null;
         SaveWith s = method.getAnnotation(SaveWith.class);
-        this.save = s != null ? parse(parser, "@SaveWith", s.value()) : null;
-        this.has = s != null && !s.has().isBlank() ? parse(parser, "@SaveWith has", s.has()) : null;
+        this.save = s != null ? s.value() : null;
         CountFrom cf = method.getAnnotation(CountFrom.class);
-        this.countFrom = cf != null ? parse(parser, "@CountFrom", cf.value()) : null;
+        this.countFrom = cf != null ? cf.value() : null;
         StaleOn on = method.getAnnotation(StaleOn.class);
         if (on != null) {
             for (Class<? extends StewardAction> a : on.value()) {
@@ -238,13 +234,23 @@ final class Endpoint {
                 + " (it has " + String.join(", ", params) + ")");
     }
 
-    private Expression parse(ExpressionParser parser, String where, String text) {
-        try {
-            source.put(where, text);
-            return parser.parseExpression(text);
-        } catch (RuntimeException e) {
-            throw new IllegalStateException(name + ": " + where + " isn't a valid expression: " + text + " (" + e.getMessage() + ")");
+    /** The one parameter nothing else fills (a page, a @With), for a plain @ForEach value; -1 if not exactly one. */
+    private int left() {
+        int found = -1;
+        for (int i = 0; i < params.length; i++) {
+            if (i != pageIndex && !with.containsKey(i)) {
+                if (found >= 0) {
+                    return -1;
+                }
+                found = i;
+            }
         }
+        return found;
+    }
+
+    /** Whether its cost is declared (@Cost or @CostEach), not learnt. */
+    boolean declared() {
+        return fixedCost != null;
     }
 
     private static boolean secret(String param) {

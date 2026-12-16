@@ -29,7 +29,7 @@ class HttpClientCallsTest {
         api = new HttpScoresCalls.Api("587");
         steward = new Steward(List.of(Fixtures.SCORES), new MemoryAllowanceStore(), Clock.fixed(Fixtures.TEN_AM, ZoneOffset.UTC));
         store = new ScoresApi.Store();
-        endpoints = new Endpoints(steward, Map.of("settings", new ScoresApi.Settings(store), "store", store));
+        endpoints = new Endpoints(steward, ScoresApi.rules(new ScoresApi.Settings(store), store));
         HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);
         scores = endpoints.register(ScoresCalls.class, new HttpScoresCalls(http, api.url()));
     }

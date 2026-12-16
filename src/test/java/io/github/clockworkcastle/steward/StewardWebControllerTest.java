@@ -121,7 +121,7 @@ class StewardWebControllerTest {
 
     @Test
     void anActionClassByNameFromItsFields() throws Exception {
-        Endpoints endpoints = new Endpoints(steward, OnActionsApi.beans());
+        Endpoints endpoints = new Endpoints(steward, OnActionsApi.rules());
         endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
         StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
                 List.of(OnActionsApi.LiveRefresh.class, OnActionsApi.GameFinished.class)));

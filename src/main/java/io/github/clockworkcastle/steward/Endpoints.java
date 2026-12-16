@@ -16,19 +16,10 @@ import java.util.function.Consumer;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
-import org.springframework.expression.AccessException;
-import org.springframework.expression.BeanResolver;
-import org.springframework.expression.Expression;
-import org.springframework.expression.ExpressionParser;
-import org.springframework.expression.spel.standard.SpelExpressionParser;
-import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.transaction.support.TransactionOperations;
-import org.springframework.util.ClassUtils;
 
 /**
  * An API's endpoints, from its Spring HTTP service interface: every call the app can make (its {@code @ForEach}
@@ -44,7 +35,7 @@ import org.springframework.util.ClassUtils;
 public final class Endpoints {
 
     private static final ScopedValue<Boolean> FETCHING = ScopedValue.newInstance();
-    private static final Pattern BEAN_CALL = Pattern.compile("@(\\w+)\\.(\\w+)\\(");
+    private static final ScopedValue<List<Runnable>> SAVES = ScopedValue.newInstance();
     private static final int DIRECT_WARNING_AT = 10;
     private static final System.Logger LOG = System.getLogger(Endpoints.class.getName());
 
@@ -70,9 +61,8 @@ public final class Endpoints {
     }
 
     final Steward steward;
-    private final BeanResolver beans;
+    final EndpointRules rules;
     private final TransactionOperations tx;
-    private final ExpressionParser parser = new SpelExpressionParser();
     private final Map<Method, Endpoint> endpoints = new ConcurrentHashMap<>();
     private final Map<Class<?>, String> groups = new ConcurrentHashMap<>();       // interface → allowance
     private final Map<Class<?>, Object> clients = new ConcurrentHashMap<>();      // interface → the client underneath
@@ -82,22 +72,39 @@ public final class Endpoints {
     volatile CallNames names;
     final ActionRules on = new ActionRules(this);
 
-    /** Outside Spring Boot: the beans the expressions name ({@code @settings} → the "settings" entry). */
-    public Endpoints(Steward steward, Map<String, ?> beans) {
-        this(steward, (context, name) -> {
-            Object bean = beans.get(name);
-            if (bean == null) {
-                throw new AccessException("No bean named " + name);
-            }
-            return bean;
-        }, TransactionOperations.withoutTransaction());
+    /**
+     * Outside Spring Boot: the instances the endpoints' rules name ({@code @ForEach(Leagues.class)} → a
+     * {@code Leagues}); a rule class not given is made with its no-argument constructor.
+     */
+    public Endpoints(Steward steward, Object... rules) {
+        this(steward, null, TransactionOperations.withoutTransaction());
+        use(rules);
     }
 
-    Endpoints(Steward steward, BeanResolver beans, TransactionOperations tx) {
+    /** {@code finder}: a rule class's instance (Spring Boot: a bean, else one built with its dependencies). */
+    Endpoints(Steward steward, java.util.function.Function<Class<?>, Object> finder, TransactionOperations tx) {
         this.steward = steward;
-        this.beans = beans;
+        this.rules = new EndpointRules(finder);
         this.tx = tx;
         steward.rules = on;                                  // steward.publish reaches @StaleOn
+    }
+
+    /** Instances of the classes the rules name, used in place of finding or making them (plain Java, tests). */
+    public void use(Object... rules) {
+        this.rules.use(rules);
+    }
+
+    /**
+     * Saves with the fetch: called inside the app's own class while it makes a call, Steward runs it together with
+     * noting the call as fetched, once the call returns; a save that fails notes nothing and leaves the call due.
+     * Outside a call Steward makes, it just runs.
+     */
+    public static void save(Runnable save) {
+        if (SAVES.isBound()) {
+            SAVES.get().add(save);
+        } else {
+            save.run();
+        }
     }
 
     /** A rule for staleness that needs logic (a past season: forever), asked before the allowance's stale-after rules. */
@@ -217,7 +224,7 @@ public final class Endpoints {
     public <A, P, Q, R> EndpointCalls calls(M3<A, P, Q, R> m) { return new EndpointCalls(this, endpoint(m), null, null, 1); }
     public <A, P, Q, S, R> EndpointCalls calls(M4<A, P, Q, S, R> m) { return new EndpointCalls(this, endpoint(m), null, null, 1); }
 
-    /** Every endpoint is checked: each expression's beans and methods exist, each after names a method. Spring Boot runs it once the beans are ready. */
+    /** Every endpoint is checked: each rule class can be had, each after names a method. Spring Boot runs it once the beans are ready. */
     public void check() {
         groups.keySet().forEach(this::check);
     }
@@ -285,7 +292,7 @@ public final class Endpoints {
         if (Fetches.REFETCH.isBound()) {
             return new State(true, age, "asked for fresh");
         }
-        if (e.has != null && !Boolean.TRUE.equals(eval(e.has, e, args, null))) {
+        if (e.save != null && !rules.has(e, args)) {
             return new State(true, age, "not saved");
         }
         if (age == null) {
@@ -305,11 +312,12 @@ public final class Endpoints {
 
     /** What one call costs: its @Cost, else what it's been learnt to cost from the API's headers, else 1. */
     long cost(Endpoint e, Object[] args) {
-        if (e.fixedCost != null) {
-            return e.fixedCost;
-        }
-        if (e.cost != null) {
-            return ((Number) eval(e.cost, e, args, null)).longValue();
+        if (e.declared()) {
+            long cost = e.fixedCost;
+            for (int i : e.costEach) {
+                cost *= i < args.length ? EndpointRules.items(args[i]) : 0;
+            }
+            return cost;
         }
         return steward.likely(Action.of(e.resource, e.name, Cost.each(1)), 1, "");
     }
@@ -329,16 +337,13 @@ public final class Endpoints {
 
     /** The @ForEach values now (empty: none, or not known yet). */
     Collection<?> values(Endpoint e) {
-        Object v = eval(e.values, e, new Object[e.params.length], null);
-        if (v == null) {
-            return List.of();
-        }
-        return v instanceof Collection<?> c ? c : v.getClass().isArray() ? Arrays.asList((Object[]) v) : List.of(v);
+        Collection<?> v = rules.get(e.values).values();
+        return v == null ? List.of() : v;
     }
 
-    /** @ForEach atMost now. */
-    long atMost(Endpoint e) {
-        return ((Number) eval(e.atMost, e, new Object[e.params.length], null)).longValue();
+    /** The most there can be while the @ForEach values aren't known yet (empty: none). */
+    java.util.OptionalLong atMost(Endpoint e) {
+        return e.values == null ? java.util.OptionalLong.empty() : rules.get(e.values).atMost();
     }
 
     /** A call's arguments with its @With values filled and primitives given a value (Steward's own calls). */
@@ -348,7 +353,7 @@ public final class Endpoints {
         for (int i = 0; i < types.length; i++) {
             args[i] = types[i] == boolean.class ? Boolean.FALSE : types[i].isPrimitive() ? EndpointRefs.defaultNumber(types[i]) : null;
         }
-        e.with.forEach((i, x) -> args[i] = eval(x, e, args, null));
+        e.with.forEach((i, x) -> args[i] = rules.get(x).value());
         return args;
     }
 
@@ -367,8 +372,9 @@ public final class Endpoints {
         long cost = cost(e, args);
         Action action = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
         java.util.concurrent.atomic.AtomicBoolean guarded = new java.util.concurrent.atomic.AtomicBoolean();
+        List<Runnable> saves = new ArrayList<>();
         Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)
-                .where(Declared.CALL, e.name).where(Declared.GUARDED, guarded).call(() -> {
+                .where(Declared.CALL, e.name).where(Declared.GUARDED, guarded).where(SAVES, saves).call(() -> {
                     steward.pace(e.resource);
                     Object r = EndpointRefs.invoke(e.method, client, args);
                     if (!guarded.get()) {
@@ -376,13 +382,14 @@ public final class Endpoints {
                     }
                     return r;
                 })).result();
-        if (e.fixedCost == null && e.cost == null) {
+        if (!e.declared()) {
             steward.watching.of(e.resource).actionCosts.remove(e.name + "\n");   // learnt, not declared: nothing to disagree with
         }
-        if (e.save != null || log) {
+        if (e.save != null || !saves.isEmpty() || log) {
             tx.executeWithoutResult(status -> {
+                saves.forEach(Runnable::run);
                 if (e.save != null) {
-                    eval(e.save, e, args, response);
+                    rules.save(e, args, response);
                 }
                 if (log) {
                     steward.saved.writeFetch(e.resource, key, new AllowanceStore.FetchRow(steward.clock.instant(), 1));
@@ -394,7 +401,7 @@ public final class Endpoints {
 
     /** Counts a call no guard counted: from what @CountFrom says the API's count is, else at its cost. */
     private void count(Endpoint e, Object[] args, Object response, long cost) {
-        Object remaining = e.countFrom == null ? null : eval(e.countFrom, e, args, response);
+        Object remaining = e.countFrom == null ? null : rules.remaining(e, response);
         if (remaining == null) {
             steward.spent(e.resource, cost);
             return;
@@ -412,7 +419,7 @@ public final class Endpoints {
             onePage[e.pageIndex] = page;
             last = once(e, client, onePage, false);
             pages++;
-            if (Boolean.TRUE.equals(eval(e.until, e, onePage, last))) {
+            if (rules.last(e, onePage, last)) {
                 break;
             }
         }
@@ -443,7 +450,7 @@ public final class Endpoints {
                     throw new IllegalStateException(api.getSimpleName() + "." + m.getName() + ": two methods with "
                             + m.getParameterCount() + " parameters; Steward needs each endpoint to be one method (rename one)");
                 }
-                endpoints.put(m, new Endpoint(api, m, resource, parser));
+                endpoints.put(m, new Endpoint(api, m, resource));
             }
         }
         clients.put(api, client);
@@ -464,41 +471,13 @@ public final class Endpoints {
             if (e.after != null && !names.contains(e.after)) {
                 throw new IllegalStateException(e.name + ": @ForEach after names no method of " + api.getSimpleName() + ": " + e.after);
             }
-            e.source.forEach((where, text) -> checkBeans(e, where, text));
+            rules.check(e);
             ActionRules.check(e);
             if (e.save != null && e.staleAfter(steward.allowance(e.resource)) == null && policy == null && e.listens.isEmpty()) {
                 LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @StaleAfter or stale-after rule for " + e.path
                         + ": every call of it is due");
             }
         }
-    }
-
-    private void checkBeans(Endpoint e, String where, String text) {
-        Matcher m = BEAN_CALL.matcher(text);
-        while (m.find()) {
-            Object bean;
-            try {
-                bean = beans.resolve(new StandardEvaluationContext(), m.group(1));
-            } catch (AccessException | RuntimeException missing) {
-                throw new IllegalStateException(e.name + ": " + where + ": no bean named " + m.group(1));
-            }
-            String method = m.group(2);
-            if (Arrays.stream(ClassUtils.getUserClass(bean).getMethods()).noneMatch(x -> x.getName().equals(method))) {
-                throw new IllegalStateException(e.name + ": " + where + ": no method " + method + "() on bean " + m.group(1));
-            }
-        }
-    }
-
-    Object eval(Expression x, Endpoint e, Object[] args, Object response) {
-        StandardEvaluationContext context = new StandardEvaluationContext();
-        context.setBeanResolver(beans);
-        for (int i = 0; i < e.params.length && i < args.length; i++) {
-            context.setVariable(e.params[i], args[i]);
-        }
-        if (response != null) {
-            context.setVariable("response", response);
-        }
-        return x.getValue(context);
     }
 
     /** Every endpoint Steward knows. */

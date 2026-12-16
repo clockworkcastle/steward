@@ -37,29 +37,50 @@ final class TypedActions {
         return type.isAnnotationPresent(StewardApi.class);
     }
 
-    /** The Action a costed class is; IllegalArgumentException for one that costs nothing. */
+    /** The Action a costed class is, at its @Cost; IllegalArgumentException for one that costs nothing. */
     static Action action(Class<?> type) {
+        io.github.clockworkcastle.steward.endpoint.Cost cost = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
+        return action(type, cost == null ? 1 : cost.value());
+    }
+
+    /** The same at this cost a run. */
+    static Action action(Class<?> type, long each) {
         StewardApi api = type.getAnnotation(StewardApi.class);
         if (api == null) {
             throw new IllegalArgumentException(type.getSimpleName()
                     + " costs nothing (it has no @StewardApi): publish it, or mark it @StewardApi(\"…\") with its @Cost to run it");
         }
-        io.github.clockworkcastle.steward.endpoint.Cost cost = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
-        long each;
-        try {
-            each = cost == null ? 1 : Long.parseLong(cost.value().trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalStateException(type.getSimpleName() + ": @Cost on an action class is a number, not " + cost.value());
-        }
         Action a = Action.of(api.value(), name(type), Cost.each(each));
         Importance importance = type.getAnnotation(Importance.class);
         a = importance != null ? a.at(importance.value()) : a;
+        a = type.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.UpTo.class) ? a.ranged() : a;
         return type.isAnnotationPresent(StepByStep.class) ? a.stepByStep() : a;
+    }
+
+    /** One run's cost: @Cost (else 1) times the items of each @CostEach field. */
+    static long cost(StewardAction action) {
+        Class<?> type = action.getClass();
+        io.github.clockworkcastle.steward.endpoint.Cost c = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
+        long cost = c == null ? 1 : c.value();
+        if (type.isRecord()) {
+            for (RecordComponent rc : type.getRecordComponents()) {
+                if (rc.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.CostEach.class)) {
+                    try {
+                        java.lang.reflect.Method m = rc.getAccessor();
+                        m.setAccessible(true);
+                        cost *= EndpointRules.items(m.invoke(action));
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(type.getSimpleName() + "." + rc.getName() + ": " + e.getMessage(), e);
+                    }
+                }
+            }
+        }
+        return cost;
     }
 
     /** One run of it, its learnt cost kept apart for these settings. */
     static Job job(StewardAction action, String settings) {
-        return new Job(action(action.getClass()), 1, settings == null ? "" : settings);
+        return new Job(action(action.getClass(), action.cost()), 1, settings == null ? "" : settings);
     }
 
     /** Runs it; once it finishes, it has happened. */

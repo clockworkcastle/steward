@@ -46,7 +46,7 @@ class AnnotatedCallsTest {
         steward = new Steward(List.of(scores(rules)), new MemoryAllowanceStore(), clock);
         steward.spent("scores-api", 48);                                     // 902 to spend
         store = new ScoresApi.Store();
-        endpoints = new Endpoints(steward, Map.of("settings", new ScoresApi.Settings(store), "store", store));
+        endpoints = new Endpoints(steward, ScoresApi.rules(new ScoresApi.Settings(store), store));
         sdk = new ScoresCalls.Sdk();
         scores = endpoints.register(ScoresCalls.class, sdk);                 // the allowance from @StewardApi
     }
@@ -85,7 +85,7 @@ class AnnotatedCallsTest {
     void pages() {
         var settings = new ScoresApi.Settings(store);
         settings.leagues = List.of("PL");
-        endpoints = new Endpoints(steward, Map.of("settings", settings, "store", store));
+        endpoints = new Endpoints(steward, ScoresApi.rules(settings, store));
         scores = endpoints.register(ScoresCalls.class, sdk, "scores-api");
         assertThat(steward.plan().add(endpoints.calls(ScoresCalls::results)).estimate().text())
                 .isEqualTo("up to 5 calls · 902 remaining · fits 180 times");

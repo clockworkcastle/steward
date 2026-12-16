@@ -64,8 +64,14 @@ class EndpointsTest {
 
     interface BadApi {
         @GetExchange("/fixtures/{league}")
-        @ForEach(param = "league", values = "@settings.leages()")
+        @ForEach(Unregistered.class)
         List<String> fixtures(@PathVariable String league);
+    }
+
+    /** Not registered, and Steward can't make it: no no-argument constructor. */
+    static final class Unregistered implements io.github.clockworkcastle.steward.endpoint.Values {
+        Unregistered(String why) { }
+        public java.util.Collection<?> values() { return List.of(); }
     }
 
     @TempDir
@@ -94,7 +100,7 @@ class EndpointsTest {
         client = builder.build();
         store = new ScoresApi.Store();
         settings = new ScoresApi.Settings(store);
-        endpoints = new Endpoints(steward, Map.of("settings", settings, "store", store));
+        endpoints = new Endpoints(steward, ScoresApi.rules(settings, store));
         api = endpoints.register(ScoresApi.class, proxy(ScoresApi.class), "scores-api");
     }
 
@@ -267,9 +273,9 @@ class EndpointsTest {
     }
 
     @Test
-    void aBadExpressionStopsTheStart() {
+    void aRuleClassThatCantBeHadStopsTheStart() {
         assertThatThrownBy(() -> endpoints.register(BadApi.class, proxy(BadApi.class), "scores-api"))
-                .hasMessage("BadApi.fixtures: @ForEach values: no method leages() on bean settings");
+                .hasMessage("BadApi.fixtures: names Unregistered, which isn't registered with endpoints.use(...) and has no no-argument constructor");
     }
 
     @Test

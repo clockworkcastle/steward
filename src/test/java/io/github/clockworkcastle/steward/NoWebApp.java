@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
@@ -24,20 +23,27 @@ public final class NoWebApp {
 
     @StewardApi("scores-api")
     public interface Calls {
-        @ForEach(param = "league", values = "@settings.leagues()")
+        @ForEach(Leagues.class)
         @StaleAfter("6h")
-        @SaveWith("@store.put(#league, #response)")
         String fixtures(String league);
     }
 
-    /** The app's own class, calling a made-up SDK. */
+    /** The app's own class, calling a made-up SDK and saving what it answers, with the fetch. */
     public static final class Sdk implements Calls {
         public int calls;
-        public String fixtures(String league) { calls++; return league + " game"; }
+        private final Store store;
+        Sdk(Store store) { this.store = store; }
+        public String fixtures(String league) {
+            calls++;
+            String answer = league + " game";
+            Endpoints.save(() -> store.put(league, answer));
+            return answer;
+        }
     }
 
-    public static final class Settings {
-        public List<String> leagues() { return List.of("PL", "ELC"); }
+    /** The leagues: made by Steward with its no-argument constructor, as nothing registers one. */
+    public static final class Leagues implements io.github.clockworkcastle.steward.endpoint.Values {
+        public java.util.Collection<?> values() { return List.of("PL", "ELC"); }
     }
 
     public static final class Store {
@@ -55,9 +61,9 @@ public final class NoWebApp {
         Clock tenAm = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore(), tenAm);
         Store store = new Store();
-        Endpoints endpoints = new Endpoints(steward, Map.of("settings", new Settings(), "store", store));
+        Endpoints endpoints = new Endpoints(steward);
 
-        Sdk sdk = new Sdk();
+        Sdk sdk = new Sdk(store);
         Calls calls = endpoints.register(Calls.class, sdk);           // the allowance from @StewardApi
         calls.fixtures("PL");
         long due = steward.plan().add(endpoints.calls(Calls::fixtures)).due().size();

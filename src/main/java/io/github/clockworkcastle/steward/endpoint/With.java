@@ -9,20 +9,18 @@ import java.lang.annotation.Target;
 import java.lang.annotation.Repeatable;
 
 /**
- * A parameter filled the same for every call Steward makes: {@code @With(param = "markets", value = "@settings.markets()")}.
- * SpEL over the app's beans, read each time.
+ * A parameter filled the same for every call Steward makes: {@code @With(param = "markets", value = TickedMarkets.class)}.
+ * Read each time.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Repeatable(With.All.class)
 public @interface With {
-
     /** The parameter's name. */
     String param();
-
-    /** SpEL giving its value, such as {@code "@settings.markets()"} or {@code "'h2h'"}. */
-    String value();
+    /** The class that gives its value. */
+    Class<? extends Value> value();
 
     /** More than one @With on a method. */
     @Target(ElementType.METHOD)

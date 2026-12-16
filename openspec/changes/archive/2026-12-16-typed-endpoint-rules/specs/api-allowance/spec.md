@@ -2,18 +2,19 @@
 
 ### Requirement: No code in annotation strings
 Steward's annotations SHALL hold only values (numbers, durations, words, method and parameter names, classes); a rule
-that runs the app's code SHALL name a class, found as a bean or registered with `endpoints.use(...)`. A named class
-that can't be found, or a record field that names no parameter, SHALL stop the start.
+that runs the app's code SHALL name a class: in Spring Boot the app's bean of that type, else one built with its
+dependencies; without it, one registered with `endpoints.use(...)`, else one made with its no-argument constructor. A
+named class that can't be had, or an arguments record field that names no parameter, SHALL stop the start.
 
 Checked by: `TypedRulesTest`
 
 #### Scenario: Missing class
-- **WHEN** `fixtures` has `@ForEach(Competitions.class)` and no `Competitions` bean or registration exists
-- **THEN** the start fails with "fixtures: @ForEach names Competitions, which isn't a bean or registered with endpoints.use(...)"
+- **WHEN** without Spring Boot, `fixtures` has `@ForEach(Unmakeable.class)`, which isn't registered and has no no-argument constructor
+- **THEN** the start fails with "Missing.fixtures: names Unmakeable, which isn't registered with endpoints.use(...) and has no no-argument constructor"
 
 #### Scenario: Arguments that don't match
 - **WHEN** a saver's arguments record is `record League(String competition)` for `fixtures(String league)`
-- **THEN** the start fails with "fixtures: League.competition names no parameter (it has: league)"
+- **THEN** the start fails with "BadArgs.fixtures: @SaveWith League.competition names no parameter (it has: league)"
 
 ### Requirement: Saving from the app's own class
 A save registered with `Endpoints.save(...)` while the app's class makes a call SHALL run, with the fetch log's row, in
@@ -39,7 +40,7 @@ Checked by: `TypedActionsTest`
 
 #### Scenario: Units
 - **WHEN** `@StewardApi("goal-api") @Cost(1) @UpTo record Squads()` is confirmed with `units` 40 and 900 remaining
-- **THEN** the choice reads "up to 40 calls · 860 remaining"
+- **THEN** the choice reads "up to 40 calls · 850 remaining" (50 kept spare)
 
 #### Scenario: Computed cost
 - **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary

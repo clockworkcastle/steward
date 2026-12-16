@@ -47,7 +47,16 @@ public final class Actions {
         Actions a = new Actions(steward, actions, calls);
         for (Class<? extends StewardAction> c : classes) {
             String name = TypedActions.name(c);
-            if (a.actions.containsKey(name) || a.classes.putIfAbsent(name, c) != null) {
+            if (a.classes.putIfAbsent(name, c) != null) {
+                throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
+            }
+            if (TypedActions.costed(c)) {                    // by name with units too, like a declared action
+                Action own = TypedActions.action(c);
+                Action known = a.actions.putIfAbsent(name, own);
+                if (known != null && !known.resource().equals(own.resource())) {
+                    throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
+                }
+            } else if (a.actions.containsKey(name)) {
                 throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
             }
         }

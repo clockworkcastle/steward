@@ -36,7 +36,7 @@ class StaleOnTest {
     void open(AllowanceStore store) {
         clock = new EndpointsTest.Moving();
         steward = new Steward(List.of(Fixtures.QUIET_SCORES), store, clock);
-        endpoints = new Endpoints(steward, OnActionsApi.beans());
+        endpoints = new Endpoints(steward, OnActionsApi.rules());
         sdk = new OnActionsApi.Sdk();
         api = endpoints.register(OnActionsApi.class, sdk);
     }

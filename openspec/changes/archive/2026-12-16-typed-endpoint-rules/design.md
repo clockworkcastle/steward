@@ -16,7 +16,8 @@ able to replace every `Action.of`; endpoints no longer need a Spring expression 
 
 ## Decisions
 
-**The small interfaces** (package `endpoint`), each a bean or registered with `endpoints.use(instance)`:
+**The small interfaces** (package `endpoint`): in Spring Boot each is the app's bean of that type, else one built with its
+dependencies; without it, registered with `endpoints.use(instance)`, else made with its no-argument constructor:
 
 | Rule | Annotation | Interface |
 |---|---|---|
@@ -55,4 +56,4 @@ today); `Calls.of(Class<? extends StewardAction>, supplier)` gives a class a cal
 - More small classes in apps: one per list of values, saver or last-page check. The price of the compiler checking
   them; a class may still serve several endpoints when they take the same values.
 - `Endpoints.save` is thread-bound: a save from another thread isn't seen. Documented; start-up can't check it.
-- `Endpoints` is at 558 lines: removing SpEL frees some; the rule-reading moves into its own class (`EndpointRules`).
+- `Endpoints` stays under 600 lines: the rule classes are found and called by its own class (`EndpointRules`).

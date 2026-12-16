@@ -1,46 +1,53 @@
 package io.github.clockworkcastle.steward;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.OptionalLong;
 
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.GetExchange;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
+import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
+import io.github.clockworkcastle.steward.endpoint.Saver;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
+import io.github.clockworkcastle.steward.endpoint.Value;
+import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
 
 /** The docs' Football Scores API as an HTTP service interface, for the endpoints' tests. */
 public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")
+    @ForEach(Leagues.class)
     @StaleAfter("1h")                                    // the allowance's /fixtures/** rule (6h) overrides it
-    @SaveWith("@store.save(#league, #response)")
+    @SaveWith(SaveFixtures.class)
     List<String> fixtures(@PathVariable String league);
 
     @GetExchange("/teams/{id}/squad")
-    @ForEach(param = "id", values = "@settings.teamIds()", atMost = "@settings.clubs()", after = "fixtures")
+    @ForEach(value = TeamIds.class, after = "fixtures")
     @StepByStep
     @StaleAfter("1d")
-    @SaveWith("@store.save('squad ' + #id, #response)")
+    @SaveWith(SaveSquad.class)
     List<String> squad(@PathVariable long id);
 
     @GetExchange("/results/{league}")
-    @ForEach(param = "league", values = "@settings.leagues()")
-    @Pages(param = "page", atMost = 5, until = "#response.size() < 2")
+    @ForEach(Leagues.class)
+    @Pages(param = "page", atMost = 5, until = ShortPage.class)
     @StaleAfter("PT24H")
-    @SaveWith("@store.save('results ' + #league + ' ' + #page, #response)")
+    @SaveWith(SaveResults.class)
     List<String> results(@PathVariable String league, @RequestParam int page);
 
     @GetExchange("/odds/{event}")
-    @With(param = "markets", value = "@settings.markets()")
-    @Cost("#markets.size() * 2")
-    List<String> odds(@PathVariable String event, @RequestParam List<String> markets);
+    @With(param = "markets", value = Markets.class)
+    @Cost(2)                                             // 2 credits a market
+    List<String> odds(@PathVariable String event, @RequestParam @CostEach List<String> markets);
 
     /** The app's settings: which leagues are ticked, and the teams in what's saved. */
     class Settings {
@@ -79,5 +86,61 @@ public interface ScoresApi {
             }
             saved.put(key, response);
         }
+    }
+
+    /** The ticked leagues: one call each. */
+    class Leagues implements Values {
+        private final Settings settings;
+        public Leagues(Settings settings) { this.settings = settings; }
+        public Collection<?> values() { return settings.leagues(); }
+    }
+
+    /** The teams in what's saved: up to every club until the fixtures are in. */
+    class TeamIds implements Values {
+        private final Settings settings;
+        public TeamIds(Settings settings) { this.settings = settings; }
+        public Collection<?> values() { return settings.teamIds(); }
+        public OptionalLong atMost() { return OptionalLong.of(settings.clubs()); }
+    }
+
+    /** The ticked markets, the same for every odds call. */
+    class Markets implements Value {
+        private final Settings settings;
+        public Markets(Settings settings) { this.settings = settings; }
+        public Object value() { return settings.markets(); }
+    }
+
+    /** The arguments the savers take, filled by name. */
+    record League(String league) { }
+    record Squad(long id) { }
+    record Page(String league, int page) { }
+
+    class SaveFixtures implements Saver<List<String>, League> {
+        private final Store store;
+        public SaveFixtures(Store store) { this.store = store; }
+        public void save(List<String> response, League a) { store.save(a.league(), response); }
+    }
+
+    class SaveSquad implements Saver<List<String>, Squad> {
+        private final Store store;
+        public SaveSquad(Store store) { this.store = store; }
+        public void save(List<String> response, Squad a) { store.save("squad " + a.id(), response); }
+    }
+
+    class SaveResults implements Saver<List<String>, Page> {
+        private final Store store;
+        public SaveResults(Store store) { this.store = store; }
+        public void save(List<String> response, Page a) { store.save("results " + a.league() + " " + a.page(), response); }
+    }
+
+    /** A page of fewer than 2 results is the last. */
+    class ShortPage implements LastPage<List<String>, Void> {
+        public boolean last(List<String> response, Void none) { return response.size() < 2; }
+    }
+
+    /** Every rule class, for plain Java: {@code new Endpoints(steward, ScoresApi.rules(settings, store))}. */
+    static Object[] rules(Settings settings, Store store) {
+        return new Object[] {new Leagues(settings), new TeamIds(settings), new Markets(settings),
+                new SaveFixtures(store), new SaveSquad(store), new SaveResults(store)};
     }
 }
