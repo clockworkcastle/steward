@@ -1282,7 +1282,7 @@ look fresh while their data is gone.
 ## Usage
 
 Using an API within its allowance: what each call may [spend](#spend), [planning](#plan) work before it runs,
-and [fetching](#fetch) only what's due.
+[fetching](#fetch) only what's due, and showing it all on your pages through the [web API](#web-api).
 
 #### How Calls Are Counted
 
@@ -2252,6 +2252,96 @@ and with a limited API each one costs a call. Two ways to offer a search:
   it, or searches are rare enough that a copy would cost more calls than it saves. Each search is then checked and
   counted, like a [single call](#vendor-sdk); give it a `staleAfter` only if the same searches come up again.
 
+### Web API
+
+What your pages need to show an allowance: each API's balance, how heavy a run is, whether to ask before work that
+costs, and the calls an action would make. It only reads and plans: nothing here calls the API, spends or holds
+anything.
+
+<!-- tabs: on the docs site, these are tabs -->
+
+#### In Spring Boot
+
+A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served under `/steward`:
+
+| Request | Answers |
+|---|---|
+| `GET /steward/allowances` | Every allowance's [balance](#balance) |
+| `GET /steward/allowances/{resource}` | One allowance's balance |
+| `GET /steward/allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: Low, Medium or High |
+| `GET /steward/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
+| `POST /steward/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]` |
+| `GET /steward/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
+
+Actions are found by name from your `Action` and `Calls` beans, so each needs its own name; two with one name stop the
+start. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
+
+Asking before 12 squads with 900 remaining and 50 kept spare (`usage` shortened here):
+
+```json
+{
+  "ask": false,
+  "why": null,
+  "choices": [
+    { "kind": "ALL", "units": 12, "cost": 12, "fits": true, "text": "up to 12 calls · 850 remaining", "parts": [] }
+  ],
+  "usage": { "resource": "scores-api", "limit": 1000, "remaining": 900, "reserve": 50 }
+}
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+To serve it somewhere else, or not at all:
+
+<!-- code-tabs -->
+
+```yaml
+steward:
+  web:
+    base-path: /api/steward     # served here instead of /steward
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+##### Options
+
+| Option | What it does | Default |
+|---|---|---|
+| `steward.web.base-path` | Where the web API is served | `/steward` |
+| `steward.web.enabled` | `false`: no web API at all | `true` |
+
+<!-- /code-tabs -->
+
+The answers are Steward's own JSON. If your API wraps its answers in a format of its own, turn the web API off and
+answer from [`Actions`](#without-spring-boot) in your own controller. The endpoints have no security of their own:
+your app's security covers them like any other URL.
+
+#### Without Spring Boot
+
+Every answer comes from `Actions`, which is plain Java. Make one from your actions and calls lists, and serve its
+answers with whatever web server your app uses:
+
+<!-- code-tabs -->
+
+```java
+Actions actions = Actions.of(steward, List.of(fixtures, squads), List.of(squadsCalls));
+Confirmation c = actions.confirmation("squads", 75, null);   // ask first? c.ask(), c.why(), c.choices()
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+##### Methods
+
+| Method | Answers |
+|---|---|
+| `confirmation(action, units, settings)` | Whether to ask before one action runs; `settings` is what its learnt cost depends on, or `null` |
+| `confirmation(parts)` | The same for several actions as one plan, all on one API |
+| `calls(action)` | The calls the action would make |
+| `action(name)` | The declared action |
+
+<!-- /code-tabs -->
+
+<!-- /tabs -->
 
 ## Troubleshooting
 

@@ -5,7 +5,7 @@
 for one action and units, a confirmation for several as one plan, and an action's calls. Two actions or two calls
 lists with one name SHALL fail at start; an unknown name or negative units SHALL be an `IllegalArgumentException`.
 
-Checked by: `ActionsTest`
+Checked by: `ActionsByNameTest`
 
 #### Scenario: One action
 - **WHEN** "squads" (up to 1 call each, normal) is asked for 12 units with 900 of 1,000 remaining and 50 spare
@@ -22,7 +22,7 @@ Checked by: `ActionsTest`
 ### Requirement: One plan, one API
 A confirmation for several actions SHALL be one plan, and every action in it SHALL be on the same API.
 
-Checked by: `ActionsTest`
+Checked by: `ActionsByNameTest`
 
 #### Scenario: Fits partly
 - **WHEN** a plan of 6 fixtures, 6 results and 75 squads is asked with 110 remaining and 50 spare
@@ -69,7 +69,7 @@ Checked by: `StewardWebControllerTest`
 With `steward.web.enabled: false`, or in a plain-Java or non-web app, Steward SHALL register no controller and load no
 web class.
 
-Checked by: `StewardWebControllerTest` (off), `NoWebTest` (plain Java)
+Checked by: `StewardWebControllerTest` (off), `NoSpringTest` (plain Java)
 
 #### Scenario: Off
 - **WHEN** `steward.web.enabled: false`

@@ -184,8 +184,37 @@ public class StewardAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        StewardEndpoint stewardEndpoint(Steward steward, ObjectProvider<Calls> breakdowns) {
-            return new StewardEndpoint(steward, breakdowns.orderedStream().toList());
+        StewardEndpoint stewardEndpoint(Steward steward, Actions actions) {
+            return new StewardEndpoint(steward, actions);
+        }
+    }
+
+    /** The app's Action and Calls beans by name (two with one name fail at start): for the web API and the Actuator endpoint. */
+    @Bean
+    @ConditionalOnMissingBean
+    public Actions stewardActions(Steward steward, ObjectProvider<Action> actions, ObjectProvider<Calls> calls) {
+        return Actions.of(steward, actions.orderedStream().toList(), calls.orderedStream().toList());
+    }
+
+    /**
+     * Steward's web API, in a servlet web app with Spring MVC, under {@code steward.web.base-path} (default
+     * {@code /steward}). Off with {@code steward.web.enabled: false}.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnClass(name = "org.springframework.web.servlet.DispatcherServlet")
+    @ConditionalOnProperty(name = "steward.web.enabled", havingValue = "true", matchIfMissing = true)
+    static class WebApi {
+
+        @Bean
+        @ConditionalOnMissingBean
+        StewardWebController stewardWebController(Steward steward, Actions actions) {
+            return new StewardWebController(steward, actions);
+        }
+
+        @Bean
+        StewardWebController.Errors stewardWebErrors() {
+            return new StewardWebController.Errors();
         }
     }
 

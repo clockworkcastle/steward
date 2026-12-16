@@ -1,8 +1,6 @@
 package io.github.clockworkcastle.steward;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
@@ -18,21 +16,21 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
 public class StewardEndpoint {
 
     private final Steward steward;
-    private final Map<String, Calls> breakdowns = new LinkedHashMap<>();
+    private final Actions actions;
 
     public StewardEndpoint(Steward steward) {
         this(steward, List.of());
     }
 
-    /** With the app's breakdowns, for {@code /actuator/steward/{api}/{action}}; two for one action fail at start. */
+    /** With the app's calls lists, for {@code /actuator/steward/{api}/{action}}; two for one action fail at start. */
     public StewardEndpoint(Steward steward, List<? extends Calls> breakdowns) {
+        this(steward, Actions.of(steward, List.of(), breakdowns));
+    }
+
+    /** With the app's actions and calls lists, as Steward's web API has them. */
+    public StewardEndpoint(Steward steward, Actions actions) {
         this.steward = steward;
-        for (Calls b : breakdowns) {
-            String key = b.action().resource() + "/" + b.action().name();
-            if (this.breakdowns.putIfAbsent(key, b) != null) {
-                throw new IllegalStateException("Two breakdowns for \"" + b.action().name() + "\" on " + b.action().resource());
-            }
-        }
+        this.actions = actions;
     }
 
     @ReadOperation
@@ -48,7 +46,7 @@ public class StewardEndpoint {
     /** The calls one action on this API would make (its Calls bean), or 404 when it has none. */
     @ReadOperation
     public Calls.Answer breakdown(@Selector String resource, @Selector String action) {
-        Calls b = breakdowns.get(resource + "/" + action);
+        Calls b = actions.callsOn(resource, action);
         return b == null ? null : b.answer(steward);
     }
 }

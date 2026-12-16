@@ -2,6 +2,9 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Web API** (Spring Boot): balances, usage level, whether to ask before work (one action or a plan) and an
+  action's calls, for an app's pages, under `steward.web.base-path` (default `/steward`); off with
+  `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `atMost` and `after`), `@With`, `@Pages`,
   `@Cost` (a number or an expression over the call's arguments, else learnt from the headers), `@StaleAfter`, `@Importance`,

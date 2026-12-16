@@ -1,0 +1,116 @@
+package io.github.clockworkcastle.steward;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Actions by name (web-api): confirmations for one action or a plan, and an action's calls. 1,000 calls a day, 50 spare. */
+class ActionsByNameTest {
+
+    static final Allowance SCORES = new Allowance() {
+        @Override public String resource() { return "scores-api"; }
+        @Override public long limit() { return 1000; }
+        @Override public Period period() { return Period.DAY; }
+        @Override public long reserve() { return 50; }
+    };
+    static final Allowance ODDS = new Allowance() {
+        @Override public String resource() { return "odds-api"; }
+        @Override public long limit() { return 500; }
+        @Override public Period period() { return Period.MONTH; }
+    };
+    static final Action FIXTURES = Action.of("scores-api", "fixtures", Cost.each(1));
+    static final Action RESULTS = Action.of("scores-api", "results", Cost.each(1));
+    static final Action SQUADS = Action.of("scores-api", "squads", Cost.each(1)).ranged();   // up to: as many as fit
+    static final Action HIGHLIGHTS = Action.of("scores-api", "highlights", Cost.each(1));
+    static final Action ODDS_ACTION = Action.of("odds-api", "odds", Cost.each(1));
+
+    Steward steward;
+    Actions actions;
+
+    @BeforeEach
+    void start() {
+        steward = new Steward(List.of(SCORES, ODDS), new MemoryAllowanceStore());
+        actions = Actions.of(steward, List.of(FIXTURES, RESULTS, SQUADS, HIGHLIGHTS, ODDS_ACTION), List.of(Calls.of(SQUADS,
+                () -> List.of(new Calls.Call("Oxford United · squad", null, null, true),
+                        new Calls.Call("Brentford · squad", null, null, false, "saved after their last game")))));
+    }
+
+    @Test
+    void oneActionThatFitsJustRuns() {
+        steward.said("scores-api", 900L, 1000L, null);
+        Confirmation c = actions.confirmation("squads", 12, null);
+        assertThat(c.ask()).isFalse();
+        assertThat(c.choices()).singleElement().satisfies(choice -> {
+            assertThat(choice.kind()).isEqualTo("ALL");
+            assertThat(choice.cost()).isEqualTo(12);
+            assertThat(choice.fits()).isTrue();
+            assertThat(choice.text()).isEqualTo("up to 12 calls · 850 remaining");
+        });
+        assertThat(c.usage().remaining()).isEqualTo(900);
+    }
+
+    @Test
+    void aPlanThatDoesntFitOffersWhatFitsButNotAll() {
+        steward.said("scores-api", 110L, 1000L, null);   // 60 above the 50 spare
+        Confirmation c = actions.confirmation(List.of(new Confirmation.Part("fixtures", 6),
+                new Confirmation.Part("results", 6), new Confirmation.Part("squads", 75)));
+        assertThat(c.ask()).isTrue();
+        assertThat(c.choices()).extracting(Confirmation.Choice::kind).doesNotContain("ALL").contains("WHAT_FITS", "NOT_NOW");
+        Confirmation.Choice fits = c.choices().stream().filter(x -> x.kind().equals("WHAT_FITS")).findFirst().orElseThrow();
+        assertThat(fits.cost()).isEqualTo(60);
+        assertThat(fits.text()).isEqualTo("60 calls · squads 48 of the 75");
+        assertThat(fits.parts()).contains(new Confirmation.Part("squads", 48));
+    }
+
+    @Test
+    void onePlanIsForOneApi() {
+        assertThatThrownBy(() -> actions.confirmation(List.of(new Confirmation.Part("squads", 1), new Confirmation.Part("odds", 1))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("One plan is for one API: odds is odds-api, not scores-api");
+    }
+
+    @Test
+    void anUnknownActionOrNegativeUnitsAreRefused() {
+        assertThatThrownBy(() -> actions.confirmation("nothing", 1, null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No action named \"nothing\" is declared");
+        assertThatThrownBy(() -> actions.confirmation("squads", -1, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> actions.confirmation(List.of())).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void askingSpendsNothing() {
+        steward.said("scores-api", 900L, 1000L, null);
+        actions.confirmation("squads", 75, null);
+        actions.confirmation(List.of(new Confirmation.Part("fixtures", 6)));
+        assertThat(steward.balance("scores-api").remaining()).isEqualTo(900);
+    }
+
+    @Test
+    void anActionsCallsOrA404WhenItHasNone() {
+        Calls.Answer a = actions.calls("squads");
+        assertThat(a.due()).isEqualTo(1);
+        assertThat(a.total()).isEqualTo(2);
+        assertThatThrownBy(() -> actions.calls("highlights")).isInstanceOf(NoSuchElementException.class)
+                .hasMessage("\"highlights\" has no calls list");
+        assertThatThrownBy(() -> actions.calls("nothing")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void twoWithOneNameFailAtStart() {
+        assertThatThrownBy(() -> Actions.of(steward, List.of(SQUADS, Action.of("scores-api", "squads", Cost.each(2))), List.of()))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Two actions are named \"squads\"");
+        assertThatThrownBy(() -> Actions.of(steward, List.of(), List.of(Calls.of(SQUADS, List::of), Calls.of(SQUADS, List::of))))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("squads");
+    }
+
+    @Test
+    void aCallsListDeclaresItsAction() {
+        Actions only = Actions.of(steward, List.of(), List.of(Calls.of(FIXTURES, List::of)));
+        assertThat(only.action("fixtures")).isSameAs(FIXTURES);
+    }
+}

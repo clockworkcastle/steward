@@ -39,4 +39,16 @@ public final class PlainJavaApp {
         Steward restarted = new Steward(List.of(scores), new JdbcAllowanceStore(data), tenAm);   // the app starts again
         return new long[] { before, restarted.balance("scores-api").remaining() };
     }
+
+    /** Without Spring, what a page asks (web-api's Actions): the line for 12 squads of the day's 1,000 calls. */
+    public static String confirm() {
+        Allowance scores = new Allowance() {
+            public String resource() { return "scores-api"; }
+            public long limit() { return 1000; }
+            public Period period() { return Period.DAY; }
+        };
+        Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
+        Actions actions = Actions.of(steward, List.of(Action.of("scores-api", "squads", Cost.each(1))), List.of());
+        return actions.confirmation("squads", 12, null).choices().get(0).text();
+    }
 }

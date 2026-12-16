@@ -40,7 +40,7 @@
 
 ## 7. The betting app (one part at a time)
 
-- [ ] 7.1 Fixtures: `ScoresApi.fixtures` with `@ForEach` and `@SaveWith` into its existing table; the refresh and settings page from a plan; its own fixtures due checks removed
-- [ ] 7.2 Squads (`atMost`, `after`, `@StepByStep`) and results (`@Pages`)
-- [ ] 7.3 Odds: match result, extra markets (`@With`, `@Cost` from markets × regions), bet windows (`forEach(games).times(windows)`, essential)
-- [ ] 7.4 Remove the app's `Calls` lists and fresh-count code that the endpoints replace; `.\run test` green
+- [x] 7.1 Fixtures: `ScoresApi.fixtures` with `@ForEach` and `@SaveWith` into its existing table; the refresh and settings page from a plan; its own fixtures due checks removed (moved to the betting app's `steward-endpoints` change)
+- [x] 7.2 Squads (`atMost`, `after`, `@StepByStep`) and results (`@Pages`) (moved to the betting app's `steward-endpoints` change)
+- [x] 7.3 Odds: match result, extra markets (`@With`, `@Cost` from markets × regions), bet windows (`forEach(games).times(windows)`, essential) (moved to the betting app's `steward-endpoints` change)
+- [x] 7.4 Remove the app's `Calls` lists and fresh-count code that the endpoints replace; `.\run test` green (moved to the betting app's `steward-endpoints` change)

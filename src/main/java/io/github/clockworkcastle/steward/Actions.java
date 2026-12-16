@@ -1,0 +1,100 @@
+package io.github.clockworkcastle.steward;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+/**
+ * An app's declared actions and their calls lists, by name, and what a page asks about them: a confirmation for one
+ * action, a confirmation for several as one plan, and an action's calls. Plain Java; Steward's web API (Spring Boot) and
+ * Actuator endpoint answer from it. Asking spends and holds nothing: the work is checked again when it runs.
+ */
+public final class Actions {
+
+    private final Steward steward;
+    private final Map<String, Action> actions = new LinkedHashMap<>();
+    private final Map<String, Calls> calls = new LinkedHashMap<>();
+
+    private Actions(Steward steward, Collection<Action> declared, Collection<? extends Calls> lists) {
+        this.steward = steward;
+        for (Action a : declared) {
+            if (actions.putIfAbsent(a.name(), a) != null) {
+                throw new IllegalStateException("Two actions are named \"" + a.name() + "\": each needs its own name");
+            }
+        }
+        for (Calls c : lists) {
+            if (calls.putIfAbsent(c.action().name(), c) != null) {
+                throw new IllegalStateException("Two calls lists for \"" + c.action().name() + "\": one each");
+            }
+            Action known = actions.putIfAbsent(c.action().name(), c.action());              // a calls list declares its action
+            if (known != null && !known.resource().equals(c.action().resource())) {
+                throw new IllegalStateException("Two actions are named \"" + known.name() + "\": each needs its own name");
+            }
+        }
+    }
+
+    /** These actions and calls lists (two with one name fail here, naming it). */
+    public static Actions of(Steward steward, Collection<Action> actions, Collection<? extends Calls> calls) {
+        return new Actions(steward, actions, calls);
+    }
+
+    /** The actions, by name, in the order given. */
+    public Collection<Action> all() { return List.copyOf(actions.values()); }
+
+    /** A declared action by name: IllegalArgumentException if there's none. */
+    public Action action(String name) {
+        Action a = name == null ? null : actions.get(name);
+        if (a == null) {
+            throw new IllegalArgumentException("No action named \"" + name + "\" is declared");
+        }
+        return a;
+    }
+
+    /** Whether to ask before this action runs for this many units (settings: what its learnt cost depends on, or null). */
+    public Confirmation confirmation(String action, long units, String settings) {
+        Action a = action(action);
+        return Confirmation.of(steward.plan().add(new Job(a, checked(units), settings)).confirmation(), steward.balance(a.resource()));
+    }
+
+    /** Whether to ask before these run, as one plan; every part must be on the same API. */
+    public Confirmation confirmation(List<Confirmation.Part> parts) {
+        if (parts == null || parts.isEmpty()) {
+            throw new IllegalArgumentException("A plan needs at least one part");
+        }
+        String resource = action(parts.get(0).action()).resource();
+        Plan plan = steward.plan();
+        for (Confirmation.Part p : parts) {
+            Action a = action(p.action());
+            if (!a.resource().equals(resource)) {
+                throw new IllegalArgumentException("One plan is for one API: " + p.action() + " is " + a.resource() + ", not " + resource);
+            }
+            plan.add(a.times(checked(p.units())));
+        }
+        return Confirmation.of(plan.confirmation(), steward.balance(resource));
+    }
+
+    /** The calls this action would make: IllegalArgumentException if it isn't declared, NoSuchElementException if it has no calls list. */
+    public Calls.Answer calls(String action) {
+        action(action);
+        Calls c = calls.get(action);
+        if (c == null) {
+            throw new NoSuchElementException("\"" + action + "\" has no calls list");
+        }
+        return c.answer(steward);
+    }
+
+    /** The calls list for this action on this API, or null (the Actuator endpoint's lookup). */
+    Calls callsOn(String resource, String action) {
+        Calls c = calls.get(action);
+        return c != null && c.action().resource().equals(resource) ? c : null;
+    }
+
+    private static long checked(long units) {
+        if (units < 0) {
+            throw new IllegalArgumentException("units can't be negative: " + units);
+        }
+        return units;
+    }
+}

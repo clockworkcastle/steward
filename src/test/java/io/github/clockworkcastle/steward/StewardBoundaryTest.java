@@ -38,7 +38,7 @@ class StewardBoundaryTest {
     }
 
     /** The classes that are only for Spring apps: the rest is the core, which any Java app can use. */
-    static final List<String> SPRING_ONLY = List.of("AllowanceInterceptor.java", "StewardGuard.java", "AllowanceRepository.java",
+    static final List<String> SPRING_ONLY = List.of("AllowanceInterceptor.java", "StewardGuard.java", "StewardWebController.java", "AllowanceRepository.java",
             "AllowanceProperties.java", "ConfiguredAllowance.java", "RefusedAdvice.java", "SpendsPostProcessor.java",
             "StewardAutoConfiguration.java", "StewardEndpoint.java", "StewardMetrics.java", "StewardUserFilter.java",
             "Endpoint.java", "Endpoints.java", "EndpointGroups.java", "Web.java");   // endpoints (0.12): SpEL and transactions; HTTP groups and Web: spring-web
