@@ -2313,7 +2313,7 @@ steward:
 <!-- /code-tabs -->
 
 The answers are Steward's own JSON. If your API wraps its answers in a format of its own, turn the web API off and
-answer from [`Actions`](#without-spring-boot) in your own controller. The endpoints have no security of their own:
+answer from `Actions` in your own controller, as the Without Spring Boot tab shows. The endpoints have no security of their own:
 your app's security covers them like any other URL.
 
 #### Without Spring Boot
