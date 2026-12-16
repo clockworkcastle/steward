@@ -932,3 +932,14 @@ Checked by: `StewardWebControllerTest`
 #### Scenario: Missing field
 - **WHEN** `GET /steward/actions/live-refresh/confirmation?game=42`
 - **THEN** a 400 whose `detail` is "live-refresh needs league"
+
+### Requirement: The app's own last fetch carried over
+`endpoints.fetched(method, values, at)` SHALL note a call as fetched at that time only if Steward has no fetch for it
+yet, so an app moving onto endpoints doesn't fetch everything again; it SHALL make no call.
+
+Checked by: `StaleOnTest`
+
+#### Scenario: An hour ago
+- **WHEN** `table("PL")` (`@StaleAfter("6h")`) is noted as fetched an hour ago, then again as two days ago
+- **THEN** reading it fetches nothing: the first time counts, and no call is made
+

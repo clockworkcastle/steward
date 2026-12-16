@@ -147,4 +147,13 @@ class StaleOnTest {
                 .onApplicationEvent(new PayloadApplicationEvent<>(this, new GameFinished("PL", 5512, List.of(64L))));
         assertThat(fetched(OnActionsApi::results, "PL")).isTrue();
     }
+
+    @Test
+    void theAppsOwnLastFetchCarriesOverOnce() {
+        endpoints.fetched(OnActionsApi::table, "PL", clock.now.minus(Duration.ofHours(1)));   // the app's marker: an hour ago
+        assertThat(fetched(OnActionsApi::table, "PL")).as("6 hours not passed: not due").isFalse();
+        endpoints.fetched(OnActionsApi::table, "PL", clock.now.minus(Duration.ofDays(2)));    // Steward knows it now: ignored
+        assertThat(fetched(OnActionsApi::table, "PL")).isFalse();
+        assertThat(sdk.calls).isEmpty();
+    }
 }

@@ -169,6 +169,20 @@ public final class Endpoints {
         return ScopedValue.where(Fetches.SAVED_ONLY, Boolean.TRUE).call(work::get);
     }
 
+    /**
+     * When a call was last fetched, as the app knew it before Steward did (its own markers): written only if Steward
+     * has no fetch for it yet, so moving an app onto endpoints doesn't fetch everything again. Makes no call.
+     */
+    public <A, P, R> void fetched(M2<A, P, R> m, P p, Instant at) { fetched(endpoint(m), new Object[] {p}, at); }
+    public <A, P, Q, R> void fetched(M3<A, P, Q, R> m, P p, Q q, Instant at) { fetched(endpoint(m), new Object[] {p, q}, at); }
+
+    private void fetched(Endpoint e, Object[] given, Instant at) {
+        String key = e.key(full(e, given));
+        if (steward.saved.readFetch(e.resource, key).isEmpty()) {
+            steward.saved.writeFetch(e.resource, key, new AllowanceStore.FetchRow(at, 1));
+        }
+    }
+
     // ---- plans
 
     /** An endpoint's calls, as plan work: every value of its @ForEach, the due ones counted (all after plan.all()). */
