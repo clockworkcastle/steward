@@ -39,23 +39,23 @@ class StewardWebControllerTest {
 
     @Test
     void balances() throws Exception {
-        mvc().perform(get("/steward/allowances")).andExpect(status().isOk())
+        mvc().perform(get("/allowances")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].resource").value("scores-api"));
-        mvc().perform(get("/steward/allowances/scores-api")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/scores-api")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.remaining").value(900))
                 .andExpect(jsonPath("$.limit").value(1000));
     }
 
     @Test
     void level() throws Exception {
-        mvc().perform(get("/steward/allowances/odds-api/level?each=23&low=60&medium=25")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/odds-api/level?each=23&low=60&medium=25")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.kind").value("HIGH"))
                 .andExpect(jsonPath("$.howMany").value(21));
     }
 
     @Test
     void confirmations() throws Exception {
-        mvc().perform(get("/steward/actions/squads/confirmation?units=12")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/actions/squads/confirmation?units=12")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ask").value(false))
                 .andExpect(jsonPath("$.why").doesNotExist())                    // as the README's Web API example shows it
                 .andExpect(jsonPath("$.choices[0].kind").value("ALL"))
@@ -66,7 +66,7 @@ class StewardWebControllerTest {
                 .andExpect(jsonPath("$.usage.limit").value(1000))
                 .andExpect(jsonPath("$.usage.reserve").value(50))
                 .andExpect(jsonPath("$.usage.remaining").value(900));
-        mvc().perform(post("/steward/confirmation").contentType(MediaType.APPLICATION_JSON)
+        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"action\":\"fixtures\",\"units\":6},{\"action\":\"squads\",\"units\":10}]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ask").value(false));
@@ -75,26 +75,26 @@ class StewardWebControllerTest {
 
     @Test
     void calls() throws Exception {
-        mvc().perform(get("/steward/actions/squads/calls")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/actions/squads/calls")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.due").value(1))
                 .andExpect(jsonPath("$.calls[0].label").value("Oxford United · squad"));
     }
 
     @Test
     void errorsAreProblemDetails() throws Exception {
-        mvc().perform(get("/steward/actions/nothing/confirmation?units=1")).andExpect(status().isBadRequest())
+        mvc().perform(get("/allowances/actions/nothing/confirmation?units=1")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("No action named \"nothing\" is declared"));
-        mvc().perform(get("/steward/allowances/nothing")).andExpect(status().isBadRequest());
-        mvc().perform(get("/steward/actions/highlights/calls")).andExpect(status().isNotFound())
+        mvc().perform(get("/allowances/nothing")).andExpect(status().isBadRequest());
+        mvc().perform(get("/allowances/actions/highlights/calls")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("\"highlights\" has no calls list"));
     }
 
     @Test
     void anotherBasePath() throws Exception {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).addPlaceholderValue("steward.web.base-path", "/api/steward")
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).addPlaceholderValue("steward.web.base-path", "/api/allowances")
                 .setControllerAdvice(new StewardWebController.Errors()).build();
-        mvc.perform(get("/api/steward/allowances")).andExpect(status().isOk());
-        mvc.perform(get("/steward/allowances")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/allowances")).andExpect(status().isOk());
+        mvc.perform(get("/allowances")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -126,9 +126,9 @@ class StewardWebControllerTest {
         StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
                 List.of(OnActionsApi.LiveRefresh.class, OnActionsApi.GameFinished.class)));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
-        mvc.perform(get("/steward/actions/live-refresh/confirmation?game=42&league=PL")).andExpect(status().isOk())
+        mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42&league=PL")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.choices[0].text").value("3 calls · fits · 847 to spare"));     // 2 + the stats it sets off
-        mvc.perform(get("/steward/actions/live-refresh/confirmation?game=42")).andExpect(status().isBadRequest())
+        mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("live-refresh needs league"));
     }
 }

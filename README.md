@@ -2392,17 +2392,17 @@ anything.
 
 #### In Spring Boot
 
-A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served under `/steward`:
+A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served under `/allowances`:
 
 | Request | Answers |
 |---|---|
-| `GET /steward/allowances` | Every allowance's [balance](#balance) |
-| `GET /steward/allowances/{resource}` | One allowance's balance |
-| `GET /steward/allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: Low, Medium or High |
-| `GET /steward/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
-| `GET /steward/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
-| `POST /steward/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]` |
-| `GET /steward/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
+| `GET /allowances` | Every allowance's [balance](#balance) |
+| `GET /allowances/{resource}` | One allowance's balance |
+| `GET /allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: Low, Medium or High |
+| `GET /allowances/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
+| `GET /allowances/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
+| `POST /allowances/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]` |
+| `GET /allowances/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
 
 Actions are found by name from your `Action` and `Calls` beans, and action classes in your app's packages by their
 kebab-case name, so each needs its own name; two with one name stop the start. A missing field is a 400 naming it. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
@@ -2429,7 +2429,7 @@ To serve it somewhere else, or not at all:
 ```yaml
 steward:
   web:
-    base-path: /api/steward     # served here instead of /steward
+    base-path: /api/allowances  # served here instead of /allowances
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2438,7 +2438,7 @@ steward:
 
 | Option | What it does | Default |
 |---|---|---|
-| `steward.web.base-path` | Where the web API is served | `/steward` |
+| `steward.web.base-path` | Where the web API is served | `/allowances` |
 | `steward.web.enabled` | `false`: no web API at all | `true` |
 
 <!-- /code-tabs -->

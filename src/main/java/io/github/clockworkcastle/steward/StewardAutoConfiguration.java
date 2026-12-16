@@ -228,7 +228,7 @@ public class StewardAutoConfiguration {
 
     /**
      * Steward's web API, in a servlet web app with Spring MVC, under {@code steward.web.base-path} (default
-     * {@code /steward}). Off with {@code steward.web.enabled: false}.
+     * {@code /allowances}). Off with {@code steward.web.enabled: false}.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

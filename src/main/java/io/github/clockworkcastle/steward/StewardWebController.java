@@ -19,12 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Steward's web API (Spring Boot), under {@code steward.web.base-path} (default {@code /steward}): balances, usage level,
+ * Steward's web API (Spring Boot), under {@code steward.web.base-path} (default {@code /allowances}): balances, usage level,
  * confirmations and calls lists, for an app's pages. Reads and plans only: nothing here calls an API, spends or holds.
  * Off with {@code steward.web.enabled: false}; an app wanting its own format turns it off and calls {@link Actions}.
  */
 @RestController
-@RequestMapping("${steward.web.base-path:/steward}")
+@RequestMapping("${steward.web.base-path:/allowances}")
 public class StewardWebController {
 
     private final Steward steward;
@@ -35,13 +35,13 @@ public class StewardWebController {
         this.actions = actions;
     }
 
-    @GetMapping("/allowances")
+    @GetMapping
     public List<Steward.Balance> allowances() { return steward.all(); }
 
-    @GetMapping("/allowances/{resource}")
+    @GetMapping("/{resource}")
     public Steward.Balance allowance(@PathVariable String resource) { return steward.balance(resource); }
 
-    @GetMapping("/allowances/{resource}/level")
+    @GetMapping("/{resource}/level")
     public Level level(@PathVariable String resource, @RequestParam long each, @RequestParam long low, @RequestParam long medium) {
         return steward.level(resource, each, Level.Bands.of(low, medium));
     }
