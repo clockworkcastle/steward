@@ -2,6 +2,10 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Offers from calls lists:** a plan part with no units, or `?calls=due|all` on an action's confirmation, is
+  priced from the action's own calls list, each call at its own cost. A plan holding calls of their own cost (12
+  competitions at 2 credits) now prices them at that cost, not at the action's per unit (`Actions.confirmationFor`,
+  `Confirmation.Ask`).
 - **Prices:** a calls answer gives each call's cost and adds the due ones up (`amount`, and "24 credits");
   `actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` say what an action costs from its
   fields, worded, so a page shows costs without knowing any.

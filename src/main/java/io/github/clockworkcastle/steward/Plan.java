@@ -90,6 +90,16 @@ public final class Plan {
         }
         if (work instanceof Calls c) {
             List<Calls.Call> calls = c.calls();             // read once: an estimate and a confirmation count the same
+            if (calls.stream().anyMatch(x -> x.cost() != null)) {
+                // calls with their own costs (12 competitions at 2 credits): counted in the API's units, so the offer
+                // prices each call at its own cost rather than the action's per unit
+                Action a = c.action();
+                long each = a.estimatedCost().total(1);
+                java.util.function.ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
+                return entry(new Action(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.holds()),
+                        calls.stream().filter(Calls.Call::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
+                        "", afterTheReset, List.copyOf(calls));
+            }
             return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset,
                     List.copyOf(calls));
         }

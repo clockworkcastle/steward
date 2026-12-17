@@ -17,6 +17,13 @@ public record Confirmation(boolean ask, String why, List<Choice> choices, Stewar
     public record Part(String action, long units) {
     }
 
+    /**
+     * A part of a plan as asked for: an action and either its units, or its own calls list priced call by call
+     * ({@code calls} "due": the calls due now, the default when no units are given; "all": every call, as from fresh).
+     */
+    public record Ask(String action, Long units, String calls) {
+    }
+
     /** Steward's offer and the API's balance, as values. */
     static Confirmation of(Offer offer, Steward.Balance usage) {
         List<Choice> choices = offer.choices().stream().map(c -> new Choice(c.kind().name(), c.units(), c.cost(), c.fits(),

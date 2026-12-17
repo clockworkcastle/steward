@@ -132,19 +132,51 @@ public final class Actions {
 
     /** Whether to ask before these run, as one plan; every part must be on the same API. */
     public Confirmation confirmation(List<Confirmation.Part> parts) {
+        return confirmationFor(parts == null ? null : parts.stream().map(p -> new Confirmation.Ask(p.action(), p.units(), null)).toList());
+    }
+
+    /**
+     * The same, each part given its units or priced from its own calls list (no units: its due calls; calls "all":
+     * every call). The app says which calls (its lists); Steward counts and prices them.
+     */
+    public Confirmation confirmationFor(List<Confirmation.Ask> parts) {
         if (parts == null || parts.isEmpty()) {
             throw new IllegalArgumentException("A plan needs at least one part");
         }
         String resource = action(parts.get(0).action()).resource();
         Plan plan = steward.plan();
-        for (Confirmation.Part p : parts) {
+        for (Confirmation.Ask p : parts) {
             Action a = action(p.action());
             if (!a.resource().equals(resource)) {
                 throw new IllegalArgumentException("One plan is for one API: " + p.action() + " is " + a.resource() + ", not " + resource);
             }
-            plan.add(a.times(checked(p.units())));
+            if (p.units() != null && p.calls() != null) {
+                throw new IllegalArgumentException(p.action() + ": give its units or its calls, not both");
+            }
+            plan.add(p.units() != null ? a.times(checked(p.units())) : listed(p.action(), p.calls()));
         }
         return Confirmation.of(plan.confirmation(), steward.balance(resource));
+    }
+
+    /** Whether to ask before an action's calls run: its due calls, or every call ("all"), each at its own cost. */
+    public Confirmation confirmation(String action, String calls) {
+        return confirmationFor(List.of(new Confirmation.Ask(action, null, calls == null ? "due" : calls)));
+    }
+
+    /** An action's calls list as work: its due calls ("due" or null), or all of them ("all", as if every one were due). */
+    private Calls listed(String action, String which) {
+        Calls c = calls.get(action);
+        if (c == null) {
+            throw new IllegalArgumentException("\"" + action + "\" has no calls list: give its units");
+        }
+        if (which == null || which.equals("due")) {
+            return c;
+        }
+        if (!which.equals("all")) {
+            throw new IllegalArgumentException("calls is \"due\" or \"all\", not \"" + which + "\"");
+        }
+        return Calls.of(c.action(), () -> c.calls().stream()
+                .map(x -> new Calls.Call(x.label(), x.why(), x.group(), true, null, x.cost())).toList());
     }
 
     /** The calls this action would make: IllegalArgumentException if it isn't declared, NoSuchElementException if it has no calls list. */

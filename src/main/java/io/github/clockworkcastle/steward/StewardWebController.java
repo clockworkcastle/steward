@@ -50,7 +50,14 @@ public class StewardWebController {
     @GetMapping("/actions/{action}/confirmation")
     public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
                                      @RequestParam(required = false) String settings,
+                                     @RequestParam(required = false) String calls,
                                      org.springframework.web.context.request.WebRequest request) {
+        if (calls != null) {                                // its own calls list (calls=due or calls=all), each at its cost
+            if (units != null) {
+                throw new IllegalArgumentException(action + ": give its units or its calls, not both");
+            }
+            return actions.confirmation(action, calls);
+        }
         if (units == null && actions.isClass(action)) {     // its fields as query parameters (game=42&league=PL)
             Map<String, String> fields = new java.util.HashMap<>();
             request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
@@ -75,7 +82,7 @@ public class StewardWebController {
     }
 
     @PostMapping("/confirmation")
-    public Confirmation confirmation(@RequestBody List<Confirmation.Part> parts) { return actions.confirmation(parts); }
+    public Confirmation confirmation(@RequestBody List<Confirmation.Ask> parts) { return actions.confirmationFor(parts); }
 
     @GetMapping("/actions/{action}/calls")
     public Calls.Answer calls(@PathVariable String action) { return actions.calls(action); }

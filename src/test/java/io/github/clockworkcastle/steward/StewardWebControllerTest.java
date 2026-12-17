@@ -74,6 +74,21 @@ class StewardWebControllerTest {
     }
 
     @Test
+    void confirmationsFromCallsLists() throws Exception {
+        mvc().perform(get("/allowances/actions/squads/confirmation?calls=all")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.choices[0].cost").value(1))
+                .andExpect(jsonPath("$.choices[0].text").value("up to 1 call · 850 remaining"));
+        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"action\":\"fixtures\",\"units\":6},{\"action\":\"squads\"}]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.choices[0].cost").value(7));
+        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"action\":\"highlights\"}]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("\"highlights\" has no calls list: give its units"));
+    }
+
+    @Test
     void calls() throws Exception {
         mvc().perform(get("/allowances/actions/squads/calls")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.due").value(1))

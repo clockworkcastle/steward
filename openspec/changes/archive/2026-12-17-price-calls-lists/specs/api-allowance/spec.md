@@ -1,11 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Offers priced from calls lists
-A plan part, or an action's confirmation, given without units SHALL be priced from the action's own calls list: its
-due calls, or every call with `calls=all`, each at its own cost, "up to" kept; one with neither units nor a calls list
-SHALL be refused naming the action. Parts given units SHALL be priced as before.
+A plan part given without units, or an action's confirmation asked with `calls=due` or `calls=all`, SHALL be priced from
+the action's own calls list: its due calls, or every call with `calls=all`, each at its own cost, "up to" kept; one
+with no calls list SHALL be refused naming the action, as SHALL one given both units and calls. Parts given units SHALL
+be priced as before.
 
-Checked by: no test yet
+Checked by: `CallsListOffersTest`, `StewardWebControllerTest`
 
 #### Scenario: Due calls
 - **WHEN** `squads` (`@Cost(1) @UpTo`) lists 44 teams, 30 of them due, and a plan has `{"action": "squads"}`
@@ -16,7 +17,7 @@ Checked by: no test yet
 - **THEN** it costs 44 and reads "up to 44 calls"
 
 #### Scenario: Calls of different costs
-- **WHEN** `odds` lists 6 competitions at 2 credits each and `GET /api/allowances/actions/odds/confirmation` has no units
+- **WHEN** `odds` lists 6 competitions at 2 credits each and `GET /api/allowances/actions/odds/confirmation?calls=due` is asked
 - **THEN** All costs 12 credits
 
 #### Scenario: Nothing to count
