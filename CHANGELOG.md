@@ -2,6 +2,9 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Expected pages:** `@Pages(..., expect = SeasonSaved.class)` names an `ExpectedPages` class that says how many pages
+  a call should take (a season's results already saved: the newest page). Estimates and calls lists count that, then
+  what Steward has learnt, then `atMost` ("up to").
 - **Offers from calls lists:** a plan part with no units, or `?calls=due|all` on an action's confirmation, is
   priced from the action's own calls list, each call at its own cost. A plan holding calls of their own cost (12
   competitions at 2 credits) now prices them at that cost, not at the action's per unit (`Actions.confirmationFor`,

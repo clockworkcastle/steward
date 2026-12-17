@@ -1123,10 +1123,11 @@ Checked by: `EndpointsTest`, `EndpointPlansTest`
 - **THEN** fixtures are fetched first and 44 squad calls are made, not 92
 
 ### Requirement: Pages
-`@Pages(param, atMost, until)` SHALL call pages from 1 while the `until` class says it isn't the last and the limit
-isn't reached, saving and counting each, and an estimate SHALL count `atMost` until the call's page count is learnt.
+`@Pages(param, atMost, until, expect)` SHALL call pages from 1 while the `until` class says it isn't the last and the
+limit isn't reached, saving and counting each; an estimate SHALL count what the `expect` class says the call takes (at
+most `atMost`), else what it has learnt, else `atMost` as "up to".
 
-Checked by: `EndpointsTest`
+Checked by: `EndpointsTest`, `ExpectedPagesTest`
 
 #### Scenario: Three of five pages
 - **WHEN** `results` has `@Pages(param = "page", atMost = 5, until = LastPage.class)`, which is true when the page equals the total, and PL has 3 pages
@@ -1135,6 +1136,10 @@ Checked by: `EndpointsTest`
 #### Scenario: Learnt
 - **WHEN** 3 fetches of `results(PL)` took 3, 3 and 4 pages
 - **THEN** its estimate reads "4 calls" (the average, rounded up), not "up to 5 calls"
+
+#### Scenario: Expected by the app
+- **WHEN** `expect` says PL's season is saved (1 page) and says nothing for ELC
+- **THEN** the calls list has 1 call for PL and 5 for ELC, and reads "up to 6 calls"; with both saved, "2 calls"
 
 ### Requirement: A call's cost
 A call SHALL cost its `@Cost` (on the method, else on the interface) times the items of each `@CostEach` parameter,

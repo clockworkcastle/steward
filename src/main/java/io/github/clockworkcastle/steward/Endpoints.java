@@ -326,17 +326,26 @@ public final class Endpoints {
         return steward.likely(Action.of(e.resource, e.name, Cost.each(1)), 1, "");
     }
 
-    /** How many pages a call takes: learnt (the average of its last 10 once there are 3, rounded up), else @Pages atMost. */
+    /**
+     * How many pages a call takes: what the app expects (@Pages expect, at most atMost), else learnt (the average of
+     * its last 10 once there are 3, rounded up), else @Pages atMost.
+     */
     long pages(Endpoint e, Object[] args) {
         if (!e.pages()) {
             return 1;
+        }
+        java.util.OptionalLong expected = rules.expectedPages(e, args);
+        if (expected.isPresent() && expected.getAsLong() > 0) {
+            return Math.min(expected.getAsLong(), e.pagesAtMost);
         }
         List<Long> seen = steward.saved.recentRuns(e.resource, "pages:" + e.name, e.key(args), 10);
         return seen.size() >= 3 ? (long) Math.ceil(seen.stream().mapToLong(Long::longValue).average().orElse(1)) : e.pagesAtMost;
     }
 
+    /** Whether a call's page count is known (expected by the app, or learnt): not an "up to". */
     boolean pagesLearnt(Endpoint e, Object[] args) {
-        return !e.pages() || steward.saved.recentRuns(e.resource, "pages:" + e.name, e.key(args), 3).size() >= 3;
+        java.util.OptionalLong expected = e.pages() ? rules.expectedPages(e, args) : java.util.OptionalLong.empty();
+        return !e.pages() || expected.isPresent() && expected.getAsLong() > 0 || steward.saved.recentRuns(e.resource, "pages:" + e.name, e.key(args), 3).size() >= 3;
     }
 
     /** The @ForEach values now (empty: none, or not known yet). */

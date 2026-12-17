@@ -55,6 +55,7 @@ final class Endpoint {
     final Duration staleAfter;         // @StaleAfter (null: none)
     final Class<? extends Values> values;
     @SuppressWarnings("rawtypes") final Class<? extends LastPage> until;
+    @SuppressWarnings("rawtypes") final Class<? extends io.github.clockworkcastle.steward.endpoint.ExpectedPages> expect;   // null: none
     @SuppressWarnings("rawtypes") final Class<? extends Saver> save;
     @SuppressWarnings("rawtypes") final Class<? extends Remaining> countFrom;
     final int forEachIndex, pageIndex, pagesAtMost;
@@ -88,6 +89,8 @@ final class Endpoint {
         this.pageIndex = pages != null ? index(pages.param(), "@Pages") : -1;
         this.pagesAtMost = pages != null ? Math.max(1, pages.atMost()) : 1;
         this.until = pages != null ? pages.until() : null;
+        this.expect = pages != null && pages.expect() != io.github.clockworkcastle.steward.endpoint.ExpectedPages.None.class
+                ? pages.expect() : null;
         ForEach each = method.getAnnotation(ForEach.class);
         this.forEachFields = each != null && each.param().isBlank();
         this.forEachIndex = each == null ? -1 : !each.param().isBlank() ? index(each.param(), "@ForEach") : left();

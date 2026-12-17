@@ -8,7 +8,8 @@ import java.lang.annotation.Target;
 
 /**
  * A call in pages whose number only the responses say: Steward calls page 1, 2 … until {@code until} says it was the
- * last, up to {@code atMost}, saving and counting each. Until a call's page count is learnt, estimates count {@code atMost}.
+ * last, up to {@code atMost}, saving and counting each. Estimates count what {@code expect} says for the call, else
+ * what Steward has learnt, else {@code atMost} ("up to").
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -21,4 +22,7 @@ public @interface Pages {
     /** The class that says whether a page was the last. */
     @SuppressWarnings("rawtypes")
     Class<? extends LastPage> until();
+    /** The class that says how many pages a call is expected to take (default: none; learnt, else atMost). */
+    @SuppressWarnings("rawtypes")
+    Class<? extends ExpectedPages> expect() default ExpectedPages.None.class;
 }

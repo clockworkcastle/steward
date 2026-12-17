@@ -142,6 +142,10 @@ final class EndpointRules {
             named.add(e.until);
             EndpointRules.checkArgs(e, EndpointRules.typeArg(e.until, io.github.clockworkcastle.steward.endpoint.LastPage.class, 1), "@Pages until");
         }
+        if (e.expect != null) {
+            named.add(e.expect);
+            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.expect, io.github.clockworkcastle.steward.endpoint.ExpectedPages.class, 0), "@Pages expect");
+        }
         if (e.save != null) {
             named.add(e.save);
             EndpointRules.checkArgs(e, EndpointRules.typeArg(e.save, io.github.clockworkcastle.steward.endpoint.Saver.class, 1), "@SaveWith");
@@ -175,6 +179,18 @@ final class EndpointRules {
     boolean last(Endpoint e, Object[] args, Object response) {
         io.github.clockworkcastle.steward.endpoint.LastPage until = get(e.until);
         return until.last(response, EndpointRules.args(e, EndpointRules.typeArg(e.until, io.github.clockworkcastle.steward.endpoint.LastPage.class, 1), args));
+    }
+
+    /** The pages the app expects this call to take (empty: not known, or no expect rule). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    java.util.OptionalLong expectedPages(Endpoint e, Object[] args) {
+        if (e.expect == null) {
+            return java.util.OptionalLong.empty();
+        }
+        io.github.clockworkcastle.steward.endpoint.ExpectedPages expect = get(e.expect);
+        java.util.OptionalLong n = expect.pages(EndpointRules.args(e,
+                EndpointRules.typeArg(e.expect, io.github.clockworkcastle.steward.endpoint.ExpectedPages.class, 0), args));
+        return n == null ? java.util.OptionalLong.empty() : n;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
