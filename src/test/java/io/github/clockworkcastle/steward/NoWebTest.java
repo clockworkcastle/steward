@@ -9,8 +9,8 @@ import java.net.URLClassLoader;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the docs say an app without Spring Boot needs for endpoints the Java HttpClient or Vendor SDK way: Steward,
- * spring-expression and spring-tx, not Spring Boot or Spring's web library. NoWebApp runs in a class loader that holds
+ * What the docs say an app without Spring Boot needs for endpoints the Java HttpClient or Vendor SDK way: Steward and
+ * spring-tx, not Spring Boot, Spring's web library or spring-expression. NoWebApp runs in a class loader that holds
  * only those (and what they need themselves): a web or Boot class used anywhere on the way fails this test.
  */
 class NoWebTest {
@@ -20,7 +20,6 @@ class NoWebTest {
         URL[] only = {
                 where(Steward.class),                                                       // target/classes
                 where(NoWebApp.class),                                                      // target/test-classes
-                where(org.springframework.expression.ExpressionParser.class),               // spring-expression
                 where(org.springframework.transaction.support.TransactionOperations.class),  // spring-tx
                 where(org.springframework.core.SpringVersion.class),                        // spring-core, which both need
                 where(org.springframework.beans.factory.BeanFactory.class),                 // spring-beans, which spring-tx needs

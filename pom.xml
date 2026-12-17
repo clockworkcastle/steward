@@ -48,13 +48,7 @@
       <artifactId>spring-web</artifactId>
       <optional>true</optional>
     </dependency>
-    <!-- endpoints (Endpoints, 0.12): expressions in @ForEach, @With, @Cost, @SaveWith, and saving with the fetch in one
-         transaction: only for apps that describe an API as a Spring HTTP service interface -->
-    <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-expression</artifactId>
-      <optional>true</optional>
-    </dependency>
+    <!-- endpoints (Endpoints): saving with the fetch in one transaction: only for apps that describe an API as endpoints -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-tx</artifactId>

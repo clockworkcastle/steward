@@ -1,59 +1,59 @@
 # Changelog
 
-## 0.12.0 (7 December 2026)
+## 0.12.0 (unreleased)
 
-- **Runs left:** a usage level also says how many more runs fit in what's left now (`Level.left`), so a page shows
-  "5 more matches today" without dividing anything itself.
-- **No usage:** a usage level for a run that costs nothing is `NONE` (was `LOW`).
-- **Expected pages:** `@Pages(..., expect = SeasonSaved.class)` names an `ExpectedPages` class that says how many pages
-  a call should take (a season's results already saved: the newest page). Estimates and calls lists count that, then
-  what Steward has learnt, then `atMost` ("up to").
-- **Offers from calls lists:** a plan part with no units, or `?calls=due|all` on an action's confirmation, is
-  priced from the action's own calls list, each call at its own cost. A plan holding calls of their own cost (12
-  competitions at 2 credits) now prices them at that cost, not at the action's per unit (`Actions.confirmationFor`,
-  `Confirmation.Ask`).
-- **Prices:** a calls answer gives each call's cost and adds the due ones up (`amount`, and "24 credits");
-  `actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` say what an action costs from its
-  fields, worded, so a page shows costs without knowing any.
-- **Written calls keep their values:** `endpoints.calls(Api.class, a -> a.odds(null, markets, regions))` gives every
-  call the values written; `forEach(records)` fills parameters by name; `as(BetWindow.class)` lists them as an action,
-  each call at its own cost.
-- **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
-  `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
-  They do all `Action.of(…)` does: `times(units)`, `@UpTo`, `@Importance`, a calls list (`Calls.of(Squads.class, …)`),
-  and a cost from `@CostEach` fields or their own `cost()`. `Action.of(…)` still works.
-- **No code in annotation strings:** endpoint rules name classes the compiler checks (`@ForEach(Leagues.class)`,
-  `@With(…, value = TickedMarkets.class)`, `@Pages(…, until = LastResultsPage.class)`, `@SaveWith(FixtureSaver.class)`,
-  `@CountFrom(UsageShown.class)`); `@Cost(1)` is a number, on a method or the whole interface, times each `@CostEach`
-  parameter's items. An app's own class saves with the fetch through `Endpoints.save(…)`. Endpoints no longer need
-  `spring-expression`; `new Endpoints(steward, rules…)` replaces the map of beans.
-- **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
-  list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
-- **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.
-- **`@Describe` and `CallNames`:** lists of calls in your words ("Premier League · results"), with why one isn't due.
-- **Fixed:** a `long` parameter Steward fills itself was given `0.0` instead of `0`.
-- **Web API** (Spring Boot): balances, usage level, whether to ask before work (one action or a plan) and an
-  action's calls, for an app's pages, under `steward.web.base-path` (default `/allowances`); off with
-  `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `after`), `@With`, `@Pages`,
   `@Cost` (else learnt from the headers), `@StaleAfter`, `@Importance`, `@StepByStep`.
+- **Endpoints from any interface**: an interface marked `@StewardApi("scores-api")`, implemented by the app's own
+  class (calling a vendor SDK, or a wrapped Java HttpClient), has every endpoint feature, read from the same annotations
+  as an HTTP interface: any number of parameters. A call through a guard is counted there, once; `@CountFrom` takes
+  the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresApi.fixtures`).
+  Without Spring Boot, `endpoints.register(ScoresApi.class, impl)` reads the allowance from the mark.
 - **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `@StaleAfter` on the method says when
   it's due again, and an allowance's `fetch` rules (`path`, `stale-after`) override it without a rebuild. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed
   save leaves the call due. Steward never keeps or maps the data.
 - **The `Endpoints` bean:** `read` and `readWithInfo` (fetch first only if due), `evict`, `Endpoints.refetch`,
   `Endpoints.savedOnly`, `stale-if-low`, `StalenessPolicy`; `calls(ScoresApi::fixtures)` as plan work, with
   `forEach(param, items)` and `times(n)`. Outside Spring Boot: `new Endpoints(steward, beans).register(...)`.
-- **Endpoints from any interface**: an interface marked `@StewardApi("scores-api")`, implemented by the app's own
-  class (calling a vendor SDK, or a wrapped Java HttpClient), has every endpoint feature, read from the same annotations
-  as an HTTP interface: any number of parameters. A call through a guard is counted there, once; `@CountFrom` takes
-  the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresApi.fixtures`).
-  Without Spring Boot, `endpoints.register(ScoresApi.class, impl)` reads the allowance from the mark.
+- **No code in annotation strings:** endpoint rules name classes the compiler checks (`@ForEach(Leagues.class)`,
+  `@With(…, value = TickedMarkets.class)`, `@Pages(…, until = LastResultsPage.class)`, `@SaveWith(FixtureSaver.class)`,
+  `@CountFrom(UsageShown.class)`); `@Cost(1)` is a number, on a method or the whole interface, times each `@CostEach`
+  parameter's items. An app's own class saves with the fetch through `Endpoints.save(…)`. Steward no longer needs
+  `spring-expression` at all; `new Endpoints(steward, rules…)` replaces the map of beans.
+- **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
+  `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
+  They do all `Action.of(…)` does: `times(units)`, `@UpTo`, `@Importance`, a calls list (`Calls.of(Squads.class, …)`),
+  and a cost from `@CostEach` fields or their own `cost()`. `Action.of(…)` still works.
+- **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
+  list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
+- **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.
+- **`@Describe` and `CallNames`:** lists of calls in your words ("Premier League · results"), with why one isn't due.
+- **Written calls keep their values:** `endpoints.calls(Api.class, a -> a.odds(null, markets, regions))` gives every
+  call the values written; `forEach(records)` fills parameters by name; `as(BetWindow.class)` lists them as an action,
+  each call at its own cost.
+- **Web API** (Spring Boot): balances, usage level, whether to ask before work (one action or a plan) and an
+  action's calls, for an app's pages, under `steward.web.base-path` (default `/allowances`); off with
+  `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.
+- **Prices:** a calls answer gives each call's cost and adds the due ones up (`amount`, and "24 credits");
+  `actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` say what an action costs from its
+  fields, worded, so a page shows costs without knowing any.
+- **Offers from calls lists:** a plan part with no units, or `?calls=due|all` on an action's confirmation, is
+  priced from the action's own calls list, each call at its own cost. A plan holding calls of their own cost (12
+  competitions at 2 credits) now prices them at that cost, not at the action's per unit (`Actions.confirmationFor`,
+  `Confirmation.Ask`).
+- **Expected pages:** `@Pages(..., expect = SeasonSaved.class)` names an `ExpectedPages` class that says how many pages
+  a call should take (a season's results already saved: the newest page). Estimates and calls lists count that, then
+  what Steward has learnt, then `atMost` ("up to").
+- **No usage:** a usage level for a run that costs nothing is `NONE` (was `LOW`).
+- **Runs left:** a usage level also says how many more runs fit in what's left now (`Level.left`), so a page shows
+  "5 more matches today" without dividing anything itself.
 - **One-off calls**: `steward.call(resource)` with `.cost`, `.importance`, and `.costAtMost` for a cost from the
   response.
-- **`spend` is deprecated** (until 1.0): use `steward.call(resource)`.
 - **Plans:** `due()` and `run()` (the due endpoint calls, made, saved and logged; `after` ones last).
 - **Warnings** for calls through a group's client outside its interface, and for a fresh call made again and again.
+- **`spend` is deprecated** (until 1.0): use `steward.call(resource)`.
+- **Fixed:** a `long` parameter Steward fills itself was given `0.0` instead of `0`.
 - **The docs are about APIs only:** no database, AI agent or other clients, for now.
 
 ## 0.11.0 (7 December 2026)

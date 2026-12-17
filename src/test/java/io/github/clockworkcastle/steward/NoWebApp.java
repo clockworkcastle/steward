@@ -14,7 +14,7 @@ import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /**
  * An app without Spring Boot or Spring's web library, using endpoints the Vendor SDK way, as the docs show it: run by
- * NoWebTest in a class loader that holds Steward, this class, and only spring-expression, spring-tx and what they need.
+ * NoWebTest in a class loader that holds Steward, this class, and only spring-tx and what it needs.
  */
 public final class NoWebApp {
 

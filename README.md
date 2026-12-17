@@ -36,7 +36,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
 - **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
 - **[Calls](#calls)** – the calls behind a cost, which are due now, and in what order.
-- **[Usage Level](#usage-level)** – Low, Medium or High: how many runs of a piece of work the allowance covers.
+- **[Usage Level](#usage-level)** – None, Low, Medium or High: how many runs of a piece of work the allowance covers, and how many more fit now.
 - **[Pooled Allowances](#pooled-allowances)** – one key for everyone: who used what, a ceiling per person, and
   started work keeping what it needs.
 - **[Actual Cost](#actual-cost)** – what calls and runs really cost, learnt from the API's own count.
@@ -461,8 +461,7 @@ In the order `new AllowanceHttpClient(...)` takes them:
 
 <!-- /code-tabs -->
 
-Your app needs Spring's `spring-expression` and `spring-tx` libraries (for the annotations' expressions and saving),
-but not Spring Boot or Spring's web library.
+Your app needs Spring's `spring-tx` library (for saving with the fetch), but not Spring Boot or Spring's web library.
 
 <!-- /tabs -->
 
@@ -2465,7 +2464,7 @@ A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served un
 |---|---|
 | `GET /allowances` | Every allowance's [balance](#balance) |
 | `GET /allowances/{resource}` | One allowance's balance |
-| `GET /allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: Low, Medium or High |
+| `GET /allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: None, Low, Medium or High, how many a period covers and how many more fit now (`left`) |
 | `GET /allowances/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
 | `GET /allowances/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
 | `GET /allowances/actions/{action}/confirmation?calls=due` | The same, priced from the action's own [calls list](#calls): the due calls, each at its own cost (`calls=all`: every call, as from fresh) |
@@ -2598,7 +2597,7 @@ A mistake in how Steward is set up stops the app as it starts, naming what's wro
 | An allowance with no limit or period | `steward.allowances.scores-api` needs a limit and a period (day or month) |
 | A `@StaleAfter` that isn't a duration | ScoresApi.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often |
 | A `stale-after` that isn't a duration | `steward.allowances.scores-api.fetch /fixtures/**`: stale-after is a duration (6h, 30m, 1d) or forever, not often |
-| An endpoint expression naming a missing method | ScoresApi.fixtures: @ForEach values: no method leages() on bean settings |
+| A rule class Steward can't make | ScoresApi.fixtures: names Leagues, which isn't registered with endpoints.use(...) and has no no-argument constructor |
 | A `@ForEach` whose `after` names no method | ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs |
 | Two endpoint methods with one name and number of parameters | ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one) |
 | A `@StaleOn` action whose fields match none of the endpoint's parameters | ScoresApi.fixtures: OrderShipped has no field named like its parameters (league) |
