@@ -191,9 +191,13 @@ public final class Endpoints {
 
     /**
      * Any endpoint, however many parameters, by writing its call on a stand-in: {@code endpoints.calls(OddsEndpoints.class,
-     * o -> o.eventOdds(null, null, null, null))} (the values @ForEach and @With give are placeholders here).
+     * o -> o.eventOdds(null, null, "btts", "skybet"))}. Values written are the same for every call it lists; null (or 0,
+     * false) leaves a parameter to @ForEach, @With or forEach(...).
      */
-    public <A> EndpointCalls calls(Class<A> api, Consumer<A> call) { return new EndpointCalls(this, called(api, call).e(), null, null, 1); }
+    public <A> EndpointCalls calls(Class<A> api, Consumer<A> call) {
+        Called c = called(api, call);
+        return new EndpointCalls(this, c.e(), null, null, 1, EndpointRefs.record(api, call).args());
+    }
     /** A read of the call written, with its values: {@code read(OddsEndpoints.class, o -> o.odds("soccer_epl", "h2h", "skybet", 30), reader)}. */
     public <A, T> T read(Class<A> api, Consumer<A> call, Supplier<T> reader) { Called c = called(api, call); return readNow(c.e(), c.given(), null, reader).value(); }
     public <A> void evict(Class<A> api, Consumer<A> call) { Called c = called(api, call); evict(c.e(), c.given()); }

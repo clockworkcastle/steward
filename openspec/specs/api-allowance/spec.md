@@ -1364,3 +1364,20 @@ Checked by: `TypedActionsTest`
 #### Scenario: Computed cost
 - **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary
 - **THEN** its estimate is 6 calls
+
+### Requirement: Written calls keep their values
+A calls list named by writing a call (`endpoints.calls(Api.class, a -> a.eventOdds(null, null, "btts", "betway"))`)
+SHALL give every call it lists the values written (null, 0 and false leave a parameter to @ForEach, @With or
+`forEach`), and `forEach(records)` SHALL fill parameters from each record's fields by name. A call's label SHALL show
+only the values that differ between its calls. `as(Action.class)` SHALL list them under that action's name, priority
+and "up to", each call at its own cost.
+
+Checked by: `WrittenCallsTest`
+
+#### Scenario: Extra markets for one match
+- **WHEN** `eventOdds(null, null, "btts", "betway")` is listed for `Event("soccer_epl", "e9")`, with `@With` bookmaker skybet on the method
+- **THEN** one call, `eventOdds(soccer_epl, e9, btts, betway)`, 1 credit
+
+#### Scenario: As an action
+- **WHEN** `eventOdds(null, null, "h2h,btts,totals", null)` for 2 games is listed `as(BetWindow.class)` (essential)
+- **THEN** its answer is "bet-window" at essential priority, 2 due, each call 3 credits

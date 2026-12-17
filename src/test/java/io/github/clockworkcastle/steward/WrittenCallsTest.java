@@ -92,4 +92,31 @@ class WrittenCallsTest {
         assertThat(endpoints.calls(Tables::table).calls()).extracting(Calls.Call::label)
                 .containsExactly("Tables.table(PL)", "Tables.table(ELC)");
     }
+
+    record Event(String sport, String event) {
+    }
+
+    @Test
+    void aWrittenCallKeepsTheValuesWrittenAndListsRecords() {
+        EndpointCalls calls = endpoints.calls(Odds.class, o -> o.eventOdds(null, null, "btts", "betway"))
+                .forEach(List.of(new Event("soccer_epl", "e9")));
+        assertThat(calls.due()).singleElement().satisfies(c -> assertThat(c.args())
+                .containsEntry("sport", "soccer_epl").containsEntry("event", "e9")
+                .containsEntry("markets", "btts").containsEntry("bookmaker", "betway"));   // written, over @With
+        assertThat(steward.plan().add(calls).estimate().cost()).as("1 market").isEqualTo(1);
+    }
+
+    @StewardApi("scores-api") @io.github.clockworkcastle.steward.endpoint.Importance(Priority.ESSENTIAL)
+    record BetWindow() implements StewardAction {
+    }
+
+    @Test
+    void listedAsAnActionEachCallAtItsOwnCost() {
+        EndpointCalls calls = endpoints.calls(Odds.class, o -> o.eventOdds(null, null, "h2h,btts,totals", null)).as(BetWindow.class);
+        Calls.Answer a = calls.answer(steward);
+        assertThat(a.action()).isEqualTo("bet-window");
+        assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
+        assertThat(a.due()).as("one per game").isEqualTo(2);
+        assertThat(calls.action().estimatedCost().total(1)).as("3 markets").isEqualTo(3);
+    }
 }

@@ -21,34 +21,70 @@ public final class EndpointCalls implements Calls, FetchWork {
     private final String param;
     private final Collection<?> items;
     private final int times;
+    private final Object[] written;      // a written call's values (null, 0, false: not given): fixed for every call
+    private final Class<? extends StewardAction> as;   // listed as this action (its name, priority, "up to")
 
     EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times) {
+        this(endpoints, e, param, items, times, null, null);
+    }
+
+    EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written) {
+        this(endpoints, e, param, items, times, written, null);
+    }
+
+    private EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written,
+                          Class<? extends StewardAction> as) {
         this.endpoints = endpoints;
         this.e = e;
         this.param = param;
         this.items = items;
         this.times = times;
+        this.written = written;
+        this.as = as;
+    }
+
+    /**
+     * Listed as an action class: its name ("extra-markets"), priority and "up to", each call still at its own cost
+     * ({@code endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, "skybet")).forEach(matches).as(ExtraMarkets.class)}).
+     */
+    public EndpointCalls as(Class<? extends StewardAction> action) {
+        return new EndpointCalls(endpoints, e, param, items, times, written, action);
     }
 
     /** One call per item for this parameter, instead of the endpoint's @ForEach: {@code forEach("eventId", followed)}. */
     public EndpointCalls forEach(String param, Collection<?> items) {
         e.index(param, "forEach");
-        return new EndpointCalls(endpoints, e, param, List.copyOf(items), times);
+        return new EndpointCalls(endpoints, e, param, List.copyOf(items), times, written, as);
     }
+
+    /**
+     * One call per item, each a record whose fields fill the parameters of the same names, instead of the endpoint's
+     * @ForEach: {@code forEach(List.of(new Match("soccer_epl", "e1")))}.
+     */
+    public EndpointCalls forEach(Collection<? extends Record> items) {
+        return new EndpointCalls(endpoints, e, RECORDS, List.copyOf(items), times, written, as);
+    }
+
+    private static final String RECORDS = "\u0000records";   // forEach(items): records fill by name
 
     /** Each call this many times: a bet window's call per game, 3 windows each. */
     public EndpointCalls times(int n) {
         if (n < 0) {
             throw new IllegalArgumentException(e.name + ": times can't be negative (" + n + ")");
         }
-        return new EndpointCalls(endpoints, e, param, items, n);
+        return new EndpointCalls(endpoints, e, param, items, n, written, as);
     }
 
     @Override
     public Action action() {
         List<Object[]> all = args();
         Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
-        Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, first))).at(e.priority());
+        long cost = endpoints.cost(e, first);
+        if (as != null) {                                     // the action's name, priority and "up to"; the call's cost
+            Action named = TypedActions.action(as, cost);
+            return all.isEmpty() && endpoints.atMost(e).isPresent() || e.stepByStep ? named.ranged() : named;
+        }
+        Action a = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
         boolean unknown = all.isEmpty() && endpoints.atMost(e).isPresent();
         boolean pagesGuessed = e.pages() && all.stream().anyMatch(x -> !endpoints.pagesLearnt(e, x));
         return unknown || pagesGuessed || e.stepByStep ? a.ranged() : a;
@@ -118,7 +154,7 @@ public final class EndpointCalls implements Calls, FetchWork {
         }
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < e.params.length; i++) {
-            if (i != e.pageIndex && !e.with.containsKey(i) && e.argMap(a).containsKey(e.params[i])) {
+            if (i != e.pageIndex && !e.with.containsKey(i) && !given(i) && a[i] != null && e.argMap(a).containsKey(e.params[i])) {
                 parts.add(name(e.params[i], a[i]));
             }
         }
@@ -153,7 +189,11 @@ public final class EndpointCalls implements Calls, FetchWork {
     private List<Object[]> args() {
         int index;
         Collection<?> values;
-        if (param != null) {
+        boolean records = RECORDS.equals(param);
+        if (records) {
+            index = -1;
+            values = items;
+        } else if (param != null) {
             index = e.index(param, "forEach");
             values = items;
         } else if (e.forEachFields) {
@@ -170,9 +210,14 @@ public final class EndpointCalls implements Calls, FetchWork {
         for (Object v : values) {
             for (int t = 0; t < times; t++) {
                 Object[] a = endpoints.withs(e);
+                for (int i = 0; written != null && i < written.length; i++) {
+                    if (given(i)) {
+                        a[i] = written[i];
+                    }
+                }
                 if (index >= 0) {
                     a[index] = v;
-                } else if (param == null && e.forEachFields && v != null && v.getClass().isRecord()) {
+                } else if ((records || param == null && e.forEachFields) && v != null && v.getClass().isRecord()) {
                     TypedActions.fields(v).forEach((name, value) -> {   // an item's fields fill the parameters by name
                         for (int i = 0; i < e.params.length; i++) {
                             if (e.params[i].equals(name)) {
@@ -190,5 +235,14 @@ public final class EndpointCalls implements Calls, FetchWork {
             }
         }
         return out;
+    }
+
+    /** Whether the written call gave this parameter a value (null, 0 and false count as not given). */
+    private boolean given(int i) {
+        if (written == null || i >= written.length || written[i] == null) {
+            return false;
+        }
+        Object v = written[i];
+        return !(v instanceof Boolean b && !b) && !(v instanceof Number n && n.doubleValue() == 0);
     }
 }
