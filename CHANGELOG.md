@@ -2,6 +2,7 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **No usage:** a usage level for a run that costs nothing is `NONE` (was `LOW`).
 - **Expected pages:** `@Pages(..., expect = SeasonSaved.class)` names an `ExpectedPages` class that says how many pages
   a call should take (a season's results already saved: the newest page). Estimates and calls lists count that, then
   what Steward has learnt, then `atMost` ("up to").

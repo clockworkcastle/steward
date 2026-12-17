@@ -523,7 +523,7 @@ Checked by: `HoldsTest`
 ### Requirement: Usage level
 Given a run's cost and the app's bands (runs per period: low at or above one number, medium at or above another),
 Steward SHALL answer LOW, MEDIUM or HIGH, how many runs a period's allowance covers, and a line saying so. A run that
-costs nothing SHALL be LOW.
+costs nothing SHALL be NONE.
 
 Checked by: `LevelsTest`
 

@@ -13,8 +13,8 @@ public record Level(Kind kind, long howMany, long each, String text) {
     /** @deprecated use howMany() (until 1.0) */
     @Deprecated public long times() { return howMany; }
 
-    /** Low: plenty of runs; medium; high: few. */
-    public enum Kind { LOW, MEDIUM, HIGH }
+    /** None: it costs nothing; low: plenty of runs; medium; high: few. */
+    public enum Kind { NONE, LOW, MEDIUM, HIGH }
 
     /**
      * The app's lines, in runs per period: {@code lowAtLeast} or more is LOW, {@code mediumAtLeast} or more MEDIUM,

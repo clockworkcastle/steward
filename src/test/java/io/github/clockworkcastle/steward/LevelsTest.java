@@ -40,7 +40,7 @@ class LevelsTest {
 
     @Test
     void aRunThatCostsNothingIsLowAndBandsAreChecked() {
-        assertThat(steward.level("goal-api", 0, Level.Bands.of(10, 5)).kind()).isEqualTo(Level.Kind.LOW);
+        assertThat(steward.level("goal-api", 0, Level.Bands.of(10, 5)).kind()).isEqualTo(Level.Kind.NONE);
         assertThatThrownBy(() -> Level.Bands.of(5, 10)).isInstanceOf(IllegalArgumentException.class);
     }
 
