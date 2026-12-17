@@ -2242,7 +2242,8 @@ steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           /
 <sub>Example: [Football Scores API](#example)</sub>
 
 Any endpoint can also be named by writing its call on a stand-in, which only records which one it is: the only way
-for one with more than three parameters. The values `@ForEach` and `@With` give are placeholders:
+for one with more than three parameters. A value you write is the same for every call it lists; null (or 0, false)
+leaves that parameter to `@ForEach`, `@With` or `forEach`:
 
 ```java
 endpoints.calls(ScoresApi.class, api -> api.odds(null, null, null));                  // any number of parameters
@@ -2250,6 +2251,22 @@ endpoints.read(ScoresApi.class, api -> api.odds("ev-1", markets, regions), () ->
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
+
+To list calls your app works out itself, give them as records whose fields fill the parameters of the same names,
+and name the list after one of your [action classes](#actions), so it reads and prices as that action (each call
+still at its own cost):
+
+```java
+record Upcoming(String event) { }
+
+Calls bettingWindow = endpoints.calls(ScoresApi.class, api -> api.odds(null, List.of("h2h", "totals"), List.of("uk")))
+        .forEach(List.of(new Upcoming("ev-1"), new Upcoming("ev-2")))
+        .as(BetWindow.class);                       // "bet-window", its priority; 2 calls of 2 credits
+```
+
+<sub>Example: [Football Scores API](#example)</sub>
+
+A call's label shows only what differs between its calls ("ev-1", "ev-2"), in your words with `CallNames`.
 
 ### When It's Due
 

@@ -2,6 +2,9 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Written calls keep their values:** `endpoints.calls(Api.class, a -> a.odds(null, markets, regions))` gives every
+  call the values written; `forEach(records)` fills parameters by name; `as(BetWindow.class)` lists them as an action,
+  each call at its own cost.
 - **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
   `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
   They do all `Action.of(…)` does: `times(units)`, `@UpTo`, `@Importance`, a calls list (`Calls.of(Squads.class, …)`),
