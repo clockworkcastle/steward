@@ -523,9 +523,13 @@ Checked by: `HoldsTest`
 ### Requirement: Usage level
 Given a run's cost and the app's bands (runs per period: low at or above one number, medium at or above another),
 Steward SHALL answer LOW, MEDIUM or HIGH, how many runs a period's allowance covers, and a line saying so. A run that
-costs nothing SHALL be NONE.
+costs nothing SHALL be NONE. It SHALL also say how many more runs fit in what's left now, its reserve kept.
 
 Checked by: `LevelsTest`
+
+#### Scenario: Left now
+- **WHEN** GOAL API has 950 of 1,000 left today and a followed match costs 180
+- **THEN** the level says 5 a day and 5 more now; with 300 left, 1 more
 
 #### Scenario: High
 - **WHEN** The Odds API gives 500 credits a month, a followed match costs 23, and the bands are 60 and 25

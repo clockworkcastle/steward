@@ -7,8 +7,14 @@ package io.github.clockworkcastle.steward;
  * @param howMany how many runs a period's allowance covers (Long.MAX_VALUE: it costs nothing)
  * @param each  what one run costs
  * @param text  e.g. "about 21 a month at 23 credits each"
+ * @param left  how many more runs fit in what's left now, the reserve kept (Long.MAX_VALUE: it costs nothing)
  */
-public record Level(Kind kind, long howMany, long each, String text) {
+public record Level(Kind kind, long howMany, long each, String text, long left) {
+
+    /** Without what's left now (0). */
+    public Level(Kind kind, long howMany, long each, String text) {
+        this(kind, howMany, each, text, 0);
+    }
 
     /** @deprecated use howMany() (until 1.0) */
     @Deprecated public long times() { return howMany; }

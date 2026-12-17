@@ -39,6 +39,17 @@ class LevelsTest {
     }
 
     @Test
+    void itSaysHowManyMoreFitInWhatsLeftNow() {
+        steward.said("goal-api", 950L, 1000L, null);   // 50 spent today
+        Level l = steward.level("goal-api", 180, Level.Bands.of(10, 5));
+        assertThat(l.howMany()).as("a whole day's 1,000").isEqualTo(5);
+        assertThat(l.left()).as("950 left: 5 more").isEqualTo(5);
+        steward.said("goal-api", 300L, 1000L, null);
+        assertThat(steward.level("goal-api", 180, Level.Bands.of(10, 5)).left()).as("300 left").isEqualTo(1);
+        assertThat(steward.level("goal-api", 0, Level.Bands.of(10, 5)).left()).as("costs nothing").isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
     void aRunThatCostsNothingIsLowAndBandsAreChecked() {
         assertThat(steward.level("goal-api", 0, Level.Bands.of(10, 5)).kind()).isEqualTo(Level.Kind.NONE);
         assertThatThrownBy(() -> Level.Bands.of(5, 10)).isInstanceOf(IllegalArgumentException.class);

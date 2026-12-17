@@ -27,13 +27,13 @@ final class Levels {
         long allowance = person ? a.perUser().limit() : steward.balance(resource).limit();
         Allowance.Period period = person ? a.perUser().period() : a.period();
         if (each <= 0) {
-            return new Level(Level.Kind.NONE, Long.MAX_VALUE, 0, "costs nothing");
+            return new Level(Level.Kind.NONE, Long.MAX_VALUE, 0, "costs nothing", Long.MAX_VALUE);
         }
         long times = allowance / each;
         Level.Kind kind = times >= bands.lowAtLeast() ? Level.Kind.LOW : times >= bands.mediumAtLeast() ? Level.Kind.MEDIUM
                 : Level.Kind.HIGH;
         return new Level(kind, times, each, "about " + times + (period == Allowance.Period.DAY ? " a day" : " a month")
-                + " at " + Units.of(each, a.unit()) + " each");
+                + " at " + Units.of(each, a.unit()) + " each", Math.max(0, steward.available(resource, Priority.NORMAL)) / each);
     }
 
     /** When the period started, from its reset. */
