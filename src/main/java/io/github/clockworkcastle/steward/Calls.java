@@ -23,13 +23,18 @@ public non-sealed interface Calls extends Work {
     /**
      * One call, in the app's words: what it is ("Oxford United · squad"), what it's for, a group to show it under (a
      * competition, a day; null: none), whether it's due now, and, when it isn't, why not ("saved after their last
-     * game"; null: not said).
+     * game"; null: not said), and what it costs (null: the action's cost per unit).
      */
-    record Call(String label, String why, String group, boolean due, String notDueBecause) {
+    record Call(String label, String why, String group, boolean due, String notDueBecause, Long cost) {
+
+        /** A call at the action's cost per unit. */
+        public Call(String label, String why, String group, boolean due, String notDueBecause) {
+            this(label, why, group, due, notDueBecause, null);
+        }
 
         /** A call with no reason given for not being due. */
         public Call(String label, String why, String group, boolean due) {
-            this(label, why, group, due, null);
+            this(label, why, group, due, null, null);
         }
     }
 
@@ -48,14 +53,15 @@ public non-sealed interface Calls extends Work {
 
     /**
      * The answer: the API, the action's name, priority and unit, how many calls are due of how many, the due ones' cost
-     * line ("2 calls", "up to 2 calls" for an "up to" action) and each call, the due ones numbered from 1 in order.
+     * line ("24 credits", "up to 2 calls" for an "up to" action) and as a number, and each call with its own cost, the
+     * due ones numbered from 1 in order.
      */
-    record Answer(String api, String action, Priority priority, String unit, int due, int total, String cost,
+    record Answer(String api, String action, Priority priority, String unit, int due, int total, String cost, long amount,
                   List<Item> calls) {
     }
 
-    /** One call in the answer: {@code order} is its place among the due ones (null: not due). */
-    record Item(Integer order, String label, String why, String group, boolean due, String notDueBecause) {
+    /** One call in the answer: {@code order} is its place among the due ones (null: not due), and what it costs. */
+    record Item(Integer order, String label, String why, String group, boolean due, String notDueBecause, long cost) {
     }
 
     /** As a job: the action, as many times as calls are due now. */
@@ -70,12 +76,19 @@ public non-sealed interface Calls extends Work {
         String unit = steward.balance(a.resource()).unit();
         List<Item> items = new ArrayList<>();
         int due = 0;
+        long own = 0;
+        boolean priced = false;                                       // a call says its own cost
         for (Call c : calls()) {
+            long each = c.cost() != null ? c.cost() : a.estimatedCost().total(1);
+            priced |= c.cost() != null;
+            if (c.due()) {
+                own += each;
+            }
             items.add(new Item(c.due() ? ++due : null, c.label(), c.why(), c.group(), c.due(),
-                    c.due() ? null : c.notDueBecause()));
+                    c.due() ? null : c.notDueBecause(), each));
         }
-        long cost = a.estimatedCost().total(due);
+        long cost = priced ? own : a.estimatedCost().total(due);
         String line = (a.upTo() && cost > 0 ? "up to " : "") + Units.of(cost, unit);
-        return new Answer(a.resource(), a.name(), a.priority(), unit, due, items.size(), line, List.copyOf(items));
+        return new Answer(a.resource(), a.name(), a.priority(), unit, due, items.size(), line, cost, List.copyOf(items));
     }
 }

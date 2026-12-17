@@ -131,4 +131,15 @@ class StewardWebControllerTest {
         mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("live-refresh needs league"));
     }
+
+    @Test
+    void anActionsPriceFromItsFields() throws Exception {
+        StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
+                List.of(OnActionsApi.LiveRefresh.class)));
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
+        mvc.perform(get("/allowances/actions/live-refresh/price?game=42&league=PL&units=3")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cost").value(6)).andExpect(jsonPath("$.text").value("6 calls"));
+        mvc.perform(get("/allowances/actions/live-refresh/price?game=42")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("live-refresh needs league"));
+    }
 }

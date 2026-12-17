@@ -64,6 +64,16 @@ public class StewardWebController {
         return actions.confirmation(action, units, settings);
     }
 
+    /** What an action costs, worded: an action class from its fields as query parameters, times units (default 1). */
+    @GetMapping("/actions/{action}/price")
+    public Actions.Price price(@PathVariable String action, @RequestParam(defaultValue = "1") long units,
+                               org.springframework.web.context.request.WebRequest request) {
+        Map<String, String> fields = new java.util.HashMap<>();
+        request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
+        fields.remove("units");
+        return actions.price(action, units, fields);
+    }
+
     @PostMapping("/confirmation")
     public Confirmation confirmation(@RequestBody List<Confirmation.Part> parts) { return actions.confirmation(parts); }
 

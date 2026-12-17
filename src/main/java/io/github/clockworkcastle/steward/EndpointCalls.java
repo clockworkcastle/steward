@@ -79,6 +79,9 @@ public final class EndpointCalls implements Calls, FetchWork {
     public Action action() {
         List<Object[]> all = args();
         Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
+        if (as != null && all.isEmpty()) {
+            return TypedActions.action(as);                  // nothing listed: the action as declared
+        }
         long cost = endpoints.cost(e, first);
         if (as != null) {                                     // the action's name, priority and "up to"; the call's cost
             Action named = TypedActions.action(as, cost);
@@ -106,9 +109,10 @@ public final class EndpointCalls implements Calls, FetchWork {
         for (Object[] a : all) {
             Endpoints.State s = endpoints.state(e, a, null);
             long pages = endpoints.pages(e, a);
+            long cost = endpoints.cost(e, a);
             for (long p = 1; p <= pages; p++) {
                 out.add(new Call(label(a) + (pages > 1 ? " page " + p : ""), e.why.isBlank() ? null : e.why, group(a),
-                        s.due(), s.due() ? null : e.notDue.isBlank() ? s.why() : e.notDue));
+                        s.due(), s.due() ? null : e.notDue.isBlank() ? s.why() : e.notDue, cost));
             }
         }
         return out;

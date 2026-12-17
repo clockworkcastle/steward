@@ -214,16 +214,16 @@ public final class Plan {
             Calls.Answer a;
             if (e.calls() != null) {
                 List<Calls.Call> calls = !all ? e.calls() : e.calls().stream()
-                        .map(c -> new Calls.Call(c.label(), c.why(), c.group(), true)).toList();
+                        .map(c -> new Calls.Call(c.label(), c.why(), c.group(), true, null, c.cost())).toList();
                 a = Calls.of(e.action(), () -> calls).answer(steward);
             } else {
                 Action x = e.action();
                 long n = all ? e.all() : e.due();
                 a = new Calls.Answer(x.resource(), x.name(), x.priority(), steward.balance(x.resource()).unit(), (int) n, (int) n,
-                        estimates.amount(x, n, e.settings()), List.of());
+                        estimates.amount(x, n, e.settings()), x.estimatedCost().total(n), List.of());
             }
             out.add(e.afterTheReset() ? new Calls.Answer(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(),
-                    a.cost() + " after the reset", a.calls()) : a);
+                    a.cost() + " after the reset", a.amount(), a.calls()) : a);
         }
         return out;
     }

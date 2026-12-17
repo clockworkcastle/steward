@@ -2,6 +2,9 @@
 
 ## 0.12.0 (7 December 2026)
 
+- **Prices:** a calls answer gives each call's cost and adds the due ones up (`amount`, and "24 credits");
+  `actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` say what an action costs from its
+  fields, worded, so a page shows costs without knowing any.
 - **Written calls keep their values:** `endpoints.calls(Api.class, a -> a.odds(null, markets, regions))` gives every
   call the values written; `forEach(records)` fills parameters by name; `as(BetWindow.class)` lists them as an action,
   each call at its own cost.

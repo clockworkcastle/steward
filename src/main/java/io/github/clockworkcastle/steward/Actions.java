@@ -50,9 +50,9 @@ public final class Actions {
             if (a.classes.putIfAbsent(name, c) != null) {
                 throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
             }
-            if (TypedActions.costed(c)) {                    // by name with units too, like a declared action
+            if (TypedActions.costed(c)) {                    // by name with units too, like a declared action: as the class says
                 Action own = TypedActions.action(c);
-                Action known = a.actions.putIfAbsent(name, own);
+                Action known = a.actions.put(name, own);
                 if (known != null && !known.resource().equals(own.resource())) {
                     throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
                 }
@@ -84,6 +84,32 @@ public final class Actions {
             throw new IllegalArgumentException("No action class named \"" + action + "\"");
         }
         return confirmation(TypedActions.build(c, fields));
+    }
+
+    /**
+     * What an action costs, worded, for these units (default 1): an action class built from its fields as text
+     * ({@code price("extra-markets", 1, Map.of("markets", "btts,totals"))}: "2 credits"), else a declared action's cost.
+     * No calls, nothing held.
+     */
+    public Price price(String action, long units, Map<String, String> fields) {
+        checked(units);
+        Class<? extends StewardAction> c = classes.get(action);
+        Action a;
+        long cost;
+        if (c != null) {
+            StewardAction built = TypedActions.build(c, fields);
+            a = TypedActions.action(c, built.cost());
+            cost = built.cost() * units;
+        } else {
+            a = action(action);
+            cost = a.estimatedCost().total(units);
+        }
+        String unit = steward.balance(a.resource()).unit();
+        return new Price(cost, unit, (a.upTo() && cost > 0 ? "up to " : "") + Units.of(cost, unit));
+    }
+
+    /** What an action costs: the number, its unit ("credits") and in words ("2 credits"). */
+    public record Price(long cost, String unit, String text) {
     }
 
     /** The actions, by name, in the order given. */

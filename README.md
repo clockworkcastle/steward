@@ -2268,6 +2268,10 @@ Calls bettingWindow = endpoints.calls(ScoresApi.class, api -> api.odds(null, Lis
 
 A call's label shows only what differs between its calls ("ev-1", "ev-2"), in your words with `CallNames`.
 
+Each call in a calls answer carries its own cost (an endpoint's, from `@Cost` and `@CostEach`), and the answer's total
+adds the due ones up: a list of 12 calls at 2 credits reads "24 credits". A plain `Calls.Call` costs the action's cost
+per unit, unless you give it its own (its last argument).
+
 ### When It's Due
 
 A call is due when it's never been fetched, when its data has gone stale, or when its `has` check says the data is gone.
@@ -2465,6 +2469,7 @@ A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served un
 | `GET /allowances/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
 | `POST /allowances/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]` |
 | `GET /allowances/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
+| `GET /allowances/actions/{action}/price?units=&{fields}` | What an action costs, worded ("2 credits"): an [action class](#actions) from its fields, such as `extra-markets?markets=btts,totals`; no calls |
 
 Actions are found by name from your `Action` and `Calls` beans, and action classes in your app's packages by their
 kebab-case name, so each needs its own name; two with one name stop the start. A missing field is a 400 naming it. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
