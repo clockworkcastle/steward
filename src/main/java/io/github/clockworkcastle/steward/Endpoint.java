@@ -22,6 +22,7 @@ import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.Remaining;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Saver;
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
@@ -55,16 +56,16 @@ final class Endpoint {
     final String after;
     final Long fixedCost;            // @Cost on the method, else on the interface (null: learnt)
     final int[] costEach;            // @CostEach parameters
-    final Duration staleAfter;         // @StaleAfter (null: none)
+    final Duration staleAfter;         // @Stale(after) (null: none)
     final Class<? extends Values> values;
     @SuppressWarnings("rawtypes") final Class<? extends LastPage> until;
     @SuppressWarnings("rawtypes") final Class<? extends ExpectedPages> expect;   // null: none
     @SuppressWarnings("rawtypes") final Class<? extends Saver> save;
     @SuppressWarnings("rawtypes") final Class<? extends Remaining> countFrom;
-    final int forEachIndex, pageIndex, pagesAtMost;
+    final int forEachIndex, pageIndex, pagesAtMost, pageSize;
     final boolean forEachFields;     // @ForEach with no param: a record's fields fill the parameters by name, a plain value forEachIndex
     final Map<Integer, Class<? extends Value>> with = new LinkedHashMap<>();
-    final List<Listen> listens = new ArrayList<>();             // @StaleOn
+    final List<Listen> listens = new ArrayList<>();             // @Stale(on)
     final String what, why, group, notDue;                      // @Describe ("": not said)
 
     /** An action this endpoint goes stale on, and whether it's then fetched straight away. */
@@ -92,6 +93,7 @@ final class Endpoint {
         Pages pages = method.getAnnotation(Pages.class);
         this.pageIndex = pages != null ? index(pages.param(), "@Pages") : -1;
         this.pagesAtMost = pages != null ? Math.max(1, pages.atMost()) : 1;
+        this.pageSize = pages != null ? pages.size() : 0;
         this.until = pages != null ? pages.until() : null;
         this.expect = pages != null && pages.expect() != ExpectedPages.None.class
                 ? pages.expect() : null;
@@ -103,14 +105,24 @@ final class Endpoint {
         Cost c = method.isAnnotationPresent(Cost.class) ? method.getAnnotation(Cost.class) : api.getAnnotation(Cost.class);
         this.costEach = IntStream.range(0, ps.length).filter(i -> ps[i].isAnnotationPresent(CostEach.class)).toArray();
         this.fixedCost = c != null ? Long.valueOf(c.value()) : costEach.length > 0 ? Long.valueOf(1) : null;
+        Stale stale = method.getAnnotation(Stale.class);
         StaleAfter f = method.getAnnotation(StaleAfter.class);
-        this.staleAfter = f != null ? duration(f.value()) : null;
+        StaleOn on = method.getAnnotation(StaleOn.class);
+        if (stale != null && (f != null || on != null)) {
+            throw new IllegalStateException(name + ": has @Stale and " + (f != null ? "@StaleAfter" : "@StaleOn")
+                    + ": keep @Stale only (@Stale(after = ..., on = ...))");
+        }
+        this.staleAfter = stale != null && !stale.after().isBlank() ? duration(stale.after(), "@Stale(after)")
+                : f != null ? duration(f.value(), "@StaleAfter") : null;
         SaveWith s = method.getAnnotation(SaveWith.class);
         this.save = s != null ? s.value() : null;
         CountFrom cf = method.getAnnotation(CountFrom.class);
         this.countFrom = cf != null ? cf.value() : null;
-        StaleOn on = method.getAnnotation(StaleOn.class);
-        if (on != null) {
+        if (stale != null) {
+            for (Class<? extends StewardAction> a : stale.on()) {
+                listens.add(new Listen(a, stale.now()));
+            }
+        } else if (on != null) {
             for (Class<? extends StewardAction> a : on.value()) {
                 listens.add(new Listen(a, on.now()));
             }
@@ -200,11 +212,11 @@ final class Endpoint {
     }
 
     /**
-     * A @StaleAfter value: "forever", ISO-8601 ("PT6H"), or a number and a unit (ms, s, m, h, d), as in application.yaml.
+     * A @Stale(after) value: "forever", ISO-8601 ("PT6H"), or a number and a unit (ms, s, m, h, d), as in application.yaml.
      * Our own, as Spring's DurationFormatterUtils needs spring-context, which endpoints don't otherwise (switch to it if
      * they ever do).
      */
-    private Duration duration(String text) {
+    private Duration duration(String text, String mark) {
         String t = text.trim().toLowerCase(Locale.ROOT);
         try {
             if (t.equals("forever")) {
@@ -227,7 +239,7 @@ final class Endpoint {
         } catch (RuntimeException ignored) {
             // falls through to the message below
         }
-        throw new IllegalStateException(name + ": @StaleAfter is a duration (6h, 30m, 1d) or forever, not " + text);
+        throw new IllegalStateException(name + ": " + mark + " is a duration (6h, 30m, 1d) or forever, not " + text);
     }
 
     /** A parameter's index by name, or the start stops. */

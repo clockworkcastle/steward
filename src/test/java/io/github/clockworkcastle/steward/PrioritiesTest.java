@@ -75,9 +75,9 @@ class PrioritiesTest {
         Steward s = at(TEN_AM);
         s.said("scores-api", 320L, null, null);
         assertThat(Steward.priority()).isEqualTo(Priority.NORMAL);
-        assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL, () -> s.call("scores-api").cost(25).run(() -> "cached")))
+        assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL, () -> s.spend("scores-api").cost(25).run(() -> "cached")))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(Steward.at(Priority.ESSENTIAL, () -> s.call("scores-api").cost(25).run(() -> "now"))).isEqualTo("now");
+        assertThat(Steward.at(Priority.ESSENTIAL, () -> s.spend("scores-api").cost(25).run(() -> "now"))).isEqualTo("now");
     }
 
     @Test

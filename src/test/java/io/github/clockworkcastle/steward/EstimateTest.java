@@ -47,7 +47,7 @@ class EstimateTest {
     @Test
     void itsLikelyAndMostAreWhatRunsHaveTaught() {
         for (long cost : new long[] {2, 3, 3}) {
-            steward.run(new LiveRefresh().times(1, "every 2 min"), () -> steward.call("scores-api").cost(cost).run(() -> "ok"));
+            steward.run(new LiveRefresh().times(1, "every 2 min"), () -> steward.spend("scores-api").cost(cost).run(() -> "ok"));
         }
         Estimate e = steward.estimate(new LiveRefresh().times(1, "every 2 min"));
         ActionInfo a = new LiveRefresh().job().action();

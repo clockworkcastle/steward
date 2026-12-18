@@ -1,0 +1,88 @@
+package io.github.clockworkcastle.steward;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.function.Supplier;
+
+/**
+ * One call of an endpoint, with its values: {@code endpoints.call(ScoresApi::squad, 64)}. Ask it whether it's due,
+ * fetch it if it is, or read your saved data after fetching it first when needed. It holds no state of its own, so
+ * make one wherever you need it.
+ * <pre>
+ * endpoints.call(ScoresApi::squad, 64).fetchIfDue();                        // true: it was due, and is fetched and saved
+ * endpoints.call(ScoresApi::fixtures, "PL").read(() -&gt; fixtures.findByLeague("PL"));
+ * endpoints.call(ScoresApi::squad, 65).due();                               // due: never fetched
+ * </pre>
+ */
+public final class EndpointCall {
+
+    /** Whether the call is due, how old what was saved is (null: never fetched), and why, in words ("never fetched"). */
+    public record Due(boolean due, Duration age, String why) {
+        @Override
+        public String toString() {
+            return (due ? "due: " : "not due: ") + why;
+        }
+    }
+
+    private final StewardEndpoints endpoints;
+    private final Endpoint endpoint;
+    private final Object[] given;
+
+    EndpointCall(StewardEndpoints endpoints, Endpoint endpoint, Object[] given) {
+        this.endpoints = endpoints;
+        this.endpoint = endpoint;
+        this.given = given;
+    }
+
+    /**
+     * Fetches, saves and logs the call if it's due; true if it did. Not due, or inside {@link StewardEndpoints#savedOnly}:
+     * false, with no call. Due but the allowance can't take it: {@link Steward.Refused}.
+     */
+    public boolean fetchIfDue() {
+        Object[] args = endpoints.full(endpoint, given);
+        if (Fetches.SAVED_ONLY.isBound() || !endpoints.state(endpoint, args, null).due()) {
+            return false;
+        }
+        endpoints.fetch(endpoint, args);
+        return true;
+    }
+
+    /** Your data, after fetching the call first if it's due: {@code read(() -> fixtures.findByLeague("PL"))}. */
+    public <T> T read(Supplier<T> reader) {
+        return endpoints.readNow(endpoint, given, null, reader).value();
+    }
+
+    /** The same, stale after this long this time (a match day: 10 minutes). */
+    public <T> T read(Duration staleAfter, Supplier<T> reader) {
+        return endpoints.readNow(endpoint, given, staleAfter, reader).value();
+    }
+
+    /** The same, with how old it is and whether it fetched or is stale: "updated 2 hours ago". */
+    public <T> StewardEndpoints.Read<T> readWithInfo(Supplier<T> reader) {
+        return endpoints.readNow(endpoint, given, null, reader);
+    }
+
+    /** Whether it's due now, and why ("never fetched", "fetched 8 days ago", "GameFinished since it was fetched"). */
+    public Due due() {
+        StewardEndpoints.State s = endpoints.state(endpoint, endpoints.full(endpoint, given), null);
+        return new Due(s.due(), s.age(), s.why());
+    }
+
+    /** Due now: the next read or plan fetches it (you know the data changed). */
+    public void evict() {
+        endpoints.evict(endpoint, given);
+    }
+
+    /**
+     * When it was fetched before Steward knew of it (your app's own markers): noted only if Steward has no fetch for it
+     * yet, so moving an app onto endpoints doesn't fetch everything again. Makes no call.
+     */
+    public void fetchedBefore(Instant at) {
+        endpoints.fetchedBefore(endpoint, given, at);
+    }
+
+    @Override
+    public String toString() {
+        return endpoint.name + endpoint.argMap(endpoints.full(endpoint, given));
+    }
+}

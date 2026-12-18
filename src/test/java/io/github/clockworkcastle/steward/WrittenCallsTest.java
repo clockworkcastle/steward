@@ -59,7 +59,7 @@ class WrittenCallsTest {
                 .containsExactly("Odds.eventOdds(soccer_epl, e1, h2h,totals, skybet)", "Odds.eventOdds(soccer_efl_champ, e2, h2h,totals, skybet)");
         assertThat(steward.plan().add(calls).estimate().cost()).as("2 games, 2 markets each").isEqualTo(4);
 
-        endpoints.read(Odds.class, o -> o.eventOdds("soccer_epl", "e1", null, null), () -> "saved");
+        endpoints.call(Odds.class, o -> o.eventOdds("soccer_epl", "e1", null, null)).read(() -> "saved");
         assertThat(made).containsExactly("soccer_epl e1 h2h,totals skybet");          // @With filled what was left out
     }
 

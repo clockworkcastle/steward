@@ -102,7 +102,7 @@ final class EndpointRules {
 
     /** Start-up: each field of an arguments record names a parameter. */
     static void checkArgs(Endpoint e, Class<?> record, String where) {
-        if (!record.isRecord()) {
+        if (!record.isRecord() || record == StewardEndpoints.Call.class) {
             return;
         }
         for (RecordComponent rc : record.getRecordComponents()) {
@@ -115,6 +115,9 @@ final class EndpointRules {
 
     /** The arguments record a rule takes, filled from the call's arguments by name (null for Void). */
     static Object args(Endpoint e, Class<?> record, Object[] args) {
+        if (record == StewardEndpoints.Call.class) {
+            return new StewardEndpoints.Call(e.name, e.argMap(args));
+        }
         if (!record.isRecord()) {
             return null;
         }
@@ -143,6 +146,9 @@ final class EndpointRules {
         List<Class<?>> named = new ArrayList<>(e.with.values());
         if (e.values != null) {
             named.add(e.values);
+        }
+        if (e.until == LastPage.WhenShort.class && e.pageSize <= 0) {
+            throw new IllegalStateException(e.name + ": @Pages until LastPage.WhenShort needs size: how many items a full page holds");
         }
         if (e.until != null) {
             named.add(e.until);
@@ -183,6 +189,9 @@ final class EndpointRules {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     boolean last(Endpoint e, Object[] args, Object response) {
+        if (e.until == LastPage.WhenShort.class) {
+            return LastPage.items(response) < e.pageSize;
+        }
         LastPage until = get(e.until);
         return until.last(response, EndpointRules.args(e, EndpointRules.typeArg(e.until, LastPage.class, 1), args));
     }

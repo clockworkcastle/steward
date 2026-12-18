@@ -73,7 +73,7 @@ class ActionsTest {
 
         Steward.Ran<Object> ran = steward.run(new Job(FEED, 10, "every 2 min"), () -> {
             for (int call = 0; call < 10; call++) {
-                steward.call("scores-api").cost(1).run(() -> "ok");
+                steward.spend("scores-api").cost(1).run(() -> "ok");
             }
             return null;
         });

@@ -36,7 +36,7 @@ class HoldsTest {
         AtomicReference<Long> available = new AtomicReference<>();
         AtomicReference<Estimate> second = new AtomicReference<>();
         steward.run(new Job(GAME, 100, null), () -> {
-            steward.call("odds-api").cost(20).run(() -> "HT");
+            steward.spend("odds-api").cost(20).run(() -> "HT");
             try {
                 available.set(meanwhile(() -> steward.available("odds-api", Priority.NORMAL)));
                 second.set(meanwhile(() -> steward.plan().add(new Job(GAME, 100, null)).estimate()));
@@ -44,7 +44,7 @@ class HoldsTest {
                 throw new IllegalStateException(e);
             }
             assertThat(steward.available("odds-api", Priority.NORMAL)).as("the game itself can spend its hold").isEqualTo(80);
-            steward.call("odds-api").cost(60).run(() -> "60, 80");
+            steward.spend("odds-api").cost(60).run(() -> "60, 80");
             return null;
         });
         assertThat(available.get()).as("game 1 holds its 80 still to come").isZero();

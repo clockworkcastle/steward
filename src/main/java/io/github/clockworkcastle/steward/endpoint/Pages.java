@@ -25,4 +25,7 @@ public @interface Pages {
     /** The class that says how many pages a call is expected to take (default: none; learnt, else atMost). */
     @SuppressWarnings("rawtypes")
     Class<? extends ExpectedPages> expect() default ExpectedPages.None.class;
+
+    /** How many items a full page holds, for {@link LastPage.WhenShort} (0: not said). */
+    int size() default 0;
 }

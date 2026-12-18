@@ -19,14 +19,14 @@ Checked by: `CallHandleTest`
 The handle's `read`, `readWithInfo`, `evict` and `fetchedBefore` SHALL do what the endpoint-wide `read`,
 `readWithInfo`, `evict` and `fetched` do; those SHALL still work in 0.14, deprecated.
 
-Checked by: `CallHandleTest`
+Checked by: `CallHandleTest`, `DeprecatedNamesTest`
 
 #### Scenario: Same answer either way
 - **WHEN** PL isn't due and `call(ScoresApi::fixtures, "PL").read(reader)` and the deprecated `read(ScoresApi::fixtures, "PL", reader)` both run
 - **THEN** both return the reader's result and neither makes a call
 
 ### Requirement: Rules given the call
-A rule class (`LastPage`, `ExpectedPages`, `Saver`, `Values`) SHALL be able to take the call (`StewardEndpoints.Call`)
+A rule class (`LastPage`, `ExpectedPages`, `Saver`) SHALL be able to take the call (`StewardEndpoints.Call`)
 in place of an arguments record, its values read by parameter name; a record SHALL still work. Steward SHALL provide
 `LastPage.WhenEmpty` (the page has no items) and `LastPage.WhenShort` (fewer items than a full page, the size from
 `@Pages(size)`), finding the items as the response itself when it's a list, else its first list field.
@@ -42,8 +42,8 @@ Checked by: `PageRulesTest`
 - **THEN** pages 1, 2 and 3 are called, and page 4 isn't
 
 ### Requirement: A Steward for tests
-`Steward.forTests(allowances)` SHALL be a Steward kept in memory that has heard each API's count (its full limit, or
-the given remaining), so optional work runs as it would in a running app.
+`Steward.forTests(allowances)` SHALL be a Steward kept in memory that has heard each API's count (all of its limit
+left), so optional work runs as it would in a running app.
 
 Checked by: `ForTestsTest`
 
@@ -80,7 +80,7 @@ is known only from its response SHALL be checked at its most and counted at what
 SHALL spend nothing. It SHALL be made with `steward.spend(resource)`; `steward.call(resource)` SHALL do the same in
 0.14, deprecated.
 
-Checked by: `HandCallsTest`
+Checked by: `HandCallsTest`, `DeprecatedNamesTest`
 
 #### Scenario: Plain
 - **WHEN** `steward.spend("scores-api").run(() -> sdk.fixtures("PL"))` runs with 902 left

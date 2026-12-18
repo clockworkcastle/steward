@@ -23,7 +23,7 @@ class ForecastTest {
     @Test
     void headingForEmpty() {
         Steward s = steward(StewardAllowance.Period.MONTH);
-        s.call("scores-api").cost(600).run(() -> "ok");
+        s.spend("scores-api").cost(600).run(() -> "ok");
         Forecast f = s.forecast("scores-api");
         assertThat(f.runsOutAt()).isEqualTo(Instant.parse("2026-11-17T16:00:00Z"));
         assertThat(f.projected()).isEqualTo(1800);
@@ -35,7 +35,7 @@ class ForecastTest {
     @Test
     void lasting() {
         Steward s = steward(StewardAllowance.Period.MONTH);
-        s.call("scores-api").cost(200).run(() -> "ok");
+        s.spend("scores-api").cost(200).run(() -> "ok");
         assertThat(s.forecast("scores-api").runsOutAt()).isNull();
         assertThat(s.forecast("scores-api").projected()).isEqualTo(600);
         assertThat(warnings(s)).noneMatch(w -> w.startsWith("At this rate"));
@@ -45,7 +45,7 @@ class ForecastTest {
     void tooEarlyToTell() {
         clock.now = Instant.parse("2026-11-02T00:00:00Z");            // a day of 30
         Steward s = steward(StewardAllowance.Period.MONTH);
-        s.call("scores-api").cost(600).run(() -> "ok");
+        s.spend("scores-api").cost(600).run(() -> "ok");
         assertThat(s.forecast("scores-api").runsOutAt()).isNull();
     }
 
@@ -53,7 +53,7 @@ class ForecastTest {
     void aDailyAllowanceSaysTheTime() {
         clock.now = Instant.parse("2026-11-11T10:00:00Z");
         Steward s = steward(StewardAllowance.Period.DAY);
-        s.call("scores-api").cost(600).run(() -> "ok");
+        s.spend("scores-api").cost(600).run(() -> "ok");
         assertThat(warnings(s)).contains("At this rate it runs out around 16:40, 7 hours before it resets.");
     }
 }

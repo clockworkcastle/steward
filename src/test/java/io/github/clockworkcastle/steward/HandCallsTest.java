@@ -77,38 +77,38 @@ class HandCallsTest {
 
     @Test
     void aPlainCall() {
-        steward.call("scores-api").run(() -> sdk.fixtures("PL"));
+        steward.spend("scores-api").run(() -> sdk.fixtures("PL"));
         assertThat(sdk.calls).hasValue(1);
         assertThat(left()).isEqualTo(901);
     }
 
     @Test
     void aCallThatThrowsSpendsNothing() {
-        assertThatThrownBy(() -> steward.call("scores-api").run(() -> { throw new IllegalStateException("down"); }))
+        assertThatThrownBy(() -> steward.spend("scores-api").run(() -> { throw new IllegalStateException("down"); }))
                 .hasMessage("down");
         assertThat(left()).isEqualTo(902);
     }
 
     @Test
     void nothingForAnEmptyOne() {
-        steward.call("scores-api").costAtMost(100).run(List::of, (List<String> r) -> r.isEmpty() ? 0 : 1);
+        steward.spend("scores-api").costAtMost(100).run(List::of, (List<String> r) -> r.isEmpty() ? 0 : 1);
         assertThat(left()).as("checked at 100, counted at 0").isEqualTo(902);
         steward.spent("scores-api", 802);                                  // 100 left, 50 of them the reserve
-        assertThatThrownBy(() -> steward.call("scores-api").costAtMost(100).run(List::of, (List<String> r) -> 0))
+        assertThatThrownBy(() -> steward.spend("scores-api").costAtMost(100).run(List::of, (List<String> r) -> 0))
                 .isInstanceOf(Steward.Refused.class);
     }
 
     @Test
     void itsOwnImportance() {
         steward.spent("scores-api", 702);                                  // 200 left: under the 30% floor
-        assertThatThrownBy(() -> steward.call("scores-api").priority(Priority.OPTIONAL).run(() -> sdk.fixtures("PL")))
+        assertThatThrownBy(() -> steward.spend("scores-api").priority(Priority.OPTIONAL).run(() -> sdk.fixtures("PL")))
                 .isInstanceOf(Steward.Refused.class);
         assertThat(sdk.calls).hasValue(0);
     }
 
     @Test
     void anOldSpendForm() {
-        steward.call("scores-api").cost(1).run(() -> sdk.fixtures("PL"));
+        steward.spend("scores-api").cost(1).run(() -> sdk.fixtures("PL"));
         assertThat(left()).isEqualTo(901);
     }
 }

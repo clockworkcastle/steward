@@ -32,7 +32,7 @@ public final class PlainJavaApp {
         store.createTable();
         Steward steward = new Steward(List.of(scores), store, tenAm);
         for (int i = 0; i < 3; i++) {
-            steward.call("scores-api").run(() -> "GET /fixtures/PL");
+            steward.spend("scores-api").run(() -> "GET /fixtures/PL");
         }
         long before = steward.balance("scores-api").remaining();
 
@@ -50,5 +50,31 @@ public final class PlainJavaApp {
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
         StewardActions actions = StewardActions.ofDeclared(steward, List.of(ActionInfo.of("scores-api", "squads", Cost.each(1))), List.of());
         return actions.estimate("squads", 12, null).choices().get(0).text();
+    }
+
+    /** A vendor SDK described as an interface (no HTTP, no Spring): its fixtures kept 6 hours. */
+    @Spends("scores-api")
+    public interface Sdk {
+        @io.github.clockworkcastle.steward.endpoint.Stale(after = "6h")
+        List<String> fixtures(String league);
+    }
+
+    /** Reads PL's fixtures twice through Steward: how many times the SDK was called, and what's left. */
+    public static long[] sdk() {
+        StewardAllowance scores = new StewardAllowance() {
+            public String resource() { return "scores-api"; }
+            public long limit() { return 1000; }
+            public Period period() { return Period.DAY; }
+        };
+        Steward steward = Steward.forTests(scores);
+        long[] calls = {0};
+        StewardEndpoints endpoints = new StewardEndpoints(steward);
+        endpoints.register(Sdk.class, league -> {
+            calls[0]++;
+            return List.of("Arsenal v Leeds");
+        });
+        endpoints.call(Sdk::fixtures, "PL").read(() -> "saved");
+        endpoints.call(Sdk::fixtures, "PL").read(() -> "saved");
+        return new long[] { calls[0], steward.balance("scores-api").remaining() };
     }
 }

@@ -9,6 +9,8 @@ import java.lang.annotation.Target;
 import io.github.clockworkcastle.steward.StewardAction;
 
 /**
+ * @deprecated {@code @Stale(on = GameFinished.class)}: removed in 0.15.
+ * <p>
  * This endpoint's data goes stale when one of these actions happens (published, or run to the end): its calls whose
  * parameters match the action's fields, by name, are due again. A field holding several values matches each; an action
  * with no fields matches every call. With {@code now = true} they're fetched straight away, within the allowance and
@@ -18,6 +20,7 @@ import io.github.clockworkcastle.steward.StewardAction;
  * &#64;StaleOn(value = GameFinished.class, now = true)  // fetched straight away
  * </pre>
  */
+@Deprecated(since = "0.14", forRemoval = true)
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented

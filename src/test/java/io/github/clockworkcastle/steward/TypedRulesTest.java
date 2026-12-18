@@ -10,12 +10,12 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Saver;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.Values;
 
 /** typed-endpoint-rules: rules name classes, costs are numbers or per item, and the app's own class saves with the fetch. */
@@ -25,7 +25,7 @@ class TypedRulesTest {
     @Cost(1)                                             // every call, unless it says otherwise
     interface Api {
         @ForEach(Leagues.class)
-        @StaleAfter("6h")
+        @Stale(after = "6h")
         String fixtures(String league);
 
         String odds(String sport, @CostEach String markets);

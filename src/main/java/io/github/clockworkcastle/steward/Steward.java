@@ -13,12 +13,26 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Manages an app's limited APIs and priorities: their calls or credits. It refuses a call before it
- * runs when the allowance can't take it at the call's priority (optional work stops first, normal work at the
- * reserve, essential work may spend it), records what calls really cost, takes the API's own count from its answers
- * and its usage check (Rechecks: at start-up in memory, when the API refuses, and before a decision once its number is
- * old; plain reads never call the API), and starts again each period. It warns when its numbers and the API's disagree
- * (Watching), and learns what actions really cost (Learnt). Made by StewardAutoConfiguration; needs the JDK and Spring.
+ * Manages an app's limited APIs and priorities: their calls or credits. It refuses a call before it runs when the
+ * allowance can't take it at the call's priority (optional work stops first, normal work at the reserve, essential
+ * work may spend it), takes the API's own count from its responses, and learns what work really costs.
+ *
+ * <p>Which to use:
+ * <table>
+ *   <caption>Ways to spend an allowance</caption>
+ *   <tr><th>You have</th><th>Use</th></tr>
+ *   <tr><td>A Spring HTTP interface, a {@code RestClient} or Java's {@code HttpClient}</td>
+ *       <td>nothing more: its calls are checked and counted ({@code AllowanceInterceptor}, {@code AllowanceHttpClient})</td></tr>
+ *   <tr><td>A vendor SDK, or any call of your own</td>
+ *       <td>{@link #spend(String) spend("scores-api").run(...)}, or {@code @Spends} on a Spring bean's method</td></tr>
+ *   <tr><td>Work you've declared as an action</td>
+ *       <td>{@link #run(StewardAction, java.util.function.Supplier) run(action, ...)}</td></tr>
+ *   <tr><td>Background work that should stop first</td>
+ *       <td>{@link #at(Priority, java.util.function.Supplier) Steward.at(Priority.OPTIONAL, ...)} around it</td></tr>
+ *   <tr><td>A question: can I afford this?</td><td>{@link #estimate}</td></tr>
+ *   <tr><td>Data you keep a copy of</td><td>{@link StewardEndpoints}: {@code endpoints.call(ScoresApi::fixtures, "PL").read(...)}</td></tr>
+ * </table>
+ * Tests: {@link #forTests(StewardAllowance...)}.
  */
 public class Steward {
 
@@ -108,6 +122,21 @@ public class Steward {
     /** These allowances, kept here (the app's StewardAllowance beans, through StewardAutoConfiguration). */
     public Steward(List<StewardAllowance> allowances, AllowanceStore saved) {
         this(allowances, saved, Clock.systemUTC());
+    }
+
+    /**
+     * For tests: these allowances kept in memory, each API's count taken as heard (all of its limit left), so optional
+     * work runs as it would in a running app. {@code new Steward(...)} in memory waits for the API's count first.
+     */
+    public static Steward forTests(StewardAllowance... allowances) {
+        return forTests(Clock.systemUTC(), allowances);
+    }
+
+    /** The same, at this clock's time. */
+    public static Steward forTests(Clock clock, StewardAllowance... allowances) {
+        Steward s = new Steward(List.of(allowances), new MemoryAllowanceStore(), clock);
+        s.unsure.clear();
+        return s;
     }
 
     /** At this clock's time (tests). */
@@ -232,10 +261,16 @@ public class Steward {
         }
     }
 
-    /** A one-off call (no interface): {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
-    public CallBuilder call(String resource) {
+    /** Spending on a call you make yourself (no interface): {@code steward.spend("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
+    public Spend spend(String resource) {
         allowance(resource);
-        return new CallBuilder(this, resource, 1, null, null);
+        return new Spend(this, resource, 1, null, null);
+    }
+
+    /** @deprecated {@link #spend(String)}: "call" is an endpoint's call; removed in 0.15. */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public Spend call(String resource) {
+        return spend(resource);
     }
 
     /** Records what a call spent (for calls whose cost is known only once they've answered). */

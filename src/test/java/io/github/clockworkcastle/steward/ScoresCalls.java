@@ -2,6 +2,7 @@ package io.github.clockworkcastle.steward;
 
 import java.util.List;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
@@ -9,14 +10,13 @@ import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.Remaining;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 
 /** The docs' Football Scores API as an interface the app implements itself (an SDK's calls), for AnnotatedCallsTest. */
 @Spends("scores-api")
 public interface ScoresCalls {
 
     @ForEach(ScoresApi.Leagues.class)
-    @StaleAfter("1h")                                  // a call: rule (6h) overrides it in one test
+    @Stale(after = "1h")                                  // a call: rule (6h) overrides it in one test
     @SaveWith(ScoresApi.SaveFixtures.class)
     List<String> fixtures(String league);
 
@@ -26,7 +26,7 @@ public interface ScoresCalls {
     List<String> results(String league, int page);
 
     @Cost(1)                                           // a credit per market per region
-    @StaleAfter("10m")
+    @Stale(after = "10m")
     List<String> odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
     @Cost(1)

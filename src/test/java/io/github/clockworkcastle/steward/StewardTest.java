@@ -63,10 +63,10 @@ class StewardTest {
         Steward s = at(TEN_AM);
         s.said("credit-api", 3L, null, null);
         AtomicInteger calls = new AtomicInteger();
-        assertThatThrownBy(() -> s.call("credit-api").cost(5).run(calls::incrementAndGet)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> s.spend("credit-api").cost(5).run(calls::incrementAndGet)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("5 credits needed, 3 remaining until it resets");
         assertThat(calls).hasValue(0);                                               // never asked
-        assertThat(s.call("credit-api").cost(3).run(calls::incrementAndGet)).isEqualTo(1);
+        assertThat(s.spend("credit-api").cost(3).run(calls::incrementAndGet)).isEqualTo(1);
         assertThat(s.balance("credit-api").remaining()).isZero();
     }
 

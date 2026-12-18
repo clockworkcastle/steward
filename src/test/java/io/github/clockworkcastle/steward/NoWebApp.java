@@ -8,8 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 
 /**
  * An app without Spring Boot or Spring's web library, using endpoints the Vendor SDK way, as the docs show it: run by
@@ -23,7 +23,7 @@ public final class NoWebApp {
     @Spends("scores-api")
     public interface Calls {
         @ForEach(Leagues.class)
-        @StaleAfter("6h")
+        @Stale(after = "6h")
         String fixtures(String league);
     }
 

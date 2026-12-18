@@ -65,9 +65,9 @@ class AnnotatedCallsTest {
     @Test
     void anotherMarketIsAnotherCall() {
         scores.odds("ev-1", List.of("h2h", "totals"), List.of("uk"));
-        endpoints.read(ScoresCalls::odds, "ev-1", List.of("h2h", "totals"), List.of("uk"), () -> null);
+        endpoints.call(ScoresCalls::odds, "ev-1", List.of("h2h", "totals"), List.of("uk")).read(() -> null);
         assertThat(sdk.calls).as("the same: not stale yet").isEqualTo(1);
-        endpoints.read(ScoresCalls::odds, "ev-1", List.of("h2h"), List.of("uk"), () -> null);
+        endpoints.call(ScoresCalls::odds, "ev-1", List.of("h2h"), List.of("uk")).read(() -> null);
         assertThat(sdk.calls).as("another market: due").isEqualTo(2);
     }
 
@@ -94,9 +94,9 @@ class AnnotatedCallsTest {
     @Test
     void aRuleByNameOverridesItsOwn() {
         open(Map.of("call:ScoresCalls.fixtures", Duration.ofHours(6)));
-        endpoints.read(ScoresCalls::fixtures, "PL", () -> null);
+        endpoints.call(ScoresCalls::fixtures, "PL").read(() -> null);
         clock.now = EndpointsTest.TEN_AM.plus(Duration.ofHours(2));
-        endpoints.read(ScoresCalls::fixtures, "PL", () -> null);
+        endpoints.call(ScoresCalls::fixtures, "PL").read(() -> null);
         assertThat(sdk.calls).as("the rule's 6h, not its own 1h").isEqualTo(1);
     }
 

@@ -40,6 +40,11 @@ class NoSpringTest {
 
             Object line = app.loadClass(PlainJavaApp.class.getName()).getMethod("confirm").invoke(null);
             assertThat(line).isEqualTo("12 calls · 1000 remaining");   // StewardActions, as the web API answers it, with no Spring
+
+            Object sdk = app.loadClass(PlainJavaApp.class.getName()).getMethod("sdk").invoke(null);
+            assertThat((long[]) sdk).as("a vendor SDK's endpoint, read twice: called once, 1 spent").containsExactly(1, 999);
+            assertThatThrownBy(() -> app.loadClass("org.springframework.transaction.support.TransactionOperations"))
+                    .isInstanceOf(ClassNotFoundException.class);                     // endpoints need no spring-tx either
         }
     }
 

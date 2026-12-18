@@ -18,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 
-import org.springframework.transaction.support.TransactionOperations;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.HashMap;
@@ -32,7 +31,7 @@ import java.util.OptionalLong;
  * only when due; plans take {@link #calls} like any work. In Spring Boot it sets itself up for each HTTP service group
  * named like an allowance; elsewhere {@link #register} wraps a client built by hand.
  * <pre>
- * List&lt;Fixture&gt; pl = endpoints.read(ScoresApi::fixtures, "PL", () -&gt; fixtures.findByLeague("PL"));
+ * List&lt;Fixture&gt; pl = endpoints.call(ScoresApi::fixtures, "PL").read(() -&gt; fixtures.findByLeague("PL"));
  * steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();   // "2 calls · 902 remaining · fits 451 times"
  * </pre>
  */
@@ -50,10 +49,30 @@ public final class StewardEndpoints {
     public record Read<T>(T value, Duration age, boolean fetched, boolean stale) {
     }
 
-    /** One call of an endpoint: "ScoresApi.fixtures" and its arguments by name. */
+    /** One call of an endpoint: "ScoresApi.fixtures" and its values by parameter name. A rule may take it in place of a record. */
     public record Call(String endpoint, Map<String, Object> args) {
+        /** A value by its parameter's name (null: none). */
         public Object arg(String name) {
             return args.get(name);
+        }
+
+        /** The same, as text (null: none). */
+        public String text(String name) {
+            Object v = args.get(name);
+            return v == null ? null : v.toString();
+        }
+
+        /** The same, as a number (null: none, or not a number). */
+        public Long number(String name) {
+            Object v = args.get(name);
+            if (v instanceof Number n) {
+                return n.longValue();
+            }
+            try {
+                return v == null ? null : Long.valueOf(v.toString().trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
         }
     }
 
@@ -75,12 +94,15 @@ public final class StewardEndpoints {
      * {@code Leagues}); a rule class not given is made with its no-argument constructor.
      */
     public StewardEndpoints(Steward steward, Object... rules) {
-        this(steward, null, TransactionOperations.withoutTransaction());
+        this(steward, null, Runnable::run);
         use(rules);
     }
 
-    /** {@code finder}: a rule class's instance (Spring Boot: a bean, else one built with its dependencies). */
-    StewardEndpoints(Steward steward, Function<Class<?>, Object> finder, TransactionOperations tx) {
+    /**
+     * {@code finder}: a rule class's instance (Spring Boot: a bean, else one built with its dependencies); {@code tx}
+     * runs a save and its fetch log together (Spring Boot: in a transaction; plain Java: as it is).
+     */
+    StewardEndpoints(Steward steward, Function<Class<?>, Object> finder, Consumer<Runnable> tx) {
         this.steward = steward;
         this.rules = new EndpointRules(finder);
         this.fetcher = new EndpointFetcher(this, tx);
@@ -140,26 +162,19 @@ public final class StewardEndpoints {
         return wrapped;
     }
 
-    // ---- reads
+    // ---- one call
 
-    /** The data, fetched first if its call is due: {@code read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"))}. */
-    public <A, R, T> T read(M1<A, R> m, Supplier<T> reader) { return readNow(endpoint(m), new Object[0], null, reader).value(); }
-    public <A, P, R, T> T read(M2<A, P, R> m, P p, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p}, null, reader).value(); }
-    public <A, P, Q, R, T> T read(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p, q}, null, reader).value(); }
-    public <A, P, Q, S, R, T> T read(M4<A, P, Q, S, R> m, P p, Q q, S s, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p, q, s}, null, reader).value(); }
+    /** One call of an endpoint, to read, fetch if due, ask whether it's due, or evict: {@code call(ScoresApi::squad, 64)}. */
+    public <A, R> EndpointCall call(M1<A, R> m) { return new EndpointCall(this, endpoint(m), new Object[0]); }
+    public <A, P, R> EndpointCall call(M2<A, P, R> m, P p) { return new EndpointCall(this, endpoint(m), new Object[] {p}); }
+    public <A, P, Q, R> EndpointCall call(M3<A, P, Q, R> m, P p, Q q) { return new EndpointCall(this, endpoint(m), new Object[] {p, q}); }
+    public <A, P, Q, S, R> EndpointCall call(M4<A, P, Q, S, R> m, P p, Q q, S s) { return new EndpointCall(this, endpoint(m), new Object[] {p, q, s}); }
 
-    /** The same, stale after this long this time (a match day: 10 minutes). */
-    public <A, P, R, T> T read(M2<A, P, R> m, P p, Duration staleAfter, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p}, staleAfter, reader).value(); }
-
-    /** The same, with how old it is and whether it fetched or is stale: "updated 2 hours ago". */
-    public <A, R, T> Read<T> readWithInfo(M1<A, R> m, Supplier<T> reader) { return readNow(endpoint(m), new Object[0], null, reader); }
-    public <A, P, R, T> Read<T> readWithInfo(M2<A, P, R> m, P p, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p}, null, reader); }
-    public <A, P, Q, R, T> Read<T> readWithInfo(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return readNow(endpoint(m), new Object[] {p, q}, null, reader); }
-
-    /** Due now: the next read or plan fetches it (the app knows it changed). */
-    public <A, R> void evict(M1<A, R> m) { evict(endpoint(m), new Object[0]); }
-    public <A, P, R> void evict(M2<A, P, R> m, P p) { evict(endpoint(m), new Object[] {p}); }
-    public <A, P, Q, R> void evict(M3<A, P, Q, R> m, P p, Q q) { evict(endpoint(m), new Object[] {p, q}); }
+    /**
+     * Any endpoint, however many parameters, by writing its call on a stand-in:
+     * {@code call(OddsEndpoints.class, o -> o.odds("soccer_epl", "h2h", "skybet", 30))}.
+     */
+    public <A> EndpointCall call(Class<A> api, Consumer<A> call) { Called c = called(api, call); return new EndpointCall(this, c.e(), c.given()); }
 
     /** Reads inside fetch whatever their age: a Refresh button. */
     public static <T> T refetch(Supplier<T> work) {
@@ -171,14 +186,58 @@ public final class StewardEndpoints {
         return ScopedValue.where(Fetches.SAVED_ONLY, Boolean.TRUE).call(work::get);
     }
 
-    /**
-     * When a call was last fetched, as the app knew it before Steward did (its own markers): written only if Steward
-     * has no fetch for it yet, so moving an app onto endpoints doesn't fetch everything again. Makes no call.
-     */
-    public <A, P, R> void fetched(M2<A, P, R> m, P p, Instant at) { fetched(endpoint(m), new Object[] {p}, at); }
-    public <A, P, Q, R> void fetched(M3<A, P, Q, R> m, P p, Q q, Instant at) { fetched(endpoint(m), new Object[] {p, q}, at); }
+    // ---- 0.13's names (removed in 0.15)
 
-    private void fetched(Endpoint e, Object[] given, Instant at) {
+    /** @deprecated {@code call(m).read(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, R, T> T read(M1<A, R> m, Supplier<T> reader) { return call(m).read(reader); }
+    /** @deprecated {@code call(m, p).read(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, R, T> T read(M2<A, P, R> m, P p, Supplier<T> reader) { return call(m, p).read(reader); }
+    /** @deprecated {@code call(m, p, q).read(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, Q, R, T> T read(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return call(m, p, q).read(reader); }
+    /** @deprecated {@code call(m, p, q, s).read(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, Q, S, R, T> T read(M4<A, P, Q, S, R> m, P p, Q q, S s, Supplier<T> reader) { return call(m, p, q, s).read(reader); }
+    /** @deprecated {@code call(m, p).read(staleAfter, reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, R, T> T read(M2<A, P, R> m, P p, Duration staleAfter, Supplier<T> reader) { return call(m, p).read(staleAfter, reader); }
+    /** @deprecated {@code call(m).readWithInfo(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, R, T> Read<T> readWithInfo(M1<A, R> m, Supplier<T> reader) { return call(m).readWithInfo(reader); }
+    /** @deprecated {@code call(m, p).readWithInfo(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, R, T> Read<T> readWithInfo(M2<A, P, R> m, P p, Supplier<T> reader) { return call(m, p).readWithInfo(reader); }
+    /** @deprecated {@code call(m, p, q).readWithInfo(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, Q, R, T> Read<T> readWithInfo(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return call(m, p, q).readWithInfo(reader); }
+    /** @deprecated {@code call(m).evict()} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, R> void evict(M1<A, R> m) { call(m).evict(); }
+    /** @deprecated {@code call(m, p).evict()} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, R> void evict(M2<A, P, R> m, P p) { call(m, p).evict(); }
+    /** @deprecated {@code call(m, p, q).evict()} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, Q, R> void evict(M3<A, P, Q, R> m, P p, Q q) { call(m, p, q).evict(); }
+    /** @deprecated {@code call(m, p).fetchedBefore(at)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, R> void fetched(M2<A, P, R> m, P p, Instant at) { call(m, p).fetchedBefore(at); }
+    /** @deprecated {@code call(m, p, q).fetchedBefore(at)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, P, Q, R> void fetched(M3<A, P, Q, R> m, P p, Q q, Instant at) { call(m, p, q).fetchedBefore(at); }
+    /** @deprecated {@code call(api, call).read(reader)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A, T> T read(Class<A> api, Consumer<A> call, Supplier<T> reader) { return call(api, call).read(reader); }
+    /** @deprecated {@code call(api, call).evict()} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A> void evict(Class<A> api, Consumer<A> call) { call(api, call).evict(); }
+    /** @deprecated {@code call(api, call).fetchedBefore(at)} */
+    @Deprecated(since = "0.14", forRemoval = true)
+    public <A> void fetched(Class<A> api, Consumer<A> call, Instant at) { call(api, call).fetchedBefore(at); }
+
+    void fetchedBefore(Endpoint e, Object[] given, Instant at) {
         String key = e.key(full(e, given));
         if (steward.saved.readFetch(e.resource, key).isEmpty()) {
             steward.saved.writeFetch(e.resource, key, new AllowanceStore.FetchRow(at, 1));
@@ -196,10 +255,6 @@ public final class StewardEndpoints {
         Called c = called(api, call);
         return new EndpointCalls(this, c.e(), null, null, 1, EndpointRefs.record(api, call).args());
     }
-    /** A read of the call written, with its values: {@code read(OddsEndpoints.class, o -> o.odds("soccer_epl", "h2h", "skybet", 30), reader)}. */
-    public <A, T> T read(Class<A> api, Consumer<A> call, Supplier<T> reader) { Called c = called(api, call); return readNow(c.e(), c.given(), null, reader).value(); }
-    public <A> void evict(Class<A> api, Consumer<A> call) { Called c = called(api, call); evict(c.e(), c.given()); }
-    public <A> void fetched(Class<A> api, Consumer<A> call, Instant at) { Called c = called(api, call); fetched(c.e(), c.given(), at); }
 
     /** The endpoint a written call names, and its values as a read takes them (without those @With gives). */
     private record Called(Endpoint e, Object[] given) {
@@ -266,7 +321,7 @@ public final class StewardEndpoints {
 
     // ---- the work
 
-    private <T> Read<T> readNow(Endpoint e, Object[] given, Duration staleAfter, Supplier<T> reader) {
+    <T> Read<T> readNow(Endpoint e, Object[] given, Duration staleAfter, Supplier<T> reader) {
         Object[] args = full(e, given);
         State s = state(e, args, staleAfter);
         if (!s.due() || Fetches.SAVED_ONLY.isBound()) {
@@ -305,7 +360,7 @@ public final class StewardEndpoints {
         }
         Duration after = staleAfter != null ? staleAfter : rule(e, args);
         if (after == null) {
-            return e.listens.isEmpty() ? new State(true, age, "no @StaleAfter or stale-after rule")
+            return e.listens.isEmpty() ? new State(true, age, "no @Stale(after) or stale-after rule")
                     : new State(false, age, ActionRules.waiting(e));
         }
         return new State(age.compareTo(after) > 0, age, "fetched " + Fetches.words(age));
@@ -367,7 +422,7 @@ public final class StewardEndpoints {
         return args;
     }
 
-    private void evict(Endpoint e, Object[] given) {
+    void evict(Endpoint e, Object[] given) {
         steward.saved.evictFetch(e.resource, e.key(full(e, given)));
     }
 
@@ -390,7 +445,7 @@ public final class StewardEndpoints {
             rules.check(e);
             ActionRules.check(e);
             if (e.save != null && e.staleAfter(steward.allowance(e.resource)) == null && policy == null && e.listens.isEmpty()) {
-                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @StaleAfter or stale-after rule for " + e.path
+                LOG.log(System.Logger.Level.WARNING, e.name + " has @SaveWith but no @Stale or stale-after rule for " + e.path
                         + ": every call of it is due");
             }
         }
@@ -418,7 +473,7 @@ public final class StewardEndpoints {
     }
 
     /** The arguments a read or evict was given, the rest filled as Steward's own calls are. */
-    private Object[] full(Endpoint e, Object[] given) {
+    Object[] full(Endpoint e, Object[] given) {
         Object[] args = withs(e);
         int fill = 0;
         for (int i = 0; i < args.length && fill < given.length; i++) {

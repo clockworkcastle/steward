@@ -14,7 +14,7 @@ fix names that mislead.
 - **One handle per call.** `endpoints.call(ScoresApi::fixtures, "PL")` returns a handle with `fetchIfDue()` (new),
   `read(reader)`, `readWithInfo(reader)`, `due()` (with why), `evict()` and `fetchedBefore(at)` (today's `fetched`,
   renamed). The old `read` / `readWithInfo` / `evict` / `fetched` overloads stay one version, deprecated.
-- **Rules without mirror records.** A rule (`LastPage`, `ExpectedPages`, `Saver`, `Values`) may take the call
+- **Rules without mirror records.** A rule (`LastPage`, `ExpectedPages`, `Saver`) may take the call
   (`StewardEndpoints.Call`, `call.arg("league")`); records still work. Built-in `LastPage.WhenEmpty` and
   `LastPage.WhenShort` cover most paged APIs with no class.
 - **`Steward.forTests(...)`**: a Steward that has heard the API's count, so optional work runs as in a running app.

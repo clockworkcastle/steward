@@ -53,8 +53,8 @@ class HttpClientCallsTest {
 
     @Test
     void whileFreshItsReadNotSent() {
-        endpoints.read(ScoresCalls::fixtures, "PL", () -> store.saved.get("PL"));
-        endpoints.read(ScoresCalls::fixtures, "PL", () -> store.saved.get("PL"));
+        endpoints.call(ScoresCalls::fixtures, "PL").read(() -> store.saved.get("PL"));
+        endpoints.call(ScoresCalls::fixtures, "PL").read(() -> store.saved.get("PL"));
 
         assertThat(api.requests.get()).isEqualTo(1);
     }

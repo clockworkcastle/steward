@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.GetExchange;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.LastPage;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Saver;
@@ -26,21 +26,21 @@ public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
     @ForEach(Leagues.class)
-    @StaleAfter("1h")                                    // the allowance's /fixtures/** rule (6h) overrides it
+    @Stale(after = "1h")                                    // the allowance's /fixtures/** rule (6h) overrides it
     @SaveWith(SaveFixtures.class)
     List<String> fixtures(@PathVariable String league);
 
     @GetExchange("/teams/{id}/squad")
     @ForEach(value = TeamIds.class, after = "fixtures")
     @StepByStep
-    @StaleAfter("1d")
+    @Stale(after = "1d")
     @SaveWith(SaveSquad.class)
     List<String> squad(@PathVariable long id);
 
     @GetExchange("/results/{league}")
     @ForEach(Leagues.class)
     @Pages(param = "page", atMost = 5, until = ShortPage.class)
-    @StaleAfter("PT24H")
+    @Stale(after = "PT24H")
     @SaveWith(SaveResults.class)
     List<String> results(@PathVariable String league, @RequestParam int page);
 

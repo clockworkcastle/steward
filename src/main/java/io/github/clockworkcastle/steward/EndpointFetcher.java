@@ -8,12 +8,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Makes an endpoint's calls for StewardEndpoints: through Steward's proxy around the app's client, each call run as an
@@ -29,12 +29,12 @@ final class EndpointFetcher {
     private static final int DIRECT_WARNING_AT = 10;
 
     private final StewardEndpoints ep;
-    private final TransactionOperations tx;
+    private final Consumer<Runnable> tx;               // a save and its fetch log together
     final Map<Class<?>, Object> clients = new ConcurrentHashMap<>();      // interface → the client underneath
     private final Map<String, int[]> direct = new ConcurrentHashMap<>();  // a not-due call made directly: {day, times}
     private final Map<String, int[]> outside = new ConcurrentHashMap<>(); // calls outside the interface: {day, times}
 
-    EndpointFetcher(StewardEndpoints ep, TransactionOperations tx) {
+    EndpointFetcher(StewardEndpoints ep, Consumer<Runnable> tx) {
         this.ep = ep;
         this.tx = tx;
     }
@@ -73,7 +73,7 @@ final class EndpointFetcher {
             ep.steward.watching.of(e.resource).actionCosts.remove(e.name + "\n");   // learnt, not declared: nothing to disagree with
         }
         if (e.save != null || !saves.isEmpty() || log) {
-            tx.executeWithoutResult(status -> {
+            tx.accept(() -> {
                 saves.forEach(Runnable::run);
                 if (e.save != null) {
                     ep.rules.save(e, args, response);

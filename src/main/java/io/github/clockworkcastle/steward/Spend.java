@@ -6,11 +6,11 @@ import java.util.function.ToLongFunction;
 
 /**
  * One call made without an interface, such as a vendor SDK's method: checked before it runs, counted after.
- * {@code steward.call("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. A call that throws spends nothing. Made
+ * {@code steward.spend("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. A call that throws spends nothing. Made
  * through Steward's wrapped HttpClient or RestClient, it's counted there, from the API's headers, not twice.
  * To define calls once, with stale-after, saving and plans, describe them as an interface (StewardEndpoints).
  */
-public final class CallBuilder {
+public final class Spend {
 
     private final Steward steward;
     private final String resource;
@@ -18,7 +18,7 @@ public final class CallBuilder {
     private final Long most;
     private final Priority importance;
 
-    CallBuilder(Steward steward, String resource, long cost, Long most, Priority importance) {
+    Spend(Steward steward, String resource, long cost, Long most, Priority importance) {
         this.steward = steward;
         this.resource = resource;
         this.cost = cost;
@@ -27,18 +27,18 @@ public final class CallBuilder {
     }
 
     /** What the call costs (default 1). */
-    public CallBuilder cost(long cost) {
-        return new CallBuilder(steward, resource, cost, most, importance);
+    public Spend cost(long cost) {
+        return new Spend(steward, resource, cost, most, importance);
     }
 
     /** The most it may cost, checked before it runs, when only its response says what it cost: see {@link #run(Supplier, ToLongFunction)}. */
-    public CallBuilder costAtMost(long most) {
-        return new CallBuilder(steward, resource, cost, most, importance);
+    public Spend costAtMost(long most) {
+        return new Spend(steward, resource, cost, most, importance);
     }
 
     /** How important it is: the priority it runs at (default: the caller's, else NORMAL). */
-    public CallBuilder priority(Priority importance) {
-        return new CallBuilder(steward, resource, cost, most, importance);
+    public Spend priority(Priority importance) {
+        return new Spend(steward, resource, cost, most, importance);
     }
 
     /** Runs the call, if the allowance can take it, then counts it. */

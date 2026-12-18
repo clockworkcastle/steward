@@ -37,6 +37,9 @@ app; plain Java and vendor SDKs keep every feature they have now.
   `Spend`.
 - **`Steward.forTests(allowances[, remaining])`**: a static factory over `MemoryAllowanceStore` that marks each API as
   heard. It is ordinary public API, not test-scoped, so plain-Java and Spring tests use the same thing.
+- **Endpoints need no Spring jar.** The save-and-log step took Spring's `TransactionOperations`; it now takes a plain
+  `Consumer<Runnable>` (Spring Boot passes a `TransactionTemplate`, plain Java runs it as it is), so a vendor SDK's
+  interface works with only Steward on the class path (`NoSpringTest`).
 - **Deprecated for one version**, each with `@Deprecated(since = "0.14", forRemoval = true)` and Javadoc naming the
   new form. `PublicApiTest` lists both until 0.15.
 

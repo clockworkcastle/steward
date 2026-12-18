@@ -20,7 +20,7 @@ class DescribeTest {
     @Test
     void inTheAppsWords() {
         endpoints.useNames((param, value) -> param.equals("league") && "PL".equals(value) ? "Premier League" : null);
-        endpoints.read(OnActionsApi::results, "PL", () -> "saved");
+        endpoints.call(OnActionsApi::results, "PL").read(() -> "saved");
         Calls.Call pl = endpoints.calls(OnActionsApi::results).calls().get(0);
         assertThat(pl.label()).isEqualTo("Premier League · results");
         assertThat(pl.why()).isEqualTo("scores for form and the model");
@@ -34,8 +34,8 @@ class DescribeTest {
 
     @Test
     void theReasons() {
-        endpoints.read(OnActionsApi::results, "PL", () -> "saved");
-        endpoints.read(OnActionsApi::table, "PL", () -> "saved");
+        endpoints.call(OnActionsApi::results, "PL").read(() -> "saved");
+        endpoints.call(OnActionsApi::table, "PL").read(() -> "saved");
         clock.now = clock.now.plus(Duration.ofHours(2));
         assertThat(endpoints.state(endpoints.all().stream().filter(e -> e.name.equals("OnActionsApi.table")).findFirst().orElseThrow(),
                 new Object[] {"PL"}, null).why()).isEqualTo("fetched 2 h ago");
@@ -68,7 +68,7 @@ class DescribeTest {
             public String group(String param, Object value) { return "Playing Sat 20 Dec"; }
         });
         endpoints.register(Squads.class, team -> "[]");
-        endpoints.read(Squads::squad, 64L, () -> "saved");
+        endpoints.call(Squads::squad, 64L).read(() -> "saved");
         Calls.Call c = endpoints.calls(Squads::squad).calls().get(0);
         assertThat(c.label()).isEqualTo("Brentford · squad");
         assertThat(c.group()).isEqualTo("Playing Sat 20 Dec");

@@ -28,8 +28,8 @@ import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 import org.sqlite.SQLiteDataSource;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 
 /** StewardEndpoints from an HTTP interface: values, costs, the fetch log, savers, reads and plans (built by hand, no Spring Boot). */
 class EndpointsTest {
@@ -58,7 +58,7 @@ class EndpointsTest {
 
     interface BadStaleness {
         @GetExchange("/fixtures/{league}")
-        @StaleAfter("often")
+        @Stale(after = "often")
         List<String> fixtures(@PathVariable String league);
     }
 
@@ -155,14 +155,14 @@ class EndpointsTest {
     @Test
     void aBadStaleAfterStopsTheStart() {
         assertThatThrownBy(() -> endpoints.register(BadStaleness.class, proxy(BadStaleness.class), "scores-api"))
-                .hasMessage("BadStaleness.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often");
+                .hasMessage("BadStaleness.fixtures: @Stale(after) is a duration (6h, 30m, 1d) or forever, not often");
     }
 
     @Test
     void aReadFetchesOnlyWhenDue() {
         expect("/fixtures/PL", "[\"Arsenal v Leeds\"]");                    // once: the second read is from the store
-        StewardEndpoints.Read<List<String>> first = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
-        StewardEndpoints.Read<List<String>> second = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> first = endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> second = endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> store.saved.get("PL"));
         assertThat(first.fetched()).isTrue();
         assertThat(second.fetched()).isFalse();
         assertThat(second.value()).containsExactly("Arsenal v Leeds");
@@ -173,14 +173,14 @@ class EndpointsTest {
     void overridingDue() {
         server.expect(ExpectedCount.times(3), requestTo("https://api.test/fixtures/PL"))
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
-        endpoints.read(ScoresApi::fixtures, "PL", () -> null);
+        endpoints.call(ScoresApi::fixtures, "PL").read(() -> null);
         clock.now = TEN_AM.plus(Duration.ofMinutes(10));
-        assertThat(StewardEndpoints.refetch(() -> endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> null)).fetched()).isTrue();
-        endpoints.evict(ScoresApi::fixtures, "ELC");                        // never fetched: nothing to forget
-        assertThat(StewardEndpoints.savedOnly(() -> endpoints.readWithInfo(ScoresApi::fixtures, "ELC", () -> "saved")).fetched())
+        assertThat(StewardEndpoints.refetch(() -> endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> null)).fetched()).isTrue();
+        endpoints.call(ScoresApi::fixtures, "ELC").evict();                        // never fetched: nothing to forget
+        assertThat(StewardEndpoints.savedOnly(() -> endpoints.call(ScoresApi::fixtures, "ELC").readWithInfo(() -> "saved")).fetched())
                 .as("offline: never fetches").isFalse();
         clock.now = TEN_AM.plus(Duration.ofHours(2));
-        assertThat(endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), () -> "due")).isEqualTo("due");
+        assertThat(endpoints.call(ScoresApi::fixtures, "PL").read(Duration.ofMinutes(10), () -> "due")).isEqualTo("due");
         server.verify();                                                     // 3: the first, the refetch, the match day's
     }
 
@@ -190,7 +190,7 @@ class EndpointsTest {
         api.fixtures("PL");
         steward.spent("scores-api", 901);                                    // nothing left
         clock.now = TEN_AM.plus(Duration.ofHours(8));
-        StewardEndpoints.Read<List<String>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> r = endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> store.saved.get("PL"));
         assertThat(r.stale()).isTrue();
         assertThat(r.fetched()).isFalse();
         assertThat(r.age()).isEqualTo(Duration.ofHours(8));

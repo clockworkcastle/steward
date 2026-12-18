@@ -32,7 +32,7 @@ class PooledTest {
     }
 
     static void spend(Steward s, long cost) {
-        s.call("scores-api").cost(cost).run(() -> "ok");
+        s.spend("scores-api").cost(cost).run(() -> "ok");
     }
 
     @Test

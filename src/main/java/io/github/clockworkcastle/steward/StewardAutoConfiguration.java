@@ -30,7 +30,6 @@ import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
-import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -160,8 +159,7 @@ public class StewardAutoConfiguration {
                 return bean != null || !(beans instanceof AutowireCapableBeanFactory f)
                         ? bean : f.createBean(type);
             },
-                    tm == null ? TransactionOperations.withoutTransaction()
-                            : new TransactionTemplate(tm));
+                    tm == null ? Runnable::run : work -> new TransactionTemplate(tm).executeWithoutResult(status -> work.run()));
             policy.ifAvailable(e::use);
             names.ifAvailable(e::useNames);
             return e;

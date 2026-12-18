@@ -4,35 +4,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StaleOn;
 
 /** The made-up football API of the typed-actions tests, its actions, and an app class that counts each call. */
 @Spends("scores-api")
 interface OnActionsApi {
 
     @ForEach(Leagues.class)
-    @StaleOn(GameFinished.class)
+    @Stale(on = GameFinished.class)
     @Describe(what = "results", why = "scores for form and the model", group = "league")
     String results(String league);
 
-    @StaleOn(GameFinished.class)
+    @Stale(on = GameFinished.class)
     String squad(long team);
 
-    @StaleOn(NewSeason.class)
+    @Stale(on = NewSeason.class)
     String teams(String league);
 
-    @StaleAfter("6h")
-    @StaleOn(GameFinished.class)
+    @Stale(after = "6h", on = GameFinished.class)
     String table(String league);
 
-    @StaleOn(value = LiveRefresh.class, now = true)
+    @Stale(on = LiveRefresh.class, now = true)
     String stats(long game);
 
-    @StaleOn(value = GameFinished.class, now = true)
+    @Stale(on = GameFinished.class, now = true)
     String scorers(String league);
 
     /** A game ended: free, the app publishes it. */

@@ -1,5 +1,6 @@
 package io.github.clockworkcastle.steward;
 
+import io.github.clockworkcastle.steward.endpoint.Stale;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -16,7 +17,6 @@ import org.sqlite.SQLiteDataSource;
 import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
 import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
 import io.github.clockworkcastle.steward.OnActionsApi.NewSeason;
-import io.github.clockworkcastle.steward.endpoint.StaleOn;
 
 /** typed-actions: endpoints go stale on actions, matched by field name; now fetches; kept over a restart. */
 class StaleOnTest {
@@ -41,7 +41,7 @@ class StaleOnTest {
     }
 
     boolean fetched(StewardEndpoints.M2<OnActionsApi, String, String> m, String value) {
-        return endpoints.readWithInfo(m, value, () -> "saved").fetched();
+        return endpoints.call(m, value).readWithInfo(() -> "saved").fetched();
     }
 
     @Test
@@ -60,13 +60,13 @@ class StaleOnTest {
     @Test
     void bothTeams() {
         for (long team : List.of(64L, 65L, 66L)) {
-            endpoints.read(OnActionsApi::squad, team, () -> "saved");
+            endpoints.call(OnActionsApi::squad, team).read(() -> "saved");
         }
         clock.now = clock.now.plusSeconds(60);
         steward.publish(new GameFinished("PL", 5512, List.of(64L, 65L)));
         sdk.calls.clear();
         for (long team : List.of(64L, 65L, 66L)) {
-            endpoints.read(OnActionsApi::squad, team, () -> "saved");
+            endpoints.call(OnActionsApi::squad, team).read(() -> "saved");
         }
         assertThat(sdk.calls).containsExactly("squad 64", "squad 65");
     }
@@ -124,7 +124,7 @@ class StaleOnTest {
 
     @Spends("scores-api")
     interface Wrong {
-        @StaleOn(OrderShipped.class)
+        @Stale(on = OrderShipped.class)
         String fixtures(String league);
 
         record OrderShipped(long orderId) implements StewardAction {
@@ -149,9 +149,9 @@ class StaleOnTest {
 
     @Test
     void theAppsOwnLastFetchCarriesOverOnce() {
-        endpoints.fetched(OnActionsApi::table, "PL", clock.now.minus(Duration.ofHours(1)));   // the app's marker: an hour ago
+        endpoints.call(OnActionsApi::table, "PL").fetchedBefore(clock.now.minus(Duration.ofHours(1)));   // the app's marker: an hour ago
         assertThat(fetched(OnActionsApi::table, "PL")).as("6 hours not passed: not due").isFalse();
-        endpoints.fetched(OnActionsApi::table, "PL", clock.now.minus(Duration.ofDays(2)));    // Steward knows it now: ignored
+        endpoints.call(OnActionsApi::table, "PL").fetchedBefore(clock.now.minus(Duration.ofDays(2)));    // Steward knows it now: ignored
         assertThat(fetched(OnActionsApi::table, "PL")).isFalse();
         assertThat(sdk.calls).isEmpty();
     }
