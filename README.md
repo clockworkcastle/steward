@@ -4,7 +4,7 @@
 
 **Start:** [Install](#install) · [Configuration](#configuration)<br>
 **Guide:** [Usage](#usage) ([Spend](#spend) · [Plan](#plan) · [Fetch](#fetch)) · [Troubleshooting](#troubleshooting) · [Monitoring](#monitoring) · [Testing](#testing)<br>
-**More:** [Limitations](#limitations) · [Example Projects](#example-projects)
+**More:** [Glossary](#glossary) · [Limitations](#limitations) · [Example Projects](#example-projects)
 
 ### Overview
 
@@ -41,6 +41,22 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
   started work keeping what it needs.
 - **[Actual Cost](#actual-cost)** – what calls and runs really cost, learnt from the API's own count.
 - **[Spare Capacity](#spare-capacity)** – background work uses what would otherwise go unused.
+
+### Pick Your Path
+
+Steward can do a little or a lot. Start with the row that matches your app, and add the next ones only when you want
+them:
+
+| Your app… | Start with | You get |
+|---|---|---|
+| already calls the API with Spring's `RestClient` | an [allowance](#allowances), and an `AllowanceInterceptor` on the client (as in [HTTP Interface](#http-interface)) | every call checked before it's sent and counted after; nothing else changes |
+| calls it through the vendor's own Java library | an [allowance](#allowances), and `steward.call(...)` or `@Spends` around the SDK's calls ([Vendor SDK](#vendor-sdk)) | the same, for an SDK Steward can't see into |
+| should keep the last calls for what matters | [priorities](#priorities): `Steward.at(Priority.OPTIONAL, ...)` around background work | background work stops first when the limit runs low |
+| needs to know what work costs before it runs | [actions](#actions) and [plans](#plans) | an [estimate](#estimate) to show or ask the person, and a smaller job when the whole won't fit |
+| keeps a copy of the API's data | the API's calls [as an interface](#http-interface), with `@StaleAfter` and `@SaveWith` ([Fetch](#fetch)) | Steward knows every call: it refetches only what's due and prices work with no counts from you |
+
+Each row works on its own; the last is the most Steward can do. The words used throughout are in the
+[glossary](#glossary).
 
 ### Modes
 
@@ -2671,6 +2687,36 @@ void refreshSavesWhatsDue() {
 <sub>Example: [Football Scores API](#example)</sub>
 
 To test code that reads without any calls, run it inside `StewardEndpoints.savedOnly(() -> …)`.
+
+## Glossary
+
+The words these docs use, each with where it's explained.
+
+| Word | Means |
+|---|---|
+| **Action** | A kind of work your app does, as a class (`StewardAction`): what it costs, its priority, whether it can stop part way. See [Actions](#actions). |
+| **Affordable** | Whether work fits what's remaining at its priority now. Part of an [estimate](#estimate). |
+| **Allowance** | How much of one API you may use, over what period (1,000 calls a day), and how Steward learns what's left. Its name (`scores-api`) is how everything else refers to it. See [Allowances](#allowances). |
+| **Balance** | What's spent and remaining of an allowance, kept in step with the API's own count. See [Balance](#balance). |
+| **Calls** | The list of calls behind a piece of work this time, each due or not, in order. See [Calls](#calls). |
+| **Cost** | What one call or one run spends, from `@Cost`, the API's headers or what Steward has learnt. See [Actual Cost](#actual-cost). |
+| **Due** | A call whose data needs fetching: never fetched, stale, or missing where it's kept. See [When It's Due](#when-its-due). |
+| **Endpoint** | One of the API's calls, described as a method of an interface, so Steward knows when it's due and what it costs. See [Endpoints](#endpoints). |
+| **Estimate** | Steward's one answer to "can I afford this?": the cost, whether it's affordable, how many times it fits, and what to ask the person. See [Estimate](#estimate). |
+| **Fetch log** | Steward's record of when each call was last fetched (never the data itself), kept with its count. See [Fetch](#fetch). |
+| **Held** | A running piece of work keeping its likely cost aside, so other work can't spend it. See [Runs](#runs). |
+| **Job** | An action with how many times it runs (`.times(n)`, `.every(...).over(...)`). See [Jobs](#jobs). |
+| **Level** | None, Low, Medium or High: how many runs of a piece of work the allowance covers. See [Usage Level](#usage-level). |
+| **Plan** | Work you're about to do, added piece by piece and read before it runs. See [Plans](#plans). |
+| **Pooled** | One key shared by many people, each person's share counted and, optionally, capped. The other mode is **individual**. See [Modes](#modes). |
+| **Priority** | Essential, normal or optional: which work stops first when the limit runs low. See [Priorities](#priorities). |
+| **Refused** | A call or piece of work Steward stopped before it was sent, because it wouldn't fit; it's never counted. See [When A Call Is Refused](#when-a-call-is-refused). |
+| **Reserve** | The calls kept spare for essential work: normal work stops there, optional work earlier. See [Priorities](#priorities). |
+| **Saver** | Your class that keeps an endpoint's response (`@SaveWith`), and can say whether the data is still there. See [Keeping The Data](#keeping-the-data). |
+| **Spare capacity** | Calls that would go unused before the allowance resets, which background work may take. See [Spare Capacity](#spare-capacity). |
+| **Stale** | Saved data old enough to fetch again (`@StaleAfter`), or made out of date by an action (`@StaleOn`). See [When It's Due](#when-its-due). |
+| **Usage check** | An API's own "how much is left" endpoint, which Steward asks to put its count right. See [Usage Check](#usage-check). |
+| **Usage headers** | The response headers in which an API says what's remaining. See [Usage Headers](#usage-headers). |
 
 ## Limitations
 

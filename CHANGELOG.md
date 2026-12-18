@@ -24,6 +24,9 @@
   `StewardActuatorEndpoint` are no longer public (Spring still finds them); `Job`'s constructor is package-private
   (jobs come from `times(...)` and `every(...).over(...)`). `StewardMetrics` stays public for apps without Spring Boot.
 - **`PublicApiTest`** lists Steward's public API (`src/test/resources/public-api.txt`), so it only grows on purpose.
+- **Docs:** a [Pick Your Path](README.md#pick-your-path) table (which part of Steward an app needs) and a
+  [Glossary](README.md#glossary).
+
 
 ## 0.12.0 (18 December 2026)
 
