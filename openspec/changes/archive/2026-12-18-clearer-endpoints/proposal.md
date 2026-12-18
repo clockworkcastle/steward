@@ -23,8 +23,8 @@ fix names that mislead.
 - **`@Stale(after = "7d", on = NewSeason.class)`** replaces `@StaleAfter` and `@StaleOn` (both deprecated one version).
 - **Everything still works without Spring**, with Java's `HttpClient` and with a vendor SDK: the handle, rules,
   `forTests` and `spend` need no Spring class, and `NoSpringTest` covers them.
-- Docs: optional work after a restart at the top of Priorities; `@AtMost`, `@Held` and `@StepByStep` shown with actions
-  only; README, CHANGELOG 0.14.0, docs site. `public-api.txt` updated.
+- Docs: optional work after a restart at the top of Priorities; `@AtMost` and `@Held` shown with actions
+  only (`@StepByStep` works on endpoints too); README, CHANGELOG 0.14.0, docs site. `public-api.txt` updated.
 - Apps follow: the betting app (`endpoints.read`, `fetched`, `@StaleAfter`/`@StaleOn`, its page rules) and Quartermaster
   (nothing it uses changes; its build checks it).
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.14.0 (unreleased)
+
+Clearer names before 1.0. Behaviour is unchanged: what's due, counted and refused is as in 0.13. The 0.13 names still
+work, deprecated, and are removed in 0.15.
+
+| 0.13 | 0.14 |
+|---|---|
+| `endpoints.read(ScoresApi::fixtures, "PL", reader)` | `endpoints.call(ScoresApi::fixtures, "PL").read(reader)` |
+| `endpoints.readWithInfo(m, p, reader)` | `endpoints.call(m, p).readWithInfo(reader)` |
+| `endpoints.evict(m, p)` | `endpoints.call(m, p).evict()` |
+| `endpoints.fetched(m, p, at)` | `endpoints.call(m, p).fetchedBefore(at)` |
+| `endpoints.read(m, p, () -> null)` to fetch if due | `endpoints.call(m, p).fetchIfDue()` |
+| `@StaleAfter("6h")`, `@StaleOn(GameFinished.class)` | `@Stale(after = "6h", on = GameFinished.class)` |
+| `steward.call("scores-api")` (`CallBuilder`) | `steward.spend("scores-api")` (`Spend`) |
+| `record League(String league)` for a rule | the call: `LastPage<Results, Call>`, `call.text("league")` |
+| a `LastPage` class of your own | often none: `LastPage.WhenEmpty`, or `LastPage.WhenShort` with `@Pages(size = 100)` |
+| `new Steward(..., new MemoryAllowanceStore())` + `said(...)` in tests | `Steward.forTests(allowance)` |
+
+- **One handle per call:** `EndpointCall`, with `fetchIfDue()`, `read`, `readWithInfo`, `due()` (with why), `evict()`
+  and `fetchedBefore(at)`.
+- **Endpoints need no Spring jar.** A vendor SDK's interface, or Java's `HttpClient`, works with only Steward on the
+  class path (it used to need `spring-tx`).
+- `Steward`'s Javadoc opens with a which-to-use table; Priorities says up front that optional work waits for the API's
+  count after a restart.
+
 ## 0.13.0 (18 December 2026)
 
 - **One estimate.** `steward.estimate(work)` (an action, `action.times(n)`, `action.every(..).over(..)`, a calls list),

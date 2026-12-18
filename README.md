@@ -50,10 +50,10 @@ them:
 | Your app… | Start with | You get |
 |---|---|---|
 | already calls the API with Spring's `RestClient` | an [allowance](#allowances), and an `AllowanceInterceptor` on the client (as in [HTTP Interface](#http-interface)) | every call checked before it's sent and counted after; nothing else changes |
-| calls it through the vendor's own Java library | an [allowance](#allowances), and `steward.call(...)` or `@Spends` around the SDK's calls ([Vendor SDK](#vendor-sdk)) | the same, for an SDK Steward can't see into |
+| calls it through the vendor's own Java library | an [allowance](#allowances), and `steward.spend(...)` or `@Spends` around the SDK's calls ([Vendor SDK](#vendor-sdk)) | the same, for an SDK Steward can't see into |
 | should keep the last calls for what matters | [priorities](#priorities): `Steward.at(Priority.OPTIONAL, ...)` around background work | background work stops first when the limit runs low |
 | needs to know what work costs before it runs | [actions](#actions) and [plans](#plans) | an [estimate](#estimate) to show or ask the person, and a smaller job when the whole won't fit |
-| keeps a copy of the API's data | the API's calls [as an interface](#http-interface), with `@StaleAfter` and `@SaveWith` ([Fetch](#fetch)) | Steward knows every call: it refetches only what's due and prices work with no counts from you |
+| keeps a copy of the API's data | the API's calls [as an interface](#http-interface), with `@Stale(after)` and `@SaveWith` ([Fetch](#fetch)) | Steward knows every call: it refetches only what's due and prices work with no counts from you |
 
 Each row works on its own; the last is the most Steward can do. The words used throughout are in the
 [glossary](#glossary).
@@ -197,26 +197,26 @@ what a call costs, how important it is, and when its data goes stale.
 public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
-    @StaleAfter("6h")                                   // due again once it's 6 hours old
+    @Stale(after = "6h")                                   // due again once it's 6 hours old
     List<Fixture> fixtures(@PathVariable String league);
 
     @GetExchange("/results/{league}")
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Priority(OPTIONAL)                      // only while plenty is left
-    @StaleAfter("forever")                              // last season never changes
+    @Stale(after = "forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
 
     @GetExchange("/teams/{id}/squad")
-    @StaleAfter("1d")
+    @Stale(after = "1d")
     Squad squad(@PathVariable long id);
 
     @GetExchange("/odds/{event}")
-    @StaleAfter("10m")
+    @Stale(after = "10m")
     @Cost(1)                                            // 1 per market per region
     EventOdds odds(@PathVariable String event, @RequestParam @CostEach List<String> markets,
                    @RequestParam @CostEach List<String> regions);
 
-    @GetExchange("/matches/{id}/live")                  // live: no @StaleAfter, so every call goes out
+    @GetExchange("/matches/{id}/live")                  // live: no @Stale(after), so every call goes out
     Live live(@PathVariable long id);
 
     @GetExchange("/matches/{id}/stats")
@@ -244,8 +244,8 @@ public interface ScoresApi {
 | `@RequestBody` | Spring | this parameter is sent as the request's body | – |
 | `@RequestHeader("X-Season")` | Spring | this parameter is sent as a header | – |
 | `@RequestParam` | Spring | this parameter is sent in the query: `?page=2` | – |
-| `@StaleAfter("6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-| `@StaleOn(GameFinished.class)` | Steward | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Stale(after = "6h")` | Steward | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@Stale(on = GameFinished.class)` | Steward | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
 | `@Describe(what, why, group)` | Steward | how its calls read in [lists of calls](#breakdown) | its name and values |
 
 <!-- /code-tabs -->
@@ -298,7 +298,7 @@ ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Your app needs Spring's `spring-web` and `spring-tx` libraries, but not Spring Boot.
+Your app needs Spring's `spring-web` library (for the HTTP interface), but not Spring Boot.
 
 `AllowanceInterceptor` takes the `Steward`, the allowance's name, and what a call costs until the API's headers say. An
 endpoint's own `@Cost` comes first.
@@ -334,19 +334,19 @@ with `@Spends`:
 @Spends("scores-api")
 public interface ScoresApi {
 
-    @StaleAfter("6h")
+    @Stale(after = "6h")
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Priority(OPTIONAL)
-    @StaleAfter("forever")
+    @Stale(after = "forever")
     Results results(String league, int page);
 
-    @StaleAfter("1d")
+    @Stale(after = "1d")
     Squad squad(long id);
 
     @Cost(1)                                            // 1 per market per region
-    @StaleAfter("10m")
+    @Stale(after = "10m")
     EventOdds odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
     Live live(long id);
@@ -367,8 +367,8 @@ public interface ScoresApi {
 | `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
 | `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
-| `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-| `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Stale(after = "6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@Stale(on = GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
 | `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
 | `@Spends("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
@@ -483,7 +483,7 @@ In the order `new AllowanceHttpClient(...)` takes them:
 
 <!-- /code-tabs -->
 
-Your app needs Spring's `spring-tx` library (for saving with the fetch), but not Spring Boot or Spring's web library.
+Your app needs nothing from Spring.
 
 <!-- /tabs -->
 
@@ -510,20 +510,20 @@ with `@Spends`:
 @Spends("scores-api")
 public interface ScoresApi {
 
-    @StaleAfter("6h")
+    @Stale(after = "6h")
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Priority(OPTIONAL)
-    @StaleAfter("forever")
+    @Stale(after = "forever")
     Results results(String league, int page);
 
-    @StaleAfter("1d")
+    @Stale(after = "1d")
     Squad squad(long id);
 
     @Cost(1)
     @CountFrom(UsageShown.class)                        // the SDK's result says what's remaining: follow it
-    @StaleAfter("10m")
+    @Stale(after = "10m")
     EventOdds odds(String event, @CostEach List<String> markets, @CostEach List<String> regions);
 
     Live live(long id);
@@ -545,8 +545,8 @@ public interface ScoresApi {
 | `@CountFrom(UsageShown.class)` | your class reads the API's remaining count from a response, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
 | `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
-| `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
-| `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
+| `@Stale(after = "6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
+| `@Stale(on = GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
 | `@Describe(what, why, group)` | how its calls read in [lists of calls](#breakdown) | its name and values |
 | `@Spends("scores-api")` | on the interface: the [allowance](#allowances) its calls spend | – (required) |
 
@@ -607,7 +607,7 @@ ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new S
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Your app needs Spring's `spring-tx` library, but not Spring Boot.
+Your app needs nothing from Spring.
 
 <!-- /tabs -->
 
@@ -621,11 +621,11 @@ MatchEvent event = scoresApi.event(9001, 3);
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-For a one-off call you don't want to define, `steward.call` checks and counts it:
+For a one-off call you don't want to define, `steward.spend` checks and counts it:
 
 ```java
-EventOdds odds = steward.call("scores-api").cost(2).priority(Priority.OPTIONAL).run(() -> sdk.odds("ev-1", markets, regions));
-List<Fixture> found = steward.call("scores-api").costAtMost(1)
+EventOdds odds = steward.spend("scores-api").cost(2).priority(Priority.OPTIONAL).run(() -> sdk.odds("ev-1", markets, regions));
+List<Fixture> found = steward.spend("scores-api").costAtMost(1)
         .run(() -> sdk.search("Arsenal"), r -> r.isEmpty() ? 0 : 1);     // the cost from the response: nothing when empty
 ```
 
@@ -672,7 +672,7 @@ steward:
 |---|---|---|---|
 | `ask-above` | [check with the person](#asking-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
-| `fetch` (`path`, `stale-after`) | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `fetch` (`path`, `stale-after`) | overrides endpoints' [`@Stale(after)`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@Stale(after)` |
 | `headers` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `label`, `unit` | how it's shown: "Football Scores API"; "calls", "credits" | no | the name; "calls" |
 | `limit`, `period` | how many, and how often it starts again (`day`, `month`) | yes | – |
@@ -731,7 +731,7 @@ class ScoresAllowance implements StewardAllowance {
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
 | `reserve()` | kept spare: only essential work may spend it | no | 0 |
 | `resource()` | its name, used everywhere else | yes | – |
-| `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `staleAfter()` | overrides endpoints' [`@Stale(after)`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@Stale(after)` |
 | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
 | `usage()` | the API's usage endpoint, asked for [its own count](#usage-check); a class when it needs a key from outside configuration | no | none |
 | `usageCost()` | what one usage check costs, counted each time | no | 0 |
@@ -782,7 +782,7 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 | `recheckAfter()` | how old the API's number may get before the usage check is asked again | no | 15 minutes |
 | `reserve()` | kept spare: only essential work may spend it | no | 0 |
 | `resource()` | its name, used everywhere else | yes | – |
-| `staleAfter()` | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
+| `staleAfter()` | overrides endpoints' [`@Stale(after)`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@Stale(after)` |
 | `staleIfLow()` | when only the reserve is left, how old saved data a due [read](#reading) may use rather than refusing | no | never |
 | `usage()` | the API's usage endpoint, asked for [its own count](#usage-check); a class when it needs a key from outside configuration | no | none |
 | `usageCost()` | what one usage check costs, counted each time | no | 0 |
@@ -1095,7 +1095,7 @@ public Charges charges() { return Charges.NOT_FOR_EMPTY; }
 When only your app can tell, count from the response:
 
 ```java
-steward.call("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
+steward.spend("scores-api").costAtMost(1).run(() -> client.results(team), r -> r.isEmpty() ? 0 : 1);
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -1381,6 +1381,10 @@ spare.
 Run work at a priority, and when a limit runs low the less important work stops first: what a person is waiting for
 goes on, background work waits.
 
+After a restart with the count kept in memory, optional work waits until Steward has heard the API's own count (from a
+response's headers or the [usage check](#usage-check)): until then it can't know how much is really left. In tests, use
+[`Steward.forTests`](#testing).
+
 ```java
 Steward.at(Priority.ESSENTIAL, () -> liveScore(matchId));    // GET /matches/{id}/live: may spend the 50 kept spare
 Steward.at(Priority.OPTIONAL, () -> loadLastSeason("PL"));   // GET /results pages: stops once 30% is remaining
@@ -1612,7 +1616,7 @@ Often there's nothing to catch. A [read](#reading) that's due but can't be affor
 says why it stopped:
 
 ```java
-StewardEndpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+StewardEndpoints.Read<List<Fixture>> r = endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> fixtures.findByLeague("PL"));
 r.stale();          // true: the allowance was low, so this is the saved copy
 
 Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad)).run();
@@ -1755,7 +1759,7 @@ An endpoint's calls read as its name and values ("ScoresApi.results(PL)") until 
 `@Describe` and a `CallNames` bean for the values' names:
 
 ```java
-@StaleOn(GameFinished.class)
+@Stale(on = GameFinished.class)
 @Describe(what = "results", why = "scores for form and the model", group = "league")
 Results results(@PathVariable String league, @RequestParam int page);
 
@@ -2071,8 +2075,9 @@ record LastResultsPage() implements LastPage<Results, Void> {
 - **Not known yet** – with no values yet, `atMost()` is counted, as "up to 92 calls"; a plan makes the `after` call
   first, then lists the real values.
 - **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
-  count is learnt. A class that needs the call's arguments names a record of them: `LastPage<Results, League>` with
-  `record League(String league)`, filled by name.
+  count is learnt. Most APIs need no class of their own: `LastPage.WhenEmpty` (the page has no items) or
+  `LastPage.WhenShort` with `@Pages(size = 100)` (fewer items than a full page). A class that needs the call's values
+  takes the call: `LastPage<Results, Call>`, reading `call.text("league")`.
 - **Costs** – `@Cost` when you know it before the call, times each `@CostEach` parameter's items; otherwise learnt
   from the API's headers (1 until then). The headers are read after every call either way, and Steward warns when
   they disagree with `@Cost`.
@@ -2172,7 +2177,7 @@ public interface ScoresApi {
 
     @GetExchange("/fixtures/{league}")
     @ForEach(Leagues.class)                                               // one call per ticked league
-    @StaleAfter("6h")                                                     // due again once it's 6 hours old
+    @Stale(after = "6h")                                                     // due again once it's 6 hours old
     @SaveWith(FixtureSaver.class)                                         // where the response goes
     List<Fixture> fixtures(@PathVariable String league);
 
@@ -2180,14 +2185,14 @@ public interface ScoresApi {
     @ForEach(Leagues.class)
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
     @Priority(OPTIONAL)                                        // only while plenty is left
-    @StaleAfter("forever")                                                // last season never changes
+    @Stale(after = "forever")                                                // last season never changes
     @SaveWith(ResultSaver.class)
     Results results(@PathVariable String league, @RequestParam int page);
 
     @GetExchange("/teams/{id}/squad")
     @ForEach(value = TeamIds.class, after = "fixtures")                  // known once fixtures are saved
     @StepByStep                                                           // a plan may make some, in order
-    @StaleAfter("1d")
+    @Stale(after = "1d")
     @SaveWith(SquadSaver.class)
     Squad squad(@PathVariable long id);
 
@@ -2196,7 +2201,7 @@ public interface ScoresApi {
     @With(param = "markets", value = TickedMarkets.class)                // the same for every call
     @With(param = "regions", value = TickedRegions.class)
     @Cost(1)                                                              // 1 per market per region
-    @StaleAfter("10m")
+    @Stale(after = "10m")
     @SaveWith(OddsSaver.class)
     EventOdds odds(@PathVariable String event, @RequestParam @CostEach List<String> markets,
                    @RequestParam @CostEach List<String> regions);
@@ -2233,7 +2238,7 @@ added to a method: Spring reads its own (the path, the parameters) and Steward r
 interface is a plain Spring client whose calls are still checked and counted.
 
 ```java
-endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));   // fetches first only if due
+endpoints.call(ScoresApi::fixtures, "PL").read(() -> fixtures.findByLeague("PL"));   // fetches first only if due
 steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();           // "2 calls · 902 remaining · fits 451 times"
 ```
 
@@ -2245,7 +2250,7 @@ leaves that parameter to `@ForEach`, `@With` or `forEach`:
 
 ```java
 endpoints.calls(ScoresApi.class, api -> api.odds(null, null, null));                  // any number of parameters
-endpoints.read(ScoresApi.class, api -> api.odds("ev-1", markets, regions), () -> saved.odds("ev-1"));
+endpoints.call(ScoresApi.class, api -> api.odds("ev-1", markets, regions)).read(() -> saved.odds("ev-1"));
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2273,16 +2278,16 @@ per unit, unless you give it its own (its last argument).
 ### When It's Due
 
 A call is due when it's never been fetched, when its data has gone stale, or when its `has` check says the data is gone.
-When it goes stale is on the endpoint, with `@StaleAfter`: a duration (`6h`, `30m`, `1d`) or
+When it goes stale is on the endpoint, with `@Stale(after)`: a duration (`6h`, `30m`, `1d`) or
 `forever`. With none, every call is due.
 
 ```java
 @GetExchange("/fixtures/{league}")
-@StaleAfter("6h")                                    // fetched within 6 hours: not due
+@Stale(after = "6h")                                    // fetched within 6 hours: not due
 List<Fixture> fixtures(@PathVariable String league);
 
 @GetExchange("/results/{league}")
-@StaleAfter("forever")                               // last season never changes
+@Stale(after = "forever")                               // last season never changes
 Results results(@PathVariable String league, @RequestParam int page);
 ```
 
@@ -2303,20 +2308,20 @@ steward:
 
 Staleness that needs logic, such as "a past season never changes", is a `StalenessPolicy` bean, asked before both.
 
-Data that goes stale when something happens, rather than with age, is `@StaleOn` an [action](#actions): its calls go
+Data that goes stale when something happens, rather than with age, is `@Stale(on)` an [action](#actions): its calls go
 stale once that action has happened (published, or run to the end):
 
 ```java
 @GetExchange("/results/{league}")
-@StaleOn(GameFinished.class)                         // due again once a game in that league finishes
+@Stale(on = GameFinished.class)                         // due again once a game in that league finishes
 Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/teams/{team}/squad")
-@StaleOn(GameFinished.class)                         // due again for both teams
+@Stale(on = GameFinished.class)                         // due again for both teams
 Squad squad(@PathVariable long team);
 
 @GetExchange("/matches/{game}/stats")
-@StaleOn(value = LiveRefresh.class, now = true)      // fetched straight away after each live refresh
+@Stale(on = LiveRefresh.class, now = true)      // fetched straight away after each live refresh
 Stats stats(@PathVariable long game);
 ```
 
@@ -2328,7 +2333,7 @@ Stats stats(@PathVariable long game);
 - **Due until fetched** – it's kept in the fetch log, so it lasts over a restart.
 - **`now = true`** – fetched as soon as the action happens, at the endpoint's priority and within the allowance; what
   doesn't fit stays due, with a warning. Without it, nothing is spent until the data is next needed.
-- **With `@StaleAfter`** – due when either says so.
+- **With `@Stale(after)`** – due when either says so.
 
 ### Keeping The Data
 
@@ -2366,11 +2371,9 @@ Spring's cache (Caffeine, say), with `has` so a restart that empties it makes th
 ```java
 @SaveWith(CachedFixtures.class)
 
-record League(String league) { }                                   // the call's arguments it needs, by name
-
-record CachedFixtures(FixtureCache cache) implements Saver<List<Fixture>, League> {
-    public void save(List<Fixture> response, League call) { cache.put(call.league(), response); }
-    public boolean has(League call) { return cache.has(call.league()); }
+record CachedFixtures(FixtureCache cache) implements Saver<List<Fixture>, Call> {      // Call: the call's values by name
+    public void save(List<Fixture> response, Call call) { cache.put(call.text("league"), response); }
+    public boolean has(Call call) { return cache.has(call.text("league")); }
 }
 ```
 
@@ -2411,32 +2414,35 @@ what a cache can't know:
 
 ### Reading
 
-`endpoints.read(...)` fetches first only when the call is due and affordable, then runs your reader:
+`endpoints.call(...).read(...)` fetches first only when the call is due and affordable, then runs your reader:
 
 ```java
-List<Fixture> pl = endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+List<Fixture> pl = endpoints.call(ScoresApi::fixtures, "PL").read(() -> fixtures.findByLeague("PL"));
 
-StewardEndpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+StewardEndpoints.Read<List<Fixture>> r = endpoints.call(ScoresApi::fixtures, "PL").readWithInfo(() -> fixtures.findByLeague("PL"));
 r.age();       // 2h: "updated 2 hours ago"
 r.fetched();   // whether it called the API just now
-r.stale();     // older than its @StaleAfter, because the allowance was low
+r.stale();     // older than its @Stale(after), because the allowance was low
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
 | To | Write |
 |---|---|
+| fetch it only if it's due, with no reader | `endpoints.call(ScoresApi::squad, 64).fetchIfDue()` (true if it fetched) |
+| ask whether it's due, and why | `endpoints.call(ScoresApi::squad, 65).due()` ("due: never fetched") |
+| note a fetch your app made before Steward | `endpoints.call(ScoresApi::fixtures, "PL").fetchedBefore(at)` (only if Steward has none) |
 | fetch whatever its age (a Refresh button) | `StewardEndpoints.refetch(() -> …)` |
 | never fetch (offline, or saving calls) | `StewardEndpoints.savedOnly(() -> …)` |
-| make it due now (you know it changed) | `endpoints.evict(ScoresApi::fixtures, "PL")` |
-| stale sooner this time (match day) | `endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), reader)` |
+| make it due now (you know it changed) | `endpoints.call(ScoresApi::fixtures, "PL").evict()` |
+| stale sooner this time (match day) | `endpoints.call(ScoresApi::fixtures, "PL").read(Duration.ofMinutes(10), reader)` |
 
 When only the reserve is left, a due read uses what's saved, up to `stale-if-low` old, rather than refusing.
 
 ### Searches
 
 Each call is tracked with its arguments, so a search for something new is always fetched, and the same search again
-within its `staleAfter` is read from what's saved. But a search can't be planned (nobody knows what people will type),
+within its `@Stale(after)` is read from what's saved. But a search can't be planned (nobody knows what people will type),
 and with a limited API each one costs a call. Two ways to offer a search:
 
 - **Keep your own copy and search it** (best when you can): fetch the lists you need, only what's stale and planned to
@@ -2444,7 +2450,7 @@ and with a limited API each one costs a call. Two ways to offer a search:
 - **Call the API's search** when a copy doesn't work: the data is too large to copy (every product in a shop, every
   address in a country), it changes too fast to be worth keeping (live prices), the API's terms don't let you store
   it, or searches are rare enough that a copy would cost more calls than it saves. Each search is then checked and
-  counted, like a [single call](#vendor-sdk); give it a `staleAfter` only if the same searches come up again.
+  counted, like a [single call](#vendor-sdk); give it a `@Stale(after)` only if the same searches come up again.
 
 ### Web API
 
@@ -2584,7 +2590,7 @@ API said.
 | At this rate it runs out around 24 Dec, 7 days before it resets. | Spending faster than the allowance lasts (once a tenth of the period has gone) | Spend less, or a bigger plan |
 | Possibly "ScoresApi.odds" costs about 8 credits, not 4 as its @Cost says. | An [endpoint](#endpoints)'s `@Cost` is wrong | Fix the expression |
 | 3 calls through scores-api's client today weren't any ScoresApi method | Code calls the API around the interface | Call it through the interface |
-| ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where it's saved | Code calls the API where it should [read](#reading) | `endpoints.read(...)`, or your own store |
+| ScoresApi.fixtures(PL) called 12 times today while fresh: read it from where it's saved | Code calls the API where it should [read](#reading) | `endpoints.call(...).read(...)`, or your own store |
 | Ran out on 4 of the last 7 days (around 18:10): about 1,400 calls a day would cover what was asked for. | The allowance keeps running out (3 or more of the last 7 periods) | A plan of about that size, or less work; it counts what was refused, so it may be a little low |
 
 ### Errors
@@ -2595,12 +2601,12 @@ A mistake in how Steward is set up stops the app as it starts, naming what's wro
 |---|---|
 | Two allowances with one name | Two allowances are named scores-api |
 | An allowance with no limit or period | `steward.allowances.scores-api` needs a limit and a period (day or month) |
-| A `@StaleAfter` that isn't a duration | ScoresApi.fixtures: @StaleAfter is a duration (6h, 30m, 1d) or forever, not often |
+| A `@Stale(after)` that isn't a duration | ScoresApi.fixtures: @Stale(after) is a duration (6h, 30m, 1d) or forever, not often |
 | A `stale-after` that isn't a duration | `steward.allowances.scores-api.fetch /fixtures/**`: stale-after is a duration (6h, 30m, 1d) or forever, not often |
 | A rule class Steward can't make | ScoresApi.fixtures: names Leagues, which isn't registered with endpoints.use(...) and has no no-argument constructor |
 | A `@ForEach` whose `after` names no method | ScoresApi.squad: @ForEach after names no method of ScoresApi: fixturs |
 | Two endpoint methods with one name and number of parameters | ScoresApi.odds: two methods with 2 parameters; Steward needs each endpoint to be one method (rename one) |
-| A `@StaleOn` action whose fields match none of the endpoint's parameters | ScoresApi.fixtures: OrderShipped has no field named like its parameters (league) |
+| A `@Stale(on)` action whose fields match none of the endpoint's parameters | ScoresApi.fixtures: OrderShipped has no field named like its parameters (league) |
 
 Asking about an allowance that isn't declared, such as `steward.balance("scores-ap")`, throws an
 `IllegalArgumentException`: "No allowance declared for scores-ap".
@@ -2649,11 +2655,11 @@ steward:
 
 #### By Hand
 
-With a fixed clock, too:
+`Steward.forTests` keeps the count in memory and takes the API's count as heard, so optional work runs as it would in
+a running app (a new Steward in memory waits for the API's count first). With a fixed clock, too:
 
 ```java
-Steward steward = new Steward(List.of(new ScoresAllowance()), new MemoryAllowanceStore(),
-        Clock.fixed(tenAm, ZoneOffset.UTC));
+Steward steward = Steward.forTests(Clock.fixed(tenAm, ZoneOffset.UTC), new ScoresAllowance());
 steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaining
 ```
 
@@ -2714,7 +2720,7 @@ The words these docs use, each with where it's explained.
 | **Reserve** | The calls kept spare for essential work: normal work stops there, optional work earlier. See [Priorities](#priorities). |
 | **Saver** | Your class that keeps an endpoint's response (`@SaveWith`), and can say whether the data is still there. See [Keeping The Data](#keeping-the-data). |
 | **Spare capacity** | Calls that would go unused before the allowance resets, which background work may take. See [Spare Capacity](#spare-capacity). |
-| **Stale** | Saved data old enough to fetch again (`@StaleAfter`), or made out of date by an action (`@StaleOn`). See [When It's Due](#when-its-due). |
+| **Stale** | Saved data old enough to fetch again (`@Stale(after)`), or made out of date by an action (`@Stale(on)`). See [When It's Due](#when-its-due). |
 | **Usage check** | An API's own "how much is left" endpoint, which Steward asks to put its count right. See [Usage Check](#usage-check). |
 | **Usage headers** | The response headers in which an API says what's remaining. See [Usage Headers](#usage-headers). |
 
@@ -2722,7 +2728,7 @@ The words these docs use, each with where it's explained.
 
 Where Steward falls short, and what to do about it:
 
-- **Reactive and streaming calls** – `steward.call` counts when a call returns, so a reactive `WebClient` (whose
+- **Reactive and streaming calls** – `steward.spend` counts when a call returns, so a reactive `WebClient` (whose
   `Mono` returns before anything is sent) needs `.block()` inside it. There's no reactive interceptor yet.
 - **Searches** – each different search adds a row to `steward_fetch` (the call and when, never the results), and those
   rows aren't cleared yet. Prefer searching your own copy where you can: see [Searches](#searches).
@@ -2740,7 +2746,7 @@ Where Steward falls short, and what to do about it:
 - **Repeated work isn't an endpoint yet** – a live match's refreshes still go through an [action](#actions)
   (`every(…).over(…)`), and several endpoints can't yet be one unit of work.
 - **Spring Boot gets the most** – in other Java apps, [without Spring](#as-a-plain-java-class), allowances are declared in code, a client other than Java's
-  `HttpClient` is defined call by call (`steward.call`), and there's no Actuator endpoint.
+  `HttpClient` is defined call by call (`steward.spend`), and there's no Actuator endpoint.
 
 Some things Steward [deliberately doesn't do](#what-it-isnt).
 

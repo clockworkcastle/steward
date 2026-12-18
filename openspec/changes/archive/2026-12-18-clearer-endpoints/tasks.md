@@ -30,10 +30,10 @@
 
 ## 6. Apps
 
-- [ ] 6.1 Betting app: `endpoints.call(...)` for its reads and carry-overs, `@Stale`, `GoalStats.HistoryDone`/`ResultsDone` and pages rules given the call (records dropped), `Steward.forTests` in tests in place of `said(...)` where it was only for this
-- [ ] 6.2 Quartermaster builds unchanged; no deprecation warnings left in either app
+- [x] 6.1 Betting app: `endpoints.call(...)` for its reads and carry-overs, `@Stale`, `GoalStats.HistoryDone`/`ResultsDone` and pages rules given the call (records dropped), `Steward.forTests` in tests in place of `said(...)` where it was only for this
+- [x] 6.2 Quartermaster builds unchanged; no deprecation warnings left in either app
 
 ## 7. Docs and release notes
 
-- [ ] 7.1 `public-api.txt`, `NamesTest`; README (new names only; optional work after a restart at the top of Priorities; `@AtMost`/`@Held`/`@StepByStep` with actions only); CHANGELOG 0.14.0 with a before/after table
-- [ ] 7.2 Docs site rebuilt; full build and JS tests green
+- [x] 7.1 `public-api.txt`, `NamesTest`; README (new names only; optional work after a restart at the top of Priorities; `@AtMost`/`@Held` with actions only; `@StepByStep` works on both, so it stays in both); CHANGELOG 0.14.0 with a before/after table
+- [x] 7.2 Docs site rebuilt; full build and JS tests green
