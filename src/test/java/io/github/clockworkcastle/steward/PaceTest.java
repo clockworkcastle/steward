@@ -30,10 +30,10 @@ class PaceTest {
         List<Duration> waited = new ArrayList<>();
         steward.waitWith(d -> { waited.add(d); clock.now = clock.now.plus(d); });     // waiting moves the clock
 
-        steward.spend("scores-api", 1, () -> "10:00");
+        steward.call("scores-api").cost(1).run(() -> "10:00");
         clock.now = clock.now.plusSeconds(20);
-        steward.spend("scores-api", 1, () -> "10:20");
-        steward.spend("scores-api", 1, () -> "the third");                              // 2 a minute: waits for 10:01
+        steward.call("scores-api").cost(1).run(() -> "10:20");
+        steward.call("scores-api").cost(1).run(() -> "the third");                              // 2 a minute: waits for 10:01
 
         assertThat(waited).containsExactly(Duration.ofSeconds(40));
         assertThat(clock.now).isEqualTo(Instant.parse("2026-12-04T10:01:00Z"));
@@ -47,9 +47,9 @@ class PaceTest {
                 new MemoryAllowanceStore(), clock);
         steward.waitWith(d -> { throw new AssertionError("shouldn't wait"); });
 
-        steward.spend("scores-api", 1, () -> "first");
+        steward.call("scores-api").cost(1).run(() -> "first");
         clock.now = clock.now.plusSeconds(15);
-        assertThatThrownBy(() -> steward.spend("scores-api", 1, () -> "second"))
+        assertThatThrownBy(() -> steward.call("scores-api").cost(1).run(() -> "second"))
                 .isInstanceOf(Steward.Refused.class)
                 .hasMessage("Too fast: 1 call a minute, the next can go in 45 s");
         assertThat(steward.balance("scores-api").spent()).isEqualTo(1);                    // the refused one spent nothing
@@ -60,7 +60,7 @@ class PaceTest {
         Steward steward = new Steward(List.of(paced(Pace.NONE)), new MemoryAllowanceStore());
         steward.waitWith(d -> { throw new AssertionError("shouldn't wait"); });
         for (int i = 0; i < 50; i++) {
-            steward.spend("scores-api", 1, () -> "ok");
+            steward.call("scores-api").cost(1).run(() -> "ok");
         }
         assertThat(steward.balance("scores-api").spent()).isEqualTo(50);
     }

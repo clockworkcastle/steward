@@ -50,6 +50,16 @@ Checked by: `CallsTest`, `StewardAutoConfigurationTest`
 - **WHEN** `/actuator/steward/goal-api/highlights` is asked and there's no list of calls for it
 - **THEN** the answer is 404
 
+### Requirement: Priorities
+Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, optional work stops
+below the allowance's optional floor (30% of the limit by default).
+
+Checked by: `PrioritiesTest`, `AllowanceInterceptorTest`
+
+#### Scenario: Running low
+- **WHEN** 320 of 1,000 calls are left, 50 kept spare
+- **THEN** optional work may spend 20, normal work 270, essential work 320
+
 ## REMOVED Requirements
 
 ### Requirement: The 0.1 name still works
@@ -65,3 +75,9 @@ Checked by: `CallsTest`, `StewardAutoConfigurationTest`
 ### Requirement: The old name until 1.0
 **Reason**: `Breakdown` is removed; nothing uses it.
 **Migration**: use `Calls`.
+
+### Requirement: The spend forms until 1.0
+**Reason**: `Steward.spend(...)` (three forms) is removed; nothing uses it.
+**Migration**: `steward.call(resource).cost(cost).run(call)`, `.importance(priority)` for a priority, and
+`.costAtMost(most).run(call, costFrom)` for a cost from the response.
+

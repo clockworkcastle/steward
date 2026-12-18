@@ -108,7 +108,7 @@ class HandCallsTest {
 
     @Test
     void anOldSpendForm() {
-        steward.spend("scores-api", 1, () -> sdk.fixtures("PL"));
+        steward.call("scores-api").cost(1).run(() -> sdk.fixtures("PL"));
         assertThat(left()).isEqualTo(901);
     }
 }

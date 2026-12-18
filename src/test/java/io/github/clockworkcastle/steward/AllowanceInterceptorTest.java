@@ -59,24 +59,6 @@ class AllowanceInterceptorTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("optional work");
     }
 
-    @Test
-    @SuppressWarnings("removal")
-    void theOldNameStillWorks() {
-        Steward steward = new Steward(List.of(Fixtures.SCORES), new MemoryAllowanceStore(),
-                Clock.fixed(PrioritiesTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "scores-api", 1));
-        MockRestServiceServer api = MockRestServiceServer.bindTo(builder).build();
-        HttpHeaders said = new HttpHeaders();
-        said.add("X-RateLimit-Remaining", "320");
-        api.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(
-                withSuccess("{}", MediaType.APPLICATION_JSON).headers(said));
-
-        builder.build().get().uri("http://scores/fixtures").retrieve().body(String.class);
-
-        assertThat(steward.balance("scores-api").remaining()).isEqualTo(320);                 // checked and counted the same
-        api.verify();
-    }
-
     /** 500 credits a month; says what's left and what's used, not its limit (as The Odds API does). */
     static final Allowance LEFT_AND_USED = new Allowance() {
         public String resource() { return "odds-api"; }

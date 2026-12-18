@@ -48,18 +48,6 @@ public record Headers(String remaining, String limit, String reset, Reset resetI
         return new Headers(header, null, null, null, null);
     }
 
-    /** @deprecated use remaining(header) (until 1.0) */
-    @Deprecated
-    public static Headers left(String header) {
-        return remaining(header);
-    }
-
-    /** @deprecated use remaining() (until 1.0) */
-    @Deprecated
-    public String left() {
-        return remaining;
-    }
-
     public Headers withLimit(String header) {
         return new Headers(remaining, header, reset, resetIs, cost, used);
     }

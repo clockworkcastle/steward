@@ -39,17 +39,12 @@ final class Estimates {
         }
     }
 
-    Steward.Room room(Action action, long units, String settings) {
+    /** How many more runs of this action fit in what's available now at its priority (Long.MAX_VALUE: it costs nothing). */
+    long howMany(Action action, long units, String settings) {
         synchronized (steward) {
-            Steward.Balance n = steward.balance(action.resource());
             long can = steward.available(action.resource(), action.priority());
             long each = steward.planned(action, units, settings);
-            if (each <= 0) {
-                return new Steward.Room(Long.MAX_VALUE, 0, can, "costs nothing (" + Units.of(can, n.unit()) + " remaining)");
-            }
-            long times = can / each;
-            String about = learnt.learnt(action, settings) ? "about " : action.upTo() ? "at least " : "";
-            return new Steward.Room(times, each, can, about + times + " more (" + Units.of(each, n.unit()) + " each, " + can + " remaining)");
+            return each <= 0 ? Long.MAX_VALUE : can / each;
         }
     }
 

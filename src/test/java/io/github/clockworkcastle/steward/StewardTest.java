@@ -13,12 +13,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.sqlite.SQLiteDataSource;
 
 
 /** Steward keeps an app within each API's allowance (the api-allowance spec). */
-@SuppressWarnings("removal")   // AllowanceRepository, deprecated: these tests keep it working until 1.0
 class StewardTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
@@ -35,15 +33,14 @@ class StewardTest {
 
     @TempDir
     Path tmp;
-    AllowanceRepository saved;
+    JdbcAllowanceStore saved;
 
     /** A plain SQLite database with Steward's table, made from its own schema: nothing of Quartermaster's. */
     @BeforeEach
     void open() throws Exception {
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + tmp.resolve("t.db"));
-        JdbcClient db = JdbcClient.create(ds);
-        saved = new AllowanceRepository(db);
+        saved = new JdbcAllowanceStore(ds);
         saved.createTable();
         saved.createTable();                                                         // safe to run again
     }
@@ -66,10 +63,10 @@ class StewardTest {
         Steward s = at(TEN_AM);
         s.said("credit-api", 3L, null, null);
         AtomicInteger calls = new AtomicInteger();
-        assertThatThrownBy(() -> s.spend("credit-api", 5, calls::incrementAndGet)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> s.call("credit-api").cost(5).run(calls::incrementAndGet)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("5 credits needed, 3 remaining until it resets");
         assertThat(calls).hasValue(0);                                               // never asked
-        assertThat(s.spend("credit-api", 3, calls::incrementAndGet)).isEqualTo(1);
+        assertThat(s.call("credit-api").cost(3).run(calls::incrementAndGet)).isEqualTo(1);
         assertThat(s.balance("credit-api").remaining()).isZero();
     }
 

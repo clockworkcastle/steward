@@ -125,7 +125,7 @@ class RecheckTest {
         steward.affordable("scores-api", 10, Priority.OPTIONAL);                         // a decision: asked
         assertThat(scores.asked).hasValue(1);
         minutesOn(20);
-        steward.plan("scores-api");
+        steward.plan().add(Action.of("scores-api", "fixtures", Cost.each(1)));         // planning work on it: asked
         assertThat(scores.asked).hasValue(2);
     }
 

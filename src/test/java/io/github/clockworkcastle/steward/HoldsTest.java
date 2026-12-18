@@ -35,16 +35,16 @@ class HoldsTest {
     void twoGamesCreditsForOne() {
         AtomicReference<Long> available = new AtomicReference<>();
         AtomicReference<Offer> second = new AtomicReference<>();
-        steward.run(GAME, 100, null, () -> {
-            steward.spend("odds-api", 20, () -> "HT");
+        steward.run(new Job(GAME, 100, null), () -> {
+            steward.call("odds-api").cost(20).run(() -> "HT");
             try {
                 available.set(meanwhile(() -> steward.available("odds-api", Priority.NORMAL)));
-                second.set(meanwhile(() -> steward.offer(GAME, 100, null)));
+                second.set(meanwhile(() -> steward.plan().add(new Job(GAME, 100, null)).confirmation()));
             } catch (InterruptedException e) {
                 throw new IllegalStateException(e);
             }
             assertThat(steward.available("odds-api", Priority.NORMAL)).as("the game itself can spend its hold").isEqualTo(80);
-            steward.spend("odds-api", 60, () -> "60, 80");
+            steward.call("odds-api").cost(60).run(() -> "60, 80");
             return null;
         });
         assertThat(available.get()).as("game 1 holds its 80 still to come").isZero();
@@ -54,7 +54,7 @@ class HoldsTest {
 
     @Test
     void aFailedRunReleasesItsHold() {
-        assertThatThrownBy(() -> steward.run(GAME, 100, null, () -> { throw new IllegalStateException("feed down"); }))
+        assertThatThrownBy(() -> steward.run(new Job(GAME, 100, null), () -> { throw new IllegalStateException("feed down"); }))
                 .hasMessage("feed down");
         assertThat(steward.available("odds-api", Priority.NORMAL)).isEqualTo(100);
     }
@@ -62,7 +62,7 @@ class HoldsTest {
     @Test
     void anUnreservedRunHoldsNothing() {
         Action plain = Action.of("odds-api", "refresh", Cost.each(1)).stepByStep();
-        steward.run(plain, 100, null, () -> {
+        steward.run(new Job(plain, 100, null), () -> {
             try {
                 assertThat(meanwhile(() -> steward.available("odds-api", Priority.NORMAL))).isEqualTo(100);
             } catch (InterruptedException e) {

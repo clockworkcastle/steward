@@ -8,10 +8,10 @@ import java.util.List;
 
 /**
  * Before work that costs: whether to ask the person first, why, and their choices, each with its cost and whether it
- * fits. Made by steward.offer(action, units, settings) or plan.offer(). Drawing the question is the app's job; an offer
+ * fits. Made by a plan's confirmation(). Drawing the question is the app's job; an offer
  * holds nothing, so the chosen work is checked again when it runs.
  * <pre>
- * Offer offer = steward.offer(LIVE_MATCH, 60, "refresh 120 s");
+ * Offer offer = steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))).confirmation();
  * offer.ask();       // true
  * offer.why();       // "about 132 calls is 15% of the 902 left"
  * offer.choices();   // "about 132 calls · 902 left", "Not now: starts again at 00:00 UTC"
@@ -48,7 +48,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         steward.recheckIfOld(resource);
         synchronized (steward) {
             Steward.Balance n = steward.balance(resource);
-            Steward.Estimate all = steward.estimate(action, units, settings);
+            Steward.Estimate all = steward.estimates.estimate(action, units, settings);
             String amount = prefix(all.text()) + Units.of(all.cost(), n.unit());
             List<Choice> choices = new ArrayList<>();
             if (all.fits()) {

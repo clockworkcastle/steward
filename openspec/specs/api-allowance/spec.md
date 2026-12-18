@@ -78,7 +78,7 @@ Checked by: `StewardTest`
 Work SHALL run at a priority: essential work may spend the reserve, normal work stops at it, optional work stops
 below the allowance's optional floor (30% of the limit by default).
 
-Checked by: `PrioritiesTest`, `StewardGuardTest`
+Checked by: `PrioritiesTest`, `AllowanceInterceptorTest`
 
 #### Scenario: Running low
 - **WHEN** 320 of 1,000 calls are left, 50 kept spare
@@ -309,15 +309,6 @@ Checked by: `RecheckTest`
 - **WHEN** the usage check throws
 - **THEN** the call is decided on Steward's own count, and a warning says the API's count couldn't be read
 
-### Requirement: The 0.1 name still works
-The HTTP client interceptor's 0.1 name SHALL keep working, deprecated, until 1.0.
-
-Checked by: `AllowanceInterceptorTest`
-
-#### Scenario: The old name
-- **WHEN** an app still builds its client with the 0.1 interceptor's name
-- **THEN** its calls are checked and counted exactly as with the new one
-
 ### Requirement: The limit from what's used
 When an answer says both what's left and what's used, the limit SHALL be their sum; the configured limit SHALL only
 be used until the API has said its own.
@@ -453,9 +444,8 @@ Checked by: `CallsTest`
 - **THEN** the answer is priority ESSENTIAL, unit "credits", 5 due of 5 and "5 credits"
 
 ### Requirement: Breakdowns on the endpoint
-With Actuator, `GET /actuator/steward/{api}/{action}` SHALL answer the calls of the app's `Calls` bean (or deprecated
-`Breakdown` bean) for that action on that API, and a 404 when there's none. It SHALL be read-only and exposed only as
-the `steward` endpoint is.
+With Actuator, `GET /actuator/steward/{api}/{action}` SHALL answer the calls of the app's `Calls` bean for that action
+on that API, and a 404 when there's none. It SHALL be read-only and exposed only as the `steward` endpoint is.
 
 Checked by: `CallsTest`, `StewardAutoConfigurationTest`
 
@@ -609,8 +599,7 @@ Checked by: `ConfiguredAllowancesTest`
 ### Requirement: Balance, in remaining
 `Steward.balance(resource)` SHALL give an allowance's balance: its limit, what's spent and remaining, the reserve,
 what's available, when it starts again, whether the number is the API's own, and its warnings, without calling the
-API. Every name and line Steward gives SHALL say "remaining" where it said "left"; the old names SHALL keep working
-until 1.0.
+API. Every name and line Steward gives SHALL say "remaining", never "left".
 
 Checked by: `BalanceTest`
 
@@ -637,11 +626,11 @@ Checked by: `BalanceTest`
 
 #### Scenario: The metric
 - **WHEN** 100 remain of "scores-api"
-- **THEN** the gauge `steward.remaining` is 100 (and `steward.left`, until 1.0, is too)
+- **THEN** the gauge `steward.remaining` is 100
 
-#### Scenario: The old names, until 1.0
-- **WHEN** an app still calls `now("scores-api").left()` and declares `left-header: x-calls-left`
-- **THEN** it gets 952 and reads `x-calls-left`, as before
+#### Scenario: The old names are gone
+- **WHEN** an app written for 0.11 calls `now("scores-api").left()`
+- **THEN** it no longer compiles: `balance("scores-api").remaining()` gives the same 952
 
 ### Requirement: Jobs
 Work SHALL be passed to Steward as a job: an action with how many times (`times(n)`) or a frequency over a span
@@ -691,18 +680,6 @@ Checked by: `JobsTest`
 - **WHEN** a plan adds a "scores-api" job and then an "odds-api" job
 - **THEN** the second is refused with an `IllegalArgumentException`
 
-### Requirement: The old forms until 1.0
-`estimate`, `offer`, `room` (and `Room`), `run` and `level` with `(action, units, settings)`, `Level.times()`, `plan(resource)`,
-`Plan.add(action, units[, settings])`, `afterTheReset(action, units, settings)`, `total()` and `Plan.offer()` SHALL
-keep working, marked deprecated, giving the same result as the matching job or plan, with their settings text stored
-as given.
-
-Checked by: `JobsTest`
-
-#### Scenario: Same answer
-- **WHEN** the app calls `steward.estimate(FIXTURES, 5, null)` and `steward.plan().add(FIXTURES.times(5)).estimate()`
-- **THEN** both have cost 5, 902 remaining and fit; the old one reads "5 calls · 902 remaining"
-
 ### Requirement: Calls in plans
 A list of an action's calls (`Calls`) SHALL be work a plan, a run or a usage level takes. A plan SHALL count a list's
 due calls, or every listed call after `all()`; `all()` SHALL change nothing for jobs.
@@ -724,15 +701,6 @@ Checked by: `CallsTest`
 #### Scenario: Nothing due
 - **WHEN** none of its calls are due
 - **THEN** `estimate()` costs 0 and fits
-
-### Requirement: The old name until 1.0
-`Breakdown` SHALL keep working, deprecated, as a `Calls`, until 1.0.
-
-Checked by: `CallsTest`
-
-#### Scenario: A breakdown in a plan
-- **WHEN** the plan is `add(Breakdown.of(FIXTURES, ...))` with 2 of its 3 calls due
-- **THEN** `estimate()` reads "2 calls · 902 remaining · fits 451 times"
 
 ### Requirement: A plan's breakdown
 `plan.breakdown()` SHALL give one answer per piece of work, in the order added: for a list of calls, its calls with
@@ -1064,16 +1032,6 @@ Checked by: `HandCallsTest`
 #### Scenario: Nothing for an empty one
 - **WHEN** a call is at most 100, counted as 0 when its list is empty, and the SDK returns an empty list
 - **THEN** it's checked against 100 before it runs, and nothing is counted
-
-### Requirement: The spend forms until 1.0
-`steward.spend(resource, cost, call)`, `spend(resource, cost, priority, call)` and `spend(resource, most, call, cost)`
-SHALL keep working, deprecated, until 1.0.
-
-Checked by: `HandCallsTest`
-
-#### Scenario: An old form
-- **WHEN** `steward.spend("scores-api", 1, () -> sdk.fixtures("PL"))` runs with 902 left
-- **THEN** 901 are left, as with `steward.call`
 
 ### Requirement: Endpoints from HTTP interfaces
 An HTTP service interface registered in a group named like an allowance SHALL be that allowance's endpoints: its

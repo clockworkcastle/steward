@@ -111,16 +111,4 @@ class JobsTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("odds-api");
         assertThatThrownBy(() -> steward.plan().estimate()).isInstanceOf(IllegalStateException.class);
     }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void theOldFormsGiveTheSameAnswer() {
-        Steward.Estimate old = steward.estimate(FIXTURES, 5, null);
-        Plan.Total now = steward.plan().add(FIXTURES.times(5)).estimate();
-        assertThat(List.of(old.cost(), old.remaining(), old.fits())).isEqualTo(List.of(now.cost(), now.remaining(), now.fits()));
-        assertThat(steward.plan().add(FIXTURES.times(5)).confirmation()).isEqualTo(steward.offer(FIXTURES, 5, null));
-        assertThat(steward.plan("scores-api").add(FIXTURES, 5).total().text()).isEqualTo("5 calls · fits · 897 to spare");
-        assertThat(steward.level(FIXTURES.times(5), Level.Bands.of(100, 10)).howMany())
-                .isEqualTo(steward.level(FIXTURES, 5, null, Level.Bands.of(100, 10)).times());
-    }
 }

@@ -33,7 +33,7 @@ class ChargesTest {
     static long spentOn(Charges charges) {
         Steward steward = new Steward(List.of(charging(charges)), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(new StewardGuard(steward, "scores-api", 1));
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new AllowanceInterceptor(steward, "scores-api", 1));
         MockRestServiceServer resource = MockRestServiceServer.bindTo(builder).build();
         RestClient scores = builder.build();
         resource.expect(ExpectedCount.once(), requestTo("http://scores/fixtures")).andRespond(withServerError());
@@ -62,8 +62,8 @@ class ChargesTest {
     void byHandTheCostCanComeFromTheAnswer() {
         Steward steward = new Steward(List.of(charging(Charges.ALWAYS)), new MemoryAllowanceStore(),
                 Clock.fixed(ActionsTest.TEN_AM, ZoneOffset.UTC));
-        List<String> none = steward.spend("scores-api", 1, List::<String>of, scores -> scores.isEmpty() ? 0 : 1);
-        List<String> some = steward.spend("scores-api", 1, () -> List.of("10:04 to Leeds"), scores -> scores.isEmpty() ? 0 : 1);
+        List<String> none = steward.call("scores-api").costAtMost(1).run(List::<String>of, scores -> scores.isEmpty() ? 0 : 1);
+        List<String> some = steward.call("scores-api").costAtMost(1).run(() -> List.of("10:04 to Leeds"), scores -> scores.isEmpty() ? 0 : 1);
         assertThat(none).isEmpty();
         assertThat(some).hasSize(1);
         assertThat(steward.balance("scores-api").spent()).isEqualTo(1);

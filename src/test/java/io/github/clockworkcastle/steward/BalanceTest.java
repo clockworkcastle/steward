@@ -61,33 +61,4 @@ class BalanceTest {
         s.answered("scores-api", Map.of("x-calls-remaining", "412")::get, 1);
         assertThat(s.balance("scores-api").remaining()).isEqualTo(412);
     }
-
-    @Test
-    void bothHeaderNamesStopTheStart() {
-        assertThatThrownBy(() -> ConfiguredAllowance.from(new MockEnvironment()
-                .withProperty("steward.allowances.scores-api.limit", "1000")
-                .withProperty("steward.allowances.scores-api.period", "day")
-                .withProperty("steward.allowances.scores-api.remaining-header", "x-calls-remaining")
-                .withProperty("steward.allowances.scores-api.left-header", "x-calls-left")))
-                .hasMessageContaining("keep remaining-header");
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void theOldNamesUntilOnePointOh() {
-        Steward s = steward(Fixtures.QUIET_SCORES);
-        s.spent("scores-api", 48);
-        assertThat(s.now("scores-api").left()).isEqualTo(952);
-        assertThat(s.estimate("scores-api", 12).left()).isEqualTo(902);
-        assertThat(Headers.left("x-calls-left")).isEqualTo(Headers.remaining("x-calls-left"));
-        assertThat(new Allowance.Count(412L, 1000L, null).left()).isEqualTo(412);
-
-        Allowance old = ConfiguredAllowance.from(new MockEnvironment()
-                .withProperty("steward.allowances.scores-api.limit", "1000")
-                .withProperty("steward.allowances.scores-api.period", "day")
-                .withProperty("steward.allowances.scores-api.left-header", "x-calls-left")).getFirst();
-        Steward t = steward(old);
-        t.answered("scores-api", Map.of("x-calls-left", "412")::get, 1);
-        assertThat(t.balance("scores-api").remaining()).isEqualTo(412);
-    }
 }

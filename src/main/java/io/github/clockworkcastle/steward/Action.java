@@ -84,9 +84,4 @@ public record Action(String resource, String name, Cost estimatedCost, Mode mode
         }
     }
 
-    /** @deprecated use estimatedCost() (until 1.0) */
-    @Deprecated
-    public Cost cost() {
-        return estimatedCost;
-    }
 }

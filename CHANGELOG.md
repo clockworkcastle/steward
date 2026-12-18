@@ -52,7 +52,15 @@
   response.
 - **Plans:** `due()` and `run()` (the due endpoint calls, made, saved and logged; `after` ones last).
 - **Warnings** for calls through a group's client outside its interface, and for a fresh call made again and again.
-- **`spend` is deprecated** (until 1.0): use `steward.call(resource)`.
+- **Removed, everything deprecated** (each with what replaces it): `steward.spend(…)` → `steward.call(resource)`
+  (`.cost`, `.importance`, `.costAtMost`); `StewardGuard` → `AllowanceInterceptor`; `AllowanceRepository` →
+  `JdbcAllowanceStore`; `Breakdown` → `Calls`; `Steward.Now` and `now(resource)` → `Balance` and `balance(resource)`;
+  every `left()` → `remaining()`; `Headers.left(…)` → `Headers.remaining(…)`; the `left-header` setting →
+  `remaining-header`; the `steward.left` gauge → `steward.remaining`; `estimate`, `offer`, `room` (and `Room`), `run`
+  and `level` with `(action, units, settings)`, `Plan.add(action, units…)` and `afterTheReset(action, units, settings)`
+  → a job (`action.times(n)`, `action.every(…).over(…)`) in `plan().add(…)`; `plan(resource)` → `plan()`; `total()` and
+  `Plan.offer()` → `estimate()` and `confirmation()`; `Level.times()` → `howMany()`; `Action.cost()` →
+  `estimatedCost()`.
 - **Fixed:** a `long` parameter Steward fills itself was given `0.0` instead of `0`.
 - **The docs are about APIs only:** no database, AI agent or other clients, for now.
 

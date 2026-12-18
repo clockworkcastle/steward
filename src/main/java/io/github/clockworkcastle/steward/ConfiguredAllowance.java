@@ -78,11 +78,7 @@ final class ConfiguredAllowance implements Allowance {
     }
 
     private static Headers namedHeaders(String resource, AllowanceProperties p) {
-        if (p.leftHeader() != null && p.remainingHeader() != null) {
-            throw new IllegalStateException("steward.allowances." + resource
-                    + " has both remaining-header and left-header (left-header is its old name): keep remaining-header");
-        }
-        String remaining = p.remainingHeader() != null ? p.remainingHeader() : p.leftHeader();   // left-header: until 1.0
+        String remaining = p.remainingHeader();
         if (remaining != null) {
             Headers h = Headers.remaining(remaining);
             h = p.limitHeader() == null ? h : h.withLimit(p.limitHeader());

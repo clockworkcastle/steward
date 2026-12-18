@@ -103,14 +103,6 @@ class CallsTest {
         assertThat(two.job()).isEqualTo(FIXTURES.times(2));
     }
 
-    @Test
-    @SuppressWarnings("deprecation")
-    void aBreakdownIsStillCalls() {
-        Breakdown old = Breakdown.of(FIXTURES, () -> List.of(new Breakdown.Call("A", null, null, true),
-                new Breakdown.Call("B", null, null, true), new Breakdown.Call("C", null, null, false)));
-        assertThat(scores902().plan().add(old).estimate().text()).isEqualTo("2 calls · 902 remaining · fits 451 times");
-    }
-
     private static Steward scores902() {
         Steward s = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(),
                 java.time.Clock.fixed(java.time.Instant.parse("2026-12-04T10:00:00Z"), java.time.ZoneOffset.UTC));

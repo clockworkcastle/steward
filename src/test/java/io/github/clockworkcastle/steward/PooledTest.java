@@ -32,7 +32,7 @@ class PooledTest {
     }
 
     static void spend(Steward s, long cost) {
-        s.spend("scores-api", cost, () -> "ok");
+        s.call("scores-api").cost(cost).run(() -> "ok");
     }
 
     @Test
@@ -63,7 +63,7 @@ class PooledTest {
         spend(s, 54);                                                   // the pool: 6 left
         assertThat(s.share("scores-api", "anna").available()).isEqualTo(6);
         Action squads = Action.of("scores-api", "squads", Cost.each(1)).ranged();
-        Offer offer = Steward.as("anna", () -> s.offer(squads, 10, null));
+        Offer offer = Steward.as("anna", () -> s.plan().add(new Job(squads, 10, null)).confirmation());
         assertThat(offer.choice(Offer.Kind.WHAT_FITS).units()).isEqualTo(6);
         assertThatThrownBy(() -> Steward.as("anna", () -> { spend(s, 10); return null; }))
                 .hasMessageContaining("10 calls needed, 6 remaining");      // the pool's line: it's the pool that's short

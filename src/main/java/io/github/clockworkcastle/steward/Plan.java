@@ -164,24 +164,6 @@ public final class Plan {
         return endpointWork.stream().anyMatch(ec::waitsFor);
     }
 
-    /** @deprecated use add(action.times(units)) (until 1.0) */
-    @Deprecated
-    public Plan add(Action action, long units) {
-        return add(action, units, null);
-    }
-
-    /** @deprecated use add(action.times(units)) or add(action.every(…).over(…)) (until 1.0) */
-    @Deprecated
-    public Plan add(Action action, long units, String settings) {
-        return entry(action, units, units, settings, false, null);
-    }
-
-    /** @deprecated use afterTheReset(action.times(units)) (until 1.0) */
-    @Deprecated
-    public Plan afterTheReset(Action action, long units, String settings) {
-        return entry(action, units, units, settings, true, null);
-    }
-
     /** The plan's work, in the order added, each with the count it's read at (due, or all after all()). */
     public List<Item> items() {
         return entries.stream().map(e -> new Item(e.action(), all ? e.all() : e.due(), e.settings(), e.afterTheReset())).toList();
@@ -205,7 +187,7 @@ public final class Plan {
         }
         synchronized (steward) {
             Steward.Estimate e = estimates.estimate(one.action(), one.units(), one.settings());
-            long howMany = e.fits() ? estimates.room(one.action(), one.units(), one.settings()).times() : 0;
+            long howMany = e.fits() ? estimates.howMany(one.action(), one.units(), one.settings()) : 0;
             String text = e.text() + (!e.fits() || howMany == Long.MAX_VALUE ? "" : howMany == 1 ? " · fits once" : " · fits " + howMany + " times");
             return new Total(e.cost(), e.remaining(), e.fits(), 0, one.action().priority() == Priority.OPTIONAL ? e.cost() : 0,
                     howMany, text);
@@ -238,15 +220,8 @@ public final class Plan {
         return out;
     }
 
-    /** @deprecated use confirmation() (until 1.0) */
-    @Deprecated
-    public Offer offer() {
-        return Offer.of(steward, this, resource());
-    }
-
-    /** @deprecated use estimate() (until 1.0): the same, but a plan of one job reads as a plan */
-    @Deprecated
-    public Total total() {
+    /** Every piece added up: the plan as a whole (what estimate() reads for more than one piece; Offer's too). */
+    Total total() {
         String resource = resource();
         Steward.Balance n = steward.balance(resource);
         long now = 0, later = 0, optional = 0;
@@ -287,14 +262,6 @@ public final class Plan {
     private Item one() {
         List<Item> items = items();
         return items.size() == 1 && !items.get(0).afterTheReset() ? items.get(0) : null;
-    }
-
-    /** On this allowance from the start (the deprecated plan(resource)). */
-    Plan on(String resource) {
-        steward.allowance(resource);
-        this.resource = resource;
-        steward.recheckIfOld(resource);
-        return this;
     }
 
     private String resource() {

@@ -16,9 +16,6 @@ public record Level(Kind kind, long howMany, long each, String text, long left) 
         this(kind, howMany, each, text, 0);
     }
 
-    /** @deprecated use howMany() (until 1.0) */
-    @Deprecated public long times() { return howMany; }
-
     /** None: it costs nothing; low: plenty of runs; medium; high: few. */
     public enum Kind { NONE, LOW, MEDIUM, HIGH }
 

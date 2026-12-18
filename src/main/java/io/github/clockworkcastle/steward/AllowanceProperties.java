@@ -36,7 +36,7 @@ import java.util.List;
  * </pre>
  */
 public record AllowanceProperties(String label, String unit, Long limit, Allowance.Period period, Long reserve,
-                                  Double optionalFloor, String headers, String leftHeader, String limitHeader,
+                                  Double optionalFloor, String headers, String limitHeader,
                                   String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
                                   Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod,
                                   String resetHeader, String resetFormat, Duration paceWait, Integer usedUpStatus,

@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.function.ToLongFunction;
 
 /**
  * Manages an app's limited APIs and priorities: their calls or credits. It refuses a call before it
@@ -33,22 +32,9 @@ public class Steward {
         }
     }
 
-    /** @deprecated use Balance (until 1.0): the same, with "left" for remaining. */
-    @Deprecated
-    public record Now(String resource, String label, String unit, long limit, long spent, long left, long reserve,
-                      Instant resetsAt, Instant checkedAt, boolean fromApi, List<Warning> warnings, Allowance.Mode mode) {
-
-        /** What normal calls may still spend: left less the reserve (never below 0). */
-        public long available() {
-            return Math.max(0, left - reserve);
-        }
-    }
-
     /** One person's share of a pooled allowance: their ceiling, spent, left, its reset, and what's available to them now. */
     public record Share(String user, long limit, long spent, long remaining, Instant resetsAt, long available) {
 
-        /** @deprecated use remaining() (until 1.0) */
-        @Deprecated public long left() { return remaining; }
     }
 
     /** Something Steward noticed: certain when the API said it, else possible (inferred from a repeated pattern). */
@@ -58,15 +44,11 @@ public class Steward {
     /** An answer's usage: what it spent, what's left, when it starts again. */
     public record Usage(long spent, long remaining, Instant resetsAt) {
 
-        /** @deprecated use remaining() (until 1.0) */
-        @Deprecated public long left() { return remaining; }
     }
 
     /** Whether a planned action fits, and its cost line, e.g. "12 calls · 488 remaining". */
     public record Estimate(boolean fits, long cost, long remaining, String text) {
 
-        /** @deprecated use remaining() (until 1.0) */
-        @Deprecated public long left() { return remaining; }
     }
 
     /** What a run of an action spent, and why it stopped early (null: it finished). */
@@ -75,11 +57,6 @@ public class Steward {
         public boolean finished() {
             return stopped == null;
         }
-    }
-
-    /** @deprecated how many more fit is plan.estimate().howMany() (until 1.0) */
-    @Deprecated
-    public record Room(long times, long each, long available, String text) {
     }
 
     /**
@@ -129,7 +106,7 @@ public class Steward {
     private final Pacer pacer;
     private final Rechecks rechecks;
     private final Learnt learnt;
-    private final Estimates estimates;
+    final Estimates estimates;                                   // Offer reads it (package)
     private final Shares shares;
     private final Holds holds = new Holds();
     private final Levels levels = new Levels(this);
@@ -224,14 +201,6 @@ public class Steward {
         return allowances.keySet().stream().map(this::balance).toList();
     }
 
-    /** @deprecated use balance(resource) (until 1.0) */
-    @Deprecated
-    public synchronized Now now(String resource) {
-        Balance b = balance(resource);
-        return new Now(b.resource(), b.label(), b.unit(), b.limit(), b.spent(), b.remaining(), b.reserve(), b.resetsAt(),
-                b.checkedAt(), b.fromApi(), b.warnings(), b.mode());
-    }
-
     /** An allowance's balance now (a new period starts it again); never calls the API. IllegalArgumentException for one not declared. */
     public synchronized Balance balance(String resource) {
         Allowance a = allowance(resource);
@@ -275,18 +244,6 @@ public class Steward {
         allowance(resource);
         return new CallBuilder(this, resource, 1, null, null);
     }
-
-    /** @deprecated use call(resource).cost(cost).run(call) (until 1.0) */
-    @Deprecated(forRemoval = true)
-    public <T> T spend(String resource, long cost, Supplier<T> call) { return call(resource).cost(cost).run(call); }
-
-    /** @deprecated use call(resource).cost(cost).importance(priority).run(call) (until 1.0) */
-    @Deprecated(forRemoval = true)
-    public <T> T spend(String resource, long cost, Priority priority, Supplier<T> call) { return call(resource).cost(cost).importance(priority).run(call); }
-
-    /** @deprecated use call(resource).costAtMost(most).run(call, cost) (until 1.0) */
-    @Deprecated(forRemoval = true)
-    public <T> T spend(String resource, long most, Supplier<T> call, ToLongFunction<T> cost) { return call(resource).costAtMost(most).run(call, cost); }
 
     /** Records what a call spent (for calls whose cost is known only once they've answered). */
     public synchronized void spent(String resource, long cost) {
@@ -336,7 +293,7 @@ public class Steward {
     private Refused refuse(String resource, String why) {
         refusalCounts.computeIfAbsent(resource, k -> new AtomicLong()).incrementAndGet();
         Watching.Watch w = watching.peek(resource);
-        Instant until = w != null && w.usedUp(clock.instant()) ? w.usedUpUntil : now(resource).resetsAt();
+        Instant until = w != null && w.usedUp(clock.instant()) ? w.usedUpUntil : balance(resource).resetsAt();
         Duration wait = until == null ? null : Duration.between(clock.instant(), until);
         return new Refused(why, wait == null || wait.isNegative() ? null : wait);
     }
@@ -344,12 +301,6 @@ public class Steward {
     /** Waits with this instead of sleeping (tests). */
     void waitWith(Pacer.Waiting w) {
         pacer.waiting = w;
-    }
-
-    /** @deprecated use run(action.times(units), work) or run(action.every(…).over(…), work) (until 1.0) */
-    @Deprecated
-    public <T> Ran<T> run(Action action, long units, String settings, Supplier<T> work) {
-        return run(new Job(action, units, settings), work);
     }
 
     /**
@@ -407,23 +358,6 @@ public class Steward {
         return learnt.most(action, units, settings);
     }
 
-    /** @deprecated use plan().add(action.times(units)).estimate() (until 1.0) */
-    @Deprecated
-    public Estimate estimate(Action action, long units, String settings) {
-        recheckIfOld(action.resource());
-        return estimates.estimate(action, units, settings);
-    }
-
-    /** @deprecated use plan().add(action.times(units)).estimate().howMany() (until 1.0) */
-    @Deprecated
-    public Room room(Action action, long units, String settings) {
-        recheckIfOld(action.resource());
-        return estimates.room(action, units, settings);
-    }
-
-    /** @deprecated use plan().add(action.times(units)).confirmation() (until 1.0) */
-    @Deprecated public Offer offer(Action action, long units, String settings) { return Offer.of(this, action, units, settings); }
-
     /**
      * How heavy work costing {@code each} is on this allowance: how many runs a period covers, against the app's bands
      * (inside Steward.as on a pooled allowance with a per-user limit: the person's limit).
@@ -438,12 +372,6 @@ public class Steward {
         return levels.level(j.action().resource(), likely(j.action(), j.count(), j.key()), bands);
     }
 
-    /** @deprecated use level(action.times(units), bands) (until 1.0) */
-    @Deprecated
-    public Level level(Action action, long units, String settings, Level.Bands bands) {
-        return level(new Job(action, units, settings), bands);
-    }
-
     /** At the rate spent so far this period: when it would run out (null: it lasts, or too early to tell). */
     public synchronized Forecast forecast(String resource) {
         Allowance a = allowance(resource);
@@ -454,9 +382,6 @@ public class Steward {
     public Plan plan() {
         return new Plan(this, estimates);
     }
-
-    /** @deprecated use plan(): its allowance comes from its jobs (until 1.0) */
-    @Deprecated public Plan plan(String resource) { return plan().on(resource); }
 
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
     long planned(Action action, long units, String settings) {

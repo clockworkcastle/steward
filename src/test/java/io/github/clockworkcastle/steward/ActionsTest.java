@@ -47,10 +47,10 @@ class ActionsTest {
     @Test
     void anActionsCostIsItsUnitsAdded() {
         steward.spent("scores-api", 48);                                                   // 902 to spend
-        assertThat(steward.estimate(REFRESH, 6, null).text()).isEqualTo("6 calls · 902 remaining");
-        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls · 902 remaining");
-        assertThat(steward.room(REFRESH, 6, null).text()).isEqualTo("150 more (6 calls each, 902 remaining)");
-        assertThat(steward.room(BACKFILL, 75, null).text()).isEqualTo("at least 12 more (75 calls each, 902 remaining)");
+        assertThat(steward.plan().add(new Job(REFRESH, 6, null)).estimate().text()).startsWith("6 calls · 902 remaining");
+        assertThat(steward.plan().add(new Job(BACKFILL, 75, null)).estimate().text()).startsWith("up to 75 calls · 902 remaining");
+        assertThat(steward.plan().add(new Job(REFRESH, 6, null)).estimate().howMany()).isEqualTo(150);
+        assertThat(steward.plan().add(new Job(BACKFILL, 75, null)).estimate().howMany()).isEqualTo(12);
         assertThat(Cost.each(1).plus(2).total(5)).isEqualTo(7);
         assertThat(Cost.fixed(3).total(40)).isEqualTo(3);
     }
@@ -60,8 +60,8 @@ class ActionsTest {
         steward.spent("scores-api", 890);                                                  // 60 to spend
         AtomicBoolean ran = new AtomicBoolean();
 
-        assertThat(steward.estimate(BACKFILL, 75, null).text()).isEqualTo("up to 75 calls needed, 60 remaining until it resets");
-        assertThatThrownBy(() -> steward.run(BACKFILL, 75, null, () -> ran.getAndSet(true)))
+        assertThat(steward.plan().add(new Job(BACKFILL, 75, null)).estimate().text()).startsWith("up to 75 calls needed, 60 remaining until it resets");
+        assertThatThrownBy(() -> steward.run(new Job(BACKFILL, 75, null), () -> ran.getAndSet(true)))
                 .isInstanceOf(Steward.Refused.class)
                 .hasMessage("75 calls needed, 60 remaining (50 kept spare) until it resets");
         assertThat(ran).isFalse();
@@ -71,9 +71,9 @@ class ActionsTest {
     void aStepByStepActionStopsWhenTheAllowanceRunsLow() {
         steward.spent("scores-api", 947);                                                  // 3 to spend
 
-        Steward.Ran<Object> ran = steward.run(FEED, 10, "every 2 min", () -> {
+        Steward.Ran<Object> ran = steward.run(new Job(FEED, 10, "every 2 min"), () -> {
             for (int call = 0; call < 10; call++) {
-                steward.spend("scores-api", 1, () -> "ok");
+                steward.call("scores-api").cost(1).run(() -> "ok");
             }
             return null;
         });
@@ -87,7 +87,7 @@ class ActionsTest {
     @Test
     void whatRunsReallyCostIsLearntPerSetting() {
         for (long cost : new long[] {78, 84, 81}) {
-            Steward.Ran<String> ran = steward.run(FEED, 30, "every 2 min", () -> {
+            Steward.Ran<String> ran = steward.run(new Job(FEED, 30, "every 2 min"), () -> {
                 steward.spent("scores-api", cost);
                 return "done";
             });
@@ -97,18 +97,17 @@ class ActionsTest {
         }
 
         assertThat(steward.likely(FEED, 30, "every 2 min")).isEqualTo(81);
-        assertThat(steward.estimate(FEED, 30, "every 2 min").text()).isEqualTo("about 81 calls · 707 remaining");
-        assertThat(steward.room(FEED, 30, "every 2 min").text()).isEqualTo("about 8 more (81 calls each, 707 remaining)");
-        assertThat(steward.room(FEED, 30, "every 2 min").times()).isEqualTo(8);
+        assertThat(steward.plan().add(new Job(FEED, 30, "every 2 min")).estimate().text()).startsWith("about 81 calls · 707 remaining");
+        assertThat(steward.plan().add(new Job(FEED, 30, "every 2 min")).estimate().howMany()).isEqualTo(8);
         assertThat(steward.balance("scores-api").warnings()).isEmpty();                     // 81 isn't far from 90
         assertThat(steward.likely(FEED, 30, "every 5 min")).isEqualTo(90);               // not learnt yet: as declared
-        assertThat(steward.estimate(FEED, 30, "every 5 min").text()).isEqualTo("90 calls · 707 remaining");
+        assertThat(steward.plan().add(new Job(FEED, 30, "every 5 min")).estimate().text()).startsWith("90 calls · 707 remaining");
     }
 
     @Test
     void aLearntCostFarFromTheDeclaredOneWarns() {
         for (long cost : new long[] {84, 78, 81}) {                                     // declared: 45 x 3 = 135
-            steward.run(FEED, 45, "every 2 min", () -> {
+            steward.run(new Job(FEED, 45, "every 2 min"), () -> {
                 steward.spent("scores-api", cost);
                 return null;
             });
@@ -124,7 +123,7 @@ class ActionsTest {
         RestClient scores = builder.build();
         resource.expect(ExpectedCount.times(2), requestTo("http://scores/fixtures")).andRespond(withSuccess());
 
-        Steward.Ran<Object> ran = steward.run(REFRESH, 2, null, () -> {
+        Steward.Ran<Object> ran = steward.run(new Job(REFRESH, 2, null), () -> {
             scores.get().uri("http://scores/fixtures").retrieve().toBodilessEntity();
             scores.get().uri("http://scores/fixtures").retrieve().toBodilessEntity();
             return null;
@@ -142,21 +141,21 @@ class ActionsTest {
             saved.recordRun("scores-api", "live match", "every 2 min", cost, TEN_AM);
         }
 
-        Plan.Total day = steward.plan("scores-api")
-                .add(REFRESH, 6).add(REFRESH, 3)
-                .add(FEED, 30, "every 2 min").add(FEED, 30, "every 2 min").add(FEED, 30, "every 2 min")
-                .total();
+        Plan.Total day = steward.plan()
+                .add(new Job(REFRESH, 6, null)).add(new Job(REFRESH, 3, null))
+                .add(new Job(FEED, 30, "every 2 min")).add(new Job(FEED, 30, "every 2 min")).add(new Job(FEED, 30, "every 2 min"))
+                .estimate();
         assertThat(day.text()).isEqualTo("249 calls · fits · 653 to spare");
         assertThat(day.fits()).isTrue();
 
-        Plan.Total tooMuch = steward.plan("scores-api").add(BACKFILL, 950).afterTheReset(BACKFILL, 120, null).total();
+        Plan.Total tooMuch = steward.plan().add(new Job(BACKFILL, 950, null)).afterTheReset(new Job(BACKFILL, 120, null)).estimate();
         assertThat(tooMuch.text()).isEqualTo("950 calls · 48 short · 120 after the reset");
         assertThat(tooMuch.fits()).isFalse();
         Action optional = Action.of("scores-api", "prefetch", Cost.each(1)).at(Priority.OPTIONAL);
-        Plan.Total withOptional = steward.plan("scores-api").add(REFRESH, 6).add(optional, 700).total();   // optional: 652 at most
+        Plan.Total withOptional = steward.plan().add(new Job(REFRESH, 6, null)).add(new Job(optional, 700, null)).estimate();   // optional: 652 at most
         assertThat(withOptional.text()).isEqualTo("706 calls · fits · 196 to spare · 700 of it optional, 652 remaining for optional work");
         assertThat(withOptional.fits()).isFalse();
-        assertThatThrownBy(() -> steward.plan("scores-api").add(Action.of("other-api", "x", Cost.fixed(1)), 1))
+        assertThatThrownBy(() -> steward.plan().add(new Job(Action.of("other-api", "x", Cost.fixed(1)), 1, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -164,7 +163,7 @@ class ActionsTest {
     void inMemoryRunsAreLearntToo() {
         Steward inMemory = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(), Clock.fixed(TEN_AM, ZoneOffset.UTC));
         for (long cost : new long[] {10, 12, 14}) {
-            inMemory.run(FEED, 5, null, () -> {
+            inMemory.run(new Job(FEED, 5, null), () -> {
                 inMemory.spent("scores-api", cost);
                 return null;
             });
@@ -176,7 +175,7 @@ class ActionsTest {
     void theMostARunHasCostIsKeptBesideTheLikelyCost() {
         Action match = Action.of("scores-api", "live match", Cost.each(2)).stepByStep();   // 2 per refresh
         for (long cost : new long[] {129, 141, 126}) {
-            steward.run(match, 60, "refresh 120 s", () -> {
+            steward.run(new Job(match, 60, "refresh 120 s"), () -> {
                 steward.spent("scores-api", cost);
                 return null;
             });

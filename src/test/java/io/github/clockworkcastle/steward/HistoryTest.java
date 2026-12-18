@@ -25,15 +25,15 @@ class HistoryTest {
         for (int day = 0; day < 7; day++) {
             clock.now = Instant.parse("2026-11-01T09:00:00Z").plus(Duration.ofDays(day));
             if (day < ranOut) {
-                s.spend("scores-api", 1000, () -> "ok");
+                s.call("scores-api").cost(1000).run(() -> "ok");
                 clock.now = clock.now.plus(Duration.ofMinutes(9 * 60 + 10));
                 try {
-                    s.spend("scores-api", 350, () -> "ok");
+                    s.call("scores-api").cost(350).run(() -> "ok");
                 } catch (Steward.Refused expected) {
                     // ran out
                 }
             } else {
-                s.spend("scores-api", 500, () -> "ok");
+                s.call("scores-api").cost(500).run(() -> "ok");
             }
         }
         clock.now = Instant.parse("2026-11-08T09:00:00Z");            // the 7th day ends

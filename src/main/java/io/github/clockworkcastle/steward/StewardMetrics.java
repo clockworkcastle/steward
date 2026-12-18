@@ -28,8 +28,6 @@ public class StewardMetrics implements MeterBinder {
             Tags tags = Tags.of("resource", resource);
             Gauge.builder("steward.remaining", steward, s -> s.balance(resource).remaining()).tags(tags).baseUnit(n.unit())
                     .description("What's remaining this period").register(registry);
-            Gauge.builder("steward.left", steward, s -> s.balance(resource).remaining()).tags(tags).baseUnit(n.unit())
-                    .description("Deprecated until 1.0: steward.remaining").register(registry);
             Gauge.builder("steward.spent", steward, s -> s.balance(resource).spent()).tags(tags).baseUnit(n.unit())
                     .description("What's been spent this period").register(registry);
             Gauge.builder("steward.limit", steward, s -> s.balance(resource).limit()).tags(tags).baseUnit(n.unit())
