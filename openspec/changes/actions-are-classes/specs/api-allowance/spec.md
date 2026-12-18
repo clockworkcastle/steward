@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One way to declare work
-Work SHALL be declared only as classes implementing `StewardAction`. Steward SHALL give apps no way to make its own description
+Work SHALL be declared only as classes implementing `Action`. Steward SHALL give apps no way to make its own description
 of an action (`ActionInfo`): no public constructor or factory; it SHALL hand one out read-only (`Job.action()`,
 `Plan.Item.action()`, `Calls.action()`, `Actions.action(name)`). In Spring Boot, beans of the old record type SHALL no
 longer exist to be read.
@@ -9,7 +9,7 @@ longer exist to be read.
 Checked by: no test yet
 
 #### Scenario: Declared as a class
-- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements StewardAction`
+- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements Action`
 - **THEN** `GET /allowances/actions/squads/confirmation?units=40` with 900 remaining answers "up to 40 calls · 850 remaining"
 
 #### Scenario: Read, not made
@@ -31,10 +31,25 @@ Checked by: `TypedActionsTest`
 - **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary
 - **THEN** its estimate is 6 calls
 
+### Requirement: One mark for spending an allowance
+`@Spends("goal-api")` SHALL mark an action class (its runs spend that allowance) and an endpoint interface (its calls
+count against it); on a bean method `@Spends(value = "trains-api", cost = 2)` SHALL guard each call. `cost` or
+`priority` given on a type SHALL stop the start, naming the type.
+
+Checked by: no test yet
+
+#### Scenario: Three places, one mark
+- **WHEN** `@Spends("goal-api") @Cost(1) record Squads() implements Action`, `@Spends("goal-api") interface GoalEndpoints` and a bean method `@Spends(value = "trains-api", cost = 2)` are used
+- **THEN** a Squads run spends goal-api, GoalEndpoints' calls count against goal-api, and each bean call spends 2 of trains-api
+
+#### Scenario: Cost on a type
+- **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements Action` is declared
+- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost"
+
 ## MODIFIED Requirements
 
 ### Requirement: Actions as classes
-A class implementing `StewardAction` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
+A class implementing `Action` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
 (`@Cost`, or `cost()`) it SHALL be priced, confirmed and run against that API at that cost; one without SHALL cost
 nothing and SHALL be refused by `run`.
 
@@ -49,7 +64,7 @@ Checked by: `TypedActionsTest`
 - **THEN** nothing is spent, and running it is refused with "GameFinished costs nothing"
 
 ### Requirement: Spring events
-In Spring Boot, publishing a `StewardAction` as a Spring event SHALL do what `steward.publish` does.
+In Spring Boot, publishing an `Action` as a Spring event SHALL do what `steward.publish` does.
 
 Checked by: `StaleOnTest`
 
