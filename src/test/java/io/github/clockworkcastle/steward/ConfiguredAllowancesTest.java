@@ -55,14 +55,14 @@ class ConfiguredAllowancesTest {
                 .withProperty("steward.allowances.odds-api.recheck-after", "5m")
                 .withProperty("steward.allowances.odds-api.ask-above", "0");
 
-        List<Allowance> all = ConfiguredAllowance.from(env);
+        List<StewardAllowance> all = ConfiguredAllowance.from(env);
 
         assertThat(all).hasSize(1);
-        Allowance odds = all.getFirst();
+        StewardAllowance odds = all.getFirst();
         assertThat(odds.resource()).isEqualTo("odds-api");
         assertThat(odds.label()).isEqualTo("odds-api");
         assertThat(odds.unit()).isEqualTo("credits");
-        assertThat(odds.period()).isEqualTo(Allowance.Period.MONTH);
+        assertThat(odds.period()).isEqualTo(StewardAllowance.Period.MONTH);
         assertThat(odds.reserve()).isZero();
         assertThat(odds.optionalFloor()).isEqualTo(0.2);
         assertThat(odds.headers()).isEqualTo(Headers.remaining("x-requests-remaining").withUsed("x-requests-used").withCost("x-requests-last"));
@@ -75,7 +75,7 @@ class ConfiguredAllowancesTest {
     @Test
     void declaredTwiceStopsTheStart() {
         app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day")
-                .withBean(Allowance.class, () -> Fixtures.SCORES)
+                .withBean(StewardAllowance.class, () -> Fixtures.SCORES)
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("scores-api");
@@ -112,7 +112,7 @@ class ConfiguredAllowancesTest {
 
     @Test
     void aResetHeaderReplacesANamedSetsOwn() {
-        Allowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
+        StewardAllowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
                 .withProperty("steward.allowances.scores-api.reset-header", "x-calls-reset")
                 .withProperty("steward.allowances.scores-api.reset-format", "iso-8601"));
         assertThat(a.headers()).isEqualTo(Headers.X_RATELIMIT.withReset("x-calls-reset", Headers.Reset.ISO_8601));
@@ -133,7 +133,7 @@ class ConfiguredAllowancesTest {
 
     @Test
     void howLongACallWaitsForThePace() {
-        Allowance a = one(env().withProperty("steward.allowances.scores-api.pace", "10/minute")
+        StewardAllowance a = one(env().withProperty("steward.allowances.scores-api.pace", "10/minute")
                 .withProperty("steward.allowances.scores-api.pace-wait", "5s"));
         assertThat(a.pace()).isEqualTo(Pace.perMinute(10).waitingAtMost(Duration.ofSeconds(5)));
     }
@@ -146,11 +146,11 @@ class ConfiguredAllowancesTest {
 
     @Test
     void aPooledAllowanceAsTheDocsShowIt() {                  // Pooled Allowances, In application.yaml
-        Allowance a = one(env().withProperty("steward.allowances.scores-api.mode", "pooled")
+        StewardAllowance a = one(env().withProperty("steward.allowances.scores-api.mode", "pooled")
                 .withProperty("steward.allowances.scores-api.per-user-limit", "50")
                 .withProperty("steward.allowances.scores-api.per-user-period", "day"));
-        assertThat(a.mode()).isEqualTo(Allowance.Mode.POOLED);
-        assertThat(a.perUser()).isEqualTo(new Allowance.PerUser(50, Allowance.Period.DAY));
+        assertThat(a.mode()).isEqualTo(StewardAllowance.Mode.POOLED);
+        assertThat(a.perUser()).isEqualTo(new StewardAllowance.PerUser(50, StewardAllowance.Period.DAY));
     }
 
     @Test
@@ -161,7 +161,7 @@ class ConfiguredAllowancesTest {
 
     @Test
     void itsOwnUsedUpRule() {
-        Allowance a = one(env().withProperty("steward.allowances.scores-api.used-up-status", "401")
+        StewardAllowance a = one(env().withProperty("steward.allowances.scores-api.used-up-status", "401")
                 .withProperty("steward.allowances.scores-api.used-up-retry-after", "0s"));
         assertThat(a.usedUp(401, null)).isTrue();
         assertThat(a.usedUp(429, 3600L)).isFalse();
@@ -169,7 +169,7 @@ class ConfiguredAllowancesTest {
 
     @Test
     void withoutAUsedUpRuleTheDefault() {
-        Allowance a = one(env());
+        StewardAllowance a = one(env());
         assertThat(a.usedUp(429, 3600L)).isTrue();                   // over a minute: used up
         assertThat(a.usedUp(429, 30L)).isFalse();                    // a speed limit's
         assertThat(a.usedUp(401, null)).isFalse();
@@ -216,7 +216,7 @@ class ConfiguredAllowancesTest {
     void aFailingUsageEndpointSaysSo() throws Exception {
         HttpServer api = usageEndpoint(new AtomicInteger(), 500);
         try {
-            Allowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
+            StewardAllowance a = one(env().withProperty("steward.allowances.scores-api.headers", "x-ratelimit")
                     .withProperty("steward.allowances.scores-api.usage-url", "http://127.0.0.1:" + api.getAddress().getPort() + "/usage"));
             assertThatThrownBy(a::usage).hasMessage("scores-api's usage check answered 500");
             app.withPropertyValues("steward.allowances.scores-api.limit=1000", "steward.allowances.scores-api.period=day",
@@ -240,8 +240,8 @@ class ConfiguredAllowancesTest {
     }
 
     /** The one allowance these properties declare. */
-    private static Allowance one(MockEnvironment env) {
-        List<Allowance> all = ConfiguredAllowance.from(env);
+    private static StewardAllowance one(MockEnvironment env) {
+        List<StewardAllowance> all = ConfiguredAllowance.from(env);
         assertThat(all).hasSize(1);
         return all.getFirst();
     }

@@ -34,7 +34,7 @@ class OfferTest {
         steward = stewardOf(Fixtures.SCORES);
     }
 
-    Steward stewardOf(Allowance allowance) {
+    Steward stewardOf(StewardAllowance allowance) {
         Steward s = new Steward(List.of(allowance), store, Clock.fixed(Fixtures.TEN_AM, ZoneOffset.UTC));
         s.said("scores-api", 952L, 1000L, null);                    // 902 for normal work
         return s;
@@ -65,7 +65,7 @@ class OfferTest {
 
     @Test
     void alwaysAskWhenAskAboveIsZero() {
-        Steward asking = stewardOf(new Allowance() {
+        Steward asking = stewardOf(new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }

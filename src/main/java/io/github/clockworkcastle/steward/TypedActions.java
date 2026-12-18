@@ -18,7 +18,7 @@ import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 
 /**
- * ActionInfo classes ({@link Action}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
+ * ActionInfo classes ({@link StewardAction}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
  * @Cost, @Importance, @StepByStep, @Reserved), its name, its fields by name, and one built from text (the web API). Core: no Spring.
  */
 final class TypedActions {
@@ -68,7 +68,7 @@ final class TypedActions {
     }
 
     /** One run's cost: @Cost (else 1) times the items of each @CostEach field. */
-    static long cost(Action action) {
+    static long cost(StewardAction action) {
         Class<?> type = action.getClass();
         io.github.clockworkcastle.steward.endpoint.Cost c = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
         long cost = c == null ? 1 : c.value();
@@ -89,12 +89,12 @@ final class TypedActions {
     }
 
     /** One run of it, its learnt cost kept apart for these settings. */
-    static Job job(Action action, String settings) {
+    static Job job(StewardAction action, String settings) {
         return new Job(action(action.getClass(), action.cost()), 1, settings == null ? "" : settings);
     }
 
     /** Runs it; once it finishes, it has happened. */
-    static <T> Steward.Ran<T> run(Steward steward, Action action, String settings, Supplier<T> work) {
+    static <T> Steward.Ran<T> run(Steward steward, StewardAction action, String settings, Supplier<T> work) {
         Steward.Ran<T> ran = steward.run(job(action, settings), work);
         if (ran.stopped() == null) {
             steward.publish(action);
@@ -103,7 +103,7 @@ final class TypedActions {
     }
 
     /** Its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
-    static List<Work> work(Steward steward, Action action) {
+    static List<Work> work(Steward steward, StewardAction action) {
         List<Work> out = new ArrayList<>();
         if (costed(action.getClass())) {
             out.add(job(action, ""));
@@ -164,7 +164,7 @@ final class TypedActions {
     }
 
     /** A record built from text values by field name (the web API's query): numbers, true/false, names, comma lists. */
-    static Action build(Class<? extends Action> type, Map<String, String> text) {
+    static StewardAction build(Class<? extends StewardAction> type, Map<String, String> text) {
         if (!type.isRecord()) {
             throw new IllegalArgumentException(type.getSimpleName() + " isn't a record, so it can't be built from a request");
         }

@@ -13,27 +13,30 @@
 - **A fetch log** (`steward_fetch`): when each call was last fetched and saved; `@StaleAfter` on the method says when
   it's due again, and an allowance's `fetch` rules (`path`, `stale-after`) override it without a rebuild. `@SaveWith` hands each response to the app's code and logs the fetch together; a failed
   save leaves the call due. Steward never keeps or maps the data.
-- **The `Endpoints` bean:** `read` and `readWithInfo` (fetch first only if due), `evict`, `Endpoints.refetch`,
-  `Endpoints.savedOnly`, `stale-if-low`, `StalenessPolicy`; `calls(ScoresApi::fixtures)` as plan work, with
-  `forEach(param, items)` and `times(n)`. Outside Spring Boot: `new Endpoints(steward, beans).register(...)`.
+- **The `StewardEndpoints` bean:** `read` and `readWithInfo` (fetch first only if due), `evict`, `StewardEndpoints.refetch`,
+  `StewardEndpoints.savedOnly`, `stale-if-low`, `StalenessPolicy`; `calls(ScoresApi::fixtures)` as plan work, with
+  `forEach(param, items)` and `times(n)`. Outside Spring Boot: `new StewardEndpoints(steward, beans).register(...)`.
 - **No code in annotation strings:** endpoint rules name classes the compiler checks (`@ForEach(Leagues.class)`,
   `@With(…, value = TickedMarkets.class)`, `@Pages(…, until = LastResultsPage.class)`, `@SaveWith(FixtureSaver.class)`,
   `@CountFrom(UsageShown.class)`); `@Cost(1)` is a number, on a method or the whole interface, times each `@CostEach`
-  parameter's items. An app's own class saves with the fetch through `Endpoints.save(…)`. Steward no longer needs
-  `spring-expression` at all; `new Endpoints(steward, rules…)` replaces the map of beans.
-- **Actions are classes:** a record implementing `Action`, with `@Spends` and `@Cost` when it spends calls;
+  parameter's items. An app's own class saves with the fetch through `StewardEndpoints.save(…)`. Steward no longer needs
+  `spring-expression` at all; `new StewardEndpoints(steward, rules…)` replaces the map of beans.
+- **Actions are classes:** a record implementing `StewardAction`, with `@Spends` and `@Cost` when it spends calls;
   `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
   On its own it is work done once; `times(units[, settings])`, `every(frequency).over(span)`, `@UpTo`, `@Importance`,
   `@StepByStep`, `@Reserved` (holds its likely cost while it runs), a calls list (`Calls.of(Squads.class, …)`), and a
   cost from `@CostEach` fields or its own `cost()`. `steward.likely(job)` and `most(job)` say what one is likely to
   cost. This is the only way to declare work: the value record (`Action.of(…)`, `stepByStep()`, `at()`, `ranged()`,
   `reserved()`) is gone, and what Steward knows about an action is now `ActionInfo`, handed out to read
-  (`job.action()`, `calls.action()`) but not made by apps. `Actions.of(steward, calls[, classes])`; Spring `Action`
+  (`job.action()`, `calls.action()`) but not made by apps. `StewardActions.of(steward, calls[, classes])`; Spring `Action`
   beans are no longer read.
-- **Names:** what an app writes is named for what it is; only Steward and its Spring plumbing carry its name.
-  `StewardAction` → `Action`; `@StewardApi` → `@Spends`, one mark for "this spends that allowance" on action classes,
-  endpoint interfaces and bean methods (`@Spends(resource = …)` → `@Spends(value = …)`, or `@Spends("trains-api")`).
-  A `cost` or `priority` in `@Spends` on a type stops the start: types take `@Cost` and `@Importance`.
+- **Names:** what an app implements or injects carries Steward's name, so it can't clash with another library's
+  (Java has no import aliases): `Allowance` → `StewardAllowance`, `Endpoints` → `StewardEndpoints`, `Actions` →
+  `StewardActions`; the actions interface is `StewardAction`. What Steward hands back keeps a plain name. The Actuator
+  endpoint class is `StewardActuatorEndpoint` (its URL is unchanged). `@StewardApi` → `@Spends`, one mark for "this
+  spends that allowance" on action classes, endpoint interfaces and bean methods (`@Spends(resource = …)` →
+  `@Spends(value = …)`, or `@Spends("trains-api")`). A `cost` or `priority` in `@Spends` on a type stops the start:
+  types take `@Cost` and `@Importance`.
 - **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
   list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
 - **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.
@@ -43,13 +46,13 @@
   each call at its own cost.
 - **Web API** (Spring Boot): balances, usage level, whether to ask before work (one action or a plan) and an
   action's calls, for an app's pages, under `steward.web.base-path` (default `/allowances`); off with
-  `steward.web.enabled: false`. Reads and plans only. **`Actions`** gives the same answers in plain Java.
+  `steward.web.enabled: false`. Reads and plans only. **`StewardActions`** gives the same answers in plain Java.
 - **Prices:** a calls answer gives each call's cost and adds the due ones up (`amount`, and "24 credits");
   `actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` say what an action costs from its
   fields, worded, so a page shows costs without knowing any.
 - **Offers from calls lists:** a plan part with no units, or `?calls=due|all` on an action's confirmation, is
   priced from the action's own calls list, each call at its own cost. A plan holding calls of their own cost (12
-  competitions at 2 credits) now prices them at that cost, not at the action's per unit (`Actions.confirmationFor`,
+  competitions at 2 credits) now prices them at that cost, not at the action's per unit (`StewardActions.confirmationFor`,
   `Confirmation.Ask`).
 - **Expected pages:** `@Pages(..., expect = SeasonSaved.class)` names an `ExpectedPages` class that says how many pages
   a call should take (a season's results already saved: the newest page). Estimates and calls lists count that, then

@@ -31,12 +31,12 @@ import org.sqlite.SQLiteDataSource;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 
-/** Endpoints from an HTTP interface: values, costs, the fetch log, savers, reads and plans (built by hand, no Spring Boot). */
+/** StewardEndpoints from an HTTP interface: values, costs, the fetch log, savers, reads and plans (built by hand, no Spring Boot). */
 class EndpointsTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
-    static final Allowance SCORES = new Allowance() {
+    static final StewardAllowance SCORES = new StewardAllowance() {
         public String resource() { return "scores-api"; }
         public long limit() { return 950; }
         public Period period() { return Period.DAY; }
@@ -78,7 +78,7 @@ class EndpointsTest {
     Path tmp;
     Moving clock;
     Steward steward;
-    Endpoints endpoints;
+    StewardEndpoints endpoints;
     ScoresApi api;
     MockRestServiceServer server;
     ScoresApi.Store store;
@@ -100,7 +100,7 @@ class EndpointsTest {
         client = builder.build();
         store = new ScoresApi.Store();
         settings = new ScoresApi.Settings(store);
-        endpoints = new Endpoints(steward, ScoresApi.rules(settings, store));
+        endpoints = new StewardEndpoints(steward, ScoresApi.rules(settings, store));
         api = endpoints.register(ScoresApi.class, proxy(ScoresApi.class), "scores-api");
     }
 
@@ -161,8 +161,8 @@ class EndpointsTest {
     @Test
     void aReadFetchesOnlyWhenDue() {
         expect("/fixtures/PL", "[\"Arsenal v Leeds\"]");                    // once: the second read is from the store
-        Endpoints.Read<List<String>> first = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
-        Endpoints.Read<List<String>> second = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> first = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> second = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
         assertThat(first.fetched()).isTrue();
         assertThat(second.fetched()).isFalse();
         assertThat(second.value()).containsExactly("Arsenal v Leeds");
@@ -175,9 +175,9 @@ class EndpointsTest {
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
         endpoints.read(ScoresApi::fixtures, "PL", () -> null);
         clock.now = TEN_AM.plus(Duration.ofMinutes(10));
-        assertThat(Endpoints.refetch(() -> endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> null)).fetched()).isTrue();
+        assertThat(StewardEndpoints.refetch(() -> endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> null)).fetched()).isTrue();
         endpoints.evict(ScoresApi::fixtures, "ELC");                        // never fetched: nothing to forget
-        assertThat(Endpoints.savedOnly(() -> endpoints.readWithInfo(ScoresApi::fixtures, "ELC", () -> "saved")).fetched())
+        assertThat(StewardEndpoints.savedOnly(() -> endpoints.readWithInfo(ScoresApi::fixtures, "ELC", () -> "saved")).fetched())
                 .as("offline: never fetches").isFalse();
         clock.now = TEN_AM.plus(Duration.ofHours(2));
         assertThat(endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), () -> "due")).isEqualTo("due");
@@ -190,7 +190,7 @@ class EndpointsTest {
         api.fixtures("PL");
         steward.spent("scores-api", 901);                                    // nothing left
         clock.now = TEN_AM.plus(Duration.ofHours(8));
-        Endpoints.Read<List<String>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
+        StewardEndpoints.Read<List<String>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"));
         assertThat(r.stale()).isTrue();
         assertThat(r.fetched()).isFalse();
         assertThat(r.age()).isEqualTo(Duration.ofHours(8));

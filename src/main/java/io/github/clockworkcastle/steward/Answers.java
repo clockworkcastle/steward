@@ -32,12 +32,12 @@ final class Answers {
      * allowance says where they are), records the call's real cost (the API's cost header, else what was left before
      * less after, else the declared cost) and what's left, and notes anything that doesn't add up. Under Steward's lock.
      */
-    static void answered(Steward steward, Allowance a, Function<String, String> header, long declared) {
+    static void answered(Steward steward, StewardAllowance a, Function<String, String> header, long declared) {
         answered(steward, a, a.headers(), header, declared);
     }
 
     /** The same, reading the numbers where {@code h} says (a call defined by hand's countFrom: its own names). */
-    static void answered(Steward steward, Allowance a, Headers h, Function<String, String> header, long declared) {
+    static void answered(Steward steward, StewardAllowance a, Headers h, Function<String, String> header, long declared) {
         synchronized (steward) {
             String resource = a.resource();
             Watching watching = steward.watching;
@@ -77,7 +77,7 @@ final class Answers {
     }
 
     /** What the API itself said (null: it didn't say that): its count wins over ours. Under Steward's lock. */
-    static void said(Steward steward, Allowance a, Long remaining, Long limit, java.time.Instant resetsAt) {
+    static void said(Steward steward, StewardAllowance a, Long remaining, Long limit, java.time.Instant resetsAt) {
         if (remaining == null && limit == null && resetsAt == null) {
             return;
         }
@@ -95,7 +95,7 @@ final class Answers {
     }
 
     /** A speed limit's 429: nothing spent, but what its headers say is still taken. Under Steward's lock. */
-    static void rateLimited(Steward steward, Allowance a, Function<String, String> header) {
+    static void rateLimited(Steward steward, StewardAllowance a, Function<String, String> header) {
         Headers h = a.headers();
         java.time.Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), steward.clock.instant());
         steward.watching.noteReset(a.resource(), reset, steward.clock.instant());

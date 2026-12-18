@@ -11,7 +11,7 @@ import java.util.Map;
  * A limited API's allowance, as a bean of the app's: its calls or credits. How many a period gives, how many to keep
  * spare, and how its provider counts. Steward keeps the app within it.
  */
-public interface Allowance {
+public interface StewardAllowance {
 
     /** Its name, used everywhere else to point at it, e.g. "scores-api" or "football-db". */
     String resource();

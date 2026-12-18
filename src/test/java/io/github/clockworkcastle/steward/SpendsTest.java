@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 class SpendsTest {
 
     /** 3 calls a day, through a vendor SDK. */
-    static final Allowance READS = new Allowance() {
+    static final StewardAllowance READS = new StewardAllowance() {
         public String resource() { return "trains-api"; }
         public String label() { return "Trains API"; }
         public String unit() { return "calls"; }
@@ -58,7 +58,7 @@ class SpendsTest {
 
     ApplicationContextRunner app = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
-            .withBean(Allowance.class, () -> READS)
+            .withBean(StewardAllowance.class, () -> READS)
             .withBean(Departures.class, Departures::new);
 
     @Test

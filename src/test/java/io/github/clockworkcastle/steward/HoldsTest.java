@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 /** Reservations (0.5): a reserved run holds its likely cost while it runs. */
 class HoldsTest {
 
-    static final Allowance ODDS = new Allowance() {
+    static final StewardAllowance ODDS = new StewardAllowance() {
         public String resource() { return "odds-api"; }
         public String unit() { return "credits"; }
         public long limit() { return 100; }

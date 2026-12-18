@@ -8,7 +8,7 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Keeps each API's pace (Allowance.pace): a sliding window of the last calls' times. Steward's, not public. */
+/** Keeps each API's pace (StewardAllowance.pace): a sliding window of the last calls' times. Steward's, not public. */
 final class Pacer {
 
     /** Waits between paced calls (tests replace it, to move their clock instead). */

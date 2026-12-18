@@ -61,7 +61,7 @@ final class Estimates {
         synchronized (steward) {
             Steward.Balance n = steward.balance(resource);
             long can = steward.available(resource, priority);
-            Allowance a = steward.allowance(resource);
+            StewardAllowance a = steward.allowance(resource);
             boolean near = n.resetsAt() != null
                     && Duration.between(clock.instant(), n.resetsAt()).compareTo(a.period().length().dividedBy(10)) <= 0;
             boolean plenty = n.remaining() >= n.limit() / 2;

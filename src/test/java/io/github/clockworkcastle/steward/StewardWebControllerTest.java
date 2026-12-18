@@ -26,7 +26,7 @@ class StewardWebControllerTest {
     @BeforeEach
     void start() {
         steward = new Steward(List.of(ActionsByNameTest.SCORES, ActionsByNameTest.ODDS), new MemoryAllowanceStore());
-        Actions actions = Actions.ofDeclared(steward, List.of(ActionsByNameTest.FIXTURES, ActionsByNameTest.SQUADS,
+        StewardActions actions = StewardActions.ofDeclared(steward, List.of(ActionsByNameTest.FIXTURES, ActionsByNameTest.SQUADS,
                 ActionsByNameTest.HIGHLIGHTS), List.of(Calls.of(ActionsByNameTest.SQUADS,
                 () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
         controller = new StewardWebController(steward, actions);
@@ -117,9 +117,9 @@ class StewardWebControllerTest {
         WebApplicationContextRunner web = new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false");
-        web.run(context -> assertThat(context).hasSingleBean(StewardWebController.class).hasSingleBean(Actions.class));
+        web.run(context -> assertThat(context).hasSingleBean(StewardWebController.class).hasSingleBean(StewardActions.class));
         web.withPropertyValues("steward.web.enabled=false")
-                .run(context -> assertThat(context).doesNotHaveBean(StewardWebController.class).hasSingleBean(Actions.class));
+                .run(context -> assertThat(context).doesNotHaveBean(StewardWebController.class).hasSingleBean(StewardActions.class));
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false")
                 .run(context -> assertThat(context).doesNotHaveBean(StewardWebController.class));
@@ -136,9 +136,9 @@ class StewardWebControllerTest {
 
     @Test
     void anActionClassByNameFromItsFields() throws Exception {
-        Endpoints endpoints = new Endpoints(steward, OnActionsApi.rules());
+        StewardEndpoints endpoints = new StewardEndpoints(steward, OnActionsApi.rules());
         endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
-        StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
+        StewardWebController web = new StewardWebController(steward, StewardActions.of(steward, List.of(), List.of(),
                 List.of(OnActionsApi.LiveRefresh.class, OnActionsApi.GameFinished.class)));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
         mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42&league=PL")).andExpect(status().isOk())
@@ -149,7 +149,7 @@ class StewardWebControllerTest {
 
     @Test
     void anActionsPriceFromItsFields() throws Exception {
-        StewardWebController web = new StewardWebController(steward, Actions.of(steward, List.of(), List.of(),
+        StewardWebController web = new StewardWebController(steward, StewardActions.of(steward, List.of(), List.of(),
                 List.of(OnActionsApi.LiveRefresh.class)));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
         mvc.perform(get("/allowances/actions/live-refresh/price?game=42&league=PL&units=3")).andExpect(status().isOk())

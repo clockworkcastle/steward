@@ -12,7 +12,7 @@ class ForecastTest {
 
     final RateLimitsTest.Moving clock = new RateLimitsTest.Moving(Instant.parse("2026-11-11T00:00:00Z"));   // 10 days of 30 gone
 
-    Steward steward(Allowance.Period period) {
+    Steward steward(StewardAllowance.Period period) {
         return new Steward(List.of(LevelsTest.allowance("scores-api", 1000, period, "calls")), new MemoryAllowanceStore(), clock);
     }
 
@@ -22,7 +22,7 @@ class ForecastTest {
 
     @Test
     void headingForEmpty() {
-        Steward s = steward(Allowance.Period.MONTH);
+        Steward s = steward(StewardAllowance.Period.MONTH);
         s.call("scores-api").cost(600).run(() -> "ok");
         Forecast f = s.forecast("scores-api");
         assertThat(f.runsOutAt()).isEqualTo(Instant.parse("2026-11-17T16:00:00Z"));
@@ -34,7 +34,7 @@ class ForecastTest {
 
     @Test
     void lasting() {
-        Steward s = steward(Allowance.Period.MONTH);
+        Steward s = steward(StewardAllowance.Period.MONTH);
         s.call("scores-api").cost(200).run(() -> "ok");
         assertThat(s.forecast("scores-api").runsOutAt()).isNull();
         assertThat(s.forecast("scores-api").projected()).isEqualTo(600);
@@ -44,7 +44,7 @@ class ForecastTest {
     @Test
     void tooEarlyToTell() {
         clock.now = Instant.parse("2026-11-02T00:00:00Z");            // a day of 30
-        Steward s = steward(Allowance.Period.MONTH);
+        Steward s = steward(StewardAllowance.Period.MONTH);
         s.call("scores-api").cost(600).run(() -> "ok");
         assertThat(s.forecast("scores-api").runsOutAt()).isNull();
     }
@@ -52,7 +52,7 @@ class ForecastTest {
     @Test
     void aDailyAllowanceSaysTheTime() {
         clock.now = Instant.parse("2026-11-11T10:00:00Z");
-        Steward s = steward(Allowance.Period.DAY);
+        Steward s = steward(StewardAllowance.Period.DAY);
         s.call("scores-api").cost(600).run(() -> "ok");
         assertThat(warnings(s)).contains("At this rate it runs out around 16:40, 7 hours before it resets.");
     }

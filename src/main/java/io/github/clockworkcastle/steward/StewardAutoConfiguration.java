@@ -18,7 +18,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 
 /**
- * A Spring Boot app gets a Steward by adding the jar: it keeps the app's Allowance beans, and any allowances under
+ * A Spring Boot app gets a Steward by adding the jar: it keeps the app's StewardAllowance beans, and any allowances under
  * {@code steward.allowances} in its configuration, in the app's database (its
  * JdbcClient, else one on its DataSource, making its table there), or in memory when there's no database or
  * {@code steward.store: memory}. {@code steward.create-tables: false} leaves making the tables to the app's own
@@ -71,8 +71,8 @@ public class StewardAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public Steward steward(ObjectProvider<Allowance> allowances, AllowanceStore saved, Environment env) {
-        List<Allowance> all = new ArrayList<>(allowances.orderedStream().toList());
+    public Steward steward(ObjectProvider<StewardAllowance> allowances, AllowanceStore saved, Environment env) {
+        List<StewardAllowance> all = new ArrayList<>(allowances.orderedStream().toList());
         all.addAll(ConfiguredAllowance.from(env));      // steward.allowances.*: a name declared twice stops the start
         return new Steward(all, saved);
     }
@@ -124,7 +124,7 @@ public class StewardAutoConfiguration {
     }
 
     /**
-     * Endpoints (0.12), in an app with Spring's HTTP service clients: each HTTP service group named like an allowance
+     * StewardEndpoints (0.12), in an app with Spring's HTTP service clients: each HTTP service group named like an allowance
      * is counted for it, its interfaces' clients are Steward's (calls saved and logged), and every endpoint is checked
      * once the app's beans are ready.
      */
@@ -135,11 +135,11 @@ public class StewardAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        Endpoints stewardEndpoints(Steward steward, org.springframework.beans.factory.BeanFactory beans,
+        StewardEndpoints stewardEndpoints(Steward steward, org.springframework.beans.factory.BeanFactory beans,
                                    ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactions,
                                    ObjectProvider<StalenessPolicy> policy, ObjectProvider<CallNames> names) {
             var tm = transactions.getIfUnique();
-            Endpoints e = new Endpoints(steward, type -> {          // a rule class: its bean, else one built with its dependencies
+            StewardEndpoints e = new StewardEndpoints(steward, type -> {          // a rule class: its bean, else one built with its dependencies
                 Object bean = beans.getBeanProvider(type).getIfUnique();
                 return bean != null || !(beans instanceof org.springframework.beans.factory.config.AutowireCapableBeanFactory f)
                         ? bean : f.createBean(type);
@@ -152,13 +152,13 @@ public class StewardAutoConfiguration {
         }
 
         @Bean
-        org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer stewardHttpServiceGroups(ObjectProvider<Endpoints> endpoints) {
+        org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer stewardHttpServiceGroups(ObjectProvider<StewardEndpoints> endpoints) {
             return groups -> groups.forEachClient((group, builder) ->
                     EndpointGroups.configure(endpoints.getObject(), group.name(), group.httpServiceTypes(), builder));
         }
 
         @Bean
-        static org.springframework.beans.factory.config.BeanPostProcessor stewardEndpointClients(ObjectProvider<Endpoints> endpoints) {
+        static org.springframework.beans.factory.config.BeanPostProcessor stewardEndpointClients(ObjectProvider<StewardEndpoints> endpoints) {
             return new org.springframework.beans.factory.config.BeanPostProcessor() {
                 @Override
                 public Object postProcessAfterInitialization(Object bean, String name) {
@@ -176,7 +176,7 @@ public class StewardAutoConfiguration {
         }
 
         @Bean
-        org.springframework.beans.factory.SmartInitializingSingleton stewardEndpointChecks(ObjectProvider<Endpoints> endpoints) {
+        org.springframework.beans.factory.SmartInitializingSingleton stewardEndpointChecks(ObjectProvider<StewardEndpoints> endpoints) {
             return () -> endpoints.getObject().check();
         }
     }
@@ -188,30 +188,30 @@ public class StewardAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        StewardEndpoint stewardEndpoint(Steward steward, Actions actions) {
-            return new StewardEndpoint(steward, actions);
+        StewardActuatorEndpoint stewardEndpoint(Steward steward, StewardActions actions) {
+            return new StewardActuatorEndpoint(steward, actions);
         }
     }
 
     /** The app's action classes and Calls beans by name (two with one name fail at start): for the web API and the Actuator endpoint. */
     @Bean
     @ConditionalOnMissingBean
-    public Actions stewardActions(Steward steward, ObjectProvider<Calls> calls, org.springframework.beans.factory.BeanFactory beans) {
-        return Actions.of(steward, calls.orderedStream().toList(), actionClasses(beans));
+    public StewardActions stewardActions(Steward steward, ObjectProvider<Calls> calls, org.springframework.beans.factory.BeanFactory beans) {
+        return StewardActions.of(steward, calls.orderedStream().toList(), actionClasses(beans));
     }
 
-    /** The app's action classes (Action), found in its packages, for the web API by name. */
+    /** The app's action classes (StewardAction), found in its packages, for the web API by name. */
     @SuppressWarnings("unchecked")
-    static List<Class<? extends Action>> actionClasses(org.springframework.beans.factory.BeanFactory beans) {
-        List<Class<? extends Action>> found = new ArrayList<>();
+    static List<Class<? extends StewardAction>> actionClasses(org.springframework.beans.factory.BeanFactory beans) {
+        List<Class<? extends StewardAction>> found = new ArrayList<>();
         if (!org.springframework.boot.autoconfigure.AutoConfigurationPackages.has(beans)) {
             return found;
         }
         var scan = new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
-        scan.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(Action.class));
+        scan.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(StewardAction.class));
         for (String pkg : org.springframework.boot.autoconfigure.AutoConfigurationPackages.get(beans)) {
             for (var candidate : scan.findCandidateComponents(pkg)) {
-                found.add((Class<? extends Action>) ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
+                found.add((Class<? extends StewardAction>) ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
             }
         }
         return found;
@@ -222,7 +222,7 @@ public class StewardAutoConfiguration {
     public org.springframework.context.ApplicationListener<org.springframework.context.ApplicationEvent> stewardActionEvents(Steward steward) {
         return event -> {
             Object payload = event instanceof org.springframework.context.PayloadApplicationEvent<?> p ? p.getPayload() : event;
-            if (payload instanceof Action action) {
+            if (payload instanceof StewardAction action) {
                 steward.publish(action);
             }
         };
@@ -240,7 +240,7 @@ public class StewardAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        StewardWebController stewardWebController(Steward steward, Actions actions) {
+        StewardWebController stewardWebController(Steward steward, StewardActions actions) {
             return new StewardWebController(steward, actions);
         }
 

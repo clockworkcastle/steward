@@ -46,7 +46,7 @@ class ExpectedPagesTest {
     }
 
     final Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    final Endpoints endpoints = new Endpoints(steward);
+    final StewardEndpoints endpoints = new StewardEndpoints(steward);
 
     {
         endpoints.register(Results.class, (league, page) -> List.of());

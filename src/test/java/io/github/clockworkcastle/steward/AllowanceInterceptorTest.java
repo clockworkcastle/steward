@@ -60,7 +60,7 @@ class AllowanceInterceptorTest {
     }
 
     /** 500 credits a month; says what's left and what's used, not its limit (as The Odds API does). */
-    static final Allowance LEFT_AND_USED = new Allowance() {
+    static final StewardAllowance LEFT_AND_USED = new StewardAllowance() {
         public String resource() { return "odds-api"; }
         public String label() { return "Example Odds API"; }
         public String unit() { return "credits"; }

@@ -17,7 +17,7 @@ class HistoryTest {
     final RateLimitsTest.Moving clock = new RateLimitsTest.Moving(Instant.parse("2026-11-01T09:00:00Z"));
 
     Steward steward(AllowanceStore store) {
-        return new Steward(List.of(LevelsTest.allowance("scores-api", 1000, Allowance.Period.DAY, "calls")), store, clock);
+        return new Steward(List.of(LevelsTest.allowance("scores-api", 1000, StewardAllowance.Period.DAY, "calls")), store, clock);
     }
 
     /** Seven days: on {@code ranOut} of them, all 1,000 spent by morning and 350 more asked for at 18:10; else 500. */

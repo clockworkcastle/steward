@@ -8,7 +8,7 @@ final class Fixtures {
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
     /** 1,000 calls a day, 50 kept spare, optional work stops below 30%; says its numbers in X-RateLimit headers. */
-    static final Allowance SCORES = new Allowance() {
+    static final StewardAllowance SCORES = new StewardAllowance() {
         public String resource() { return "scores-api"; }
         public String label() { return "Football Scores API"; }
         public long limit() { return 1000; }
@@ -18,7 +18,7 @@ final class Fixtures {
     };
 
     /** The same allowance from an API that says nothing in its answers: Steward counts each call. */
-    static final Allowance QUIET_SCORES = new Allowance() {
+    static final StewardAllowance QUIET_SCORES = new StewardAllowance() {
         public String resource() { return "scores-api"; }
         public String label() { return "Football Scores API"; }
         public long limit() { return 1000; }

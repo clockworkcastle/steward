@@ -46,7 +46,7 @@ class WrittenCallsTest {
 
     final List<String> made = new ArrayList<>();
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Endpoints endpoints = new Endpoints(steward);
+    StewardEndpoints endpoints = new StewardEndpoints(steward);
     Odds odds = endpoints.register(Odds.class, (sport, event, markets, bookmaker) -> {
         made.add(sport + " " + event + " " + markets + " " + bookmaker);
         return "{}";
@@ -106,7 +106,7 @@ class WrittenCallsTest {
     }
 
     @Spends("scores-api") @io.github.clockworkcastle.steward.endpoint.Importance(Priority.ESSENTIAL)
-    record BetWindow() implements Action {
+    record BetWindow() implements StewardAction {
     }
 
     @Test

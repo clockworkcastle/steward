@@ -41,7 +41,7 @@ final class History {
     }
 
     /** A period ended: records it, and starts counting again. */
-    void closed(Allowance a, AllowanceStore.Row old) {
+    void closed(StewardAllowance a, AllowanceStore.Row old) {
         long used = Math.max(0, Steward.limitOf(a, old) - Steward.leftOf(a, old));
         long[] r = refused.remove(a.resource());
         saved.recordPeriod(a.resource(), new AllowanceStore.PeriodRow(Levels.start(a.period(), old.resetsAt()), used,
@@ -50,7 +50,7 @@ final class History {
     }
 
     /** The allowance's warnings, with "keeps running out" added when it ran out in 3 or more of the last 7 periods. */
-    List<Steward.Warning> withRunningOut(Allowance a, List<Steward.Warning> warnings) {
+    List<Steward.Warning> withRunningOut(StewardAllowance a, List<Steward.Warning> warnings) {
         List<Steward.Warning> more = warning.computeIfAbsent(a.resource(), k -> runningOut(a));
         if (more.isEmpty()) {
             return warnings;
@@ -60,7 +60,7 @@ final class History {
         return out;
     }
 
-    private List<Steward.Warning> runningOut(Allowance a) {
+    private List<Steward.Warning> runningOut(StewardAllowance a) {
         List<AllowanceStore.PeriodRow> last = saved.recentPeriods(a.resource(), LOOK_BACK);
         List<AllowanceStore.PeriodRow> out = last.stream().filter(p -> p.ranOutAt() != null).toList();
         if (out.size() < RAN_OUT_IN) {
@@ -69,7 +69,7 @@ final class History {
         long asked = Math.round(out.stream().mapToLong(p -> p.spent() + p.refused()).average().orElse(0));
         long step = asked < 1000 ? 10 : 100;
         long cover = (asked + step - 1) / step * step;
-        boolean daily = a.period() == Allowance.Period.DAY;
+        boolean daily = a.period() == StewardAllowance.Period.DAY;
         List<Integer> marks = out.stream().map(p -> daily ? LocalTime.ofInstant(p.ranOutAt(), ZoneOffset.UTC).toSecondOfDay()
                 : p.ranOutAt().atZone(ZoneOffset.UTC).getDayOfMonth()).sorted().toList();
         int middle = marks.get(marks.size() / 2);

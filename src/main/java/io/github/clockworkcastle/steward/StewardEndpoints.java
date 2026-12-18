@@ -31,12 +31,12 @@ import org.springframework.transaction.support.TransactionOperations;
  * steward.plan().add(endpoints.calls(ScoresApi::fixtures)).estimate();   // "2 calls · 902 remaining · fits 451 times"
  * </pre>
  */
-public final class Endpoints {
+public final class StewardEndpoints {
 
     private static final ScopedValue<Boolean> FETCHING = ScopedValue.newInstance();
     private static final ScopedValue<List<Runnable>> SAVES = ScopedValue.newInstance();
     private static final int DIRECT_WARNING_AT = 10;
-    private static final System.Logger LOG = System.getLogger(Endpoints.class.getName());
+    private static final System.Logger LOG = System.getLogger(StewardEndpoints.class.getName());
 
     /** An endpoint method as a reference: {@code ScoresApi::fixtures}. */
     public interface M1<A, R> extends Serializable { R call(A api); }
@@ -75,13 +75,13 @@ public final class Endpoints {
      * Outside Spring Boot: the instances the endpoints' rules name ({@code @ForEach(Leagues.class)} → a
      * {@code Leagues}); a rule class not given is made with its no-argument constructor.
      */
-    public Endpoints(Steward steward, Object... rules) {
+    public StewardEndpoints(Steward steward, Object... rules) {
         this(steward, null, TransactionOperations.withoutTransaction());
         use(rules);
     }
 
     /** {@code finder}: a rule class's instance (Spring Boot: a bean, else one built with its dependencies). */
-    Endpoints(Steward steward, java.util.function.Function<Class<?>, Object> finder, TransactionOperations tx) {
+    StewardEndpoints(Steward steward, java.util.function.Function<Class<?>, Object> finder, TransactionOperations tx) {
         this.steward = steward;
         this.rules = new EndpointRules(finder);
         this.tx = tx;

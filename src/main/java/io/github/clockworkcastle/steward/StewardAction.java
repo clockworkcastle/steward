@@ -3,17 +3,17 @@ package io.github.clockworkcastle.steward;
 /**
  * Something the app does or notices, as a class of its own: usually a record whose fields say what it's about.
  * <pre>
- * public record GameFinished(String league, long game, List&lt;Long&gt; team) implements Action {}   // costs nothing
+ * public record GameFinished(String league, long game, List&lt;Long&gt; team) implements StewardAction {}   // costs nothing
  *
  * &#64;Spends("goal-api") &#64;Cost(2)
- * public record LiveRefresh(long game, String league) implements Action {}                    // spends calls
+ * public record LiveRefresh(long game, String league) implements StewardAction {}                    // spends calls
  * </pre>
  * One that spends calls says which allowance ({@code @Spends}) and what it costs ({@code @Cost}, else learnt);
  * Steward prices, confirms and runs it ({@code steward.run(action, work)}). One that costs nothing is published
  * ({@code steward.publish(action)}, or as a Spring event). Either way, once it has happened, endpoints marked
  * {@code @StaleOn} it go stale, matched by field name. Its name is the class's in kebab case ("live-refresh").
  */
-public non-sealed interface Action extends Work {
+public non-sealed interface StewardAction extends Work {
 
     /**
      * What one run costs: its {@code @Cost} (else 1) times the items of each {@code @CostEach} field. Override it for a

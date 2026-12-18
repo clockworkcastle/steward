@@ -1,7 +1,7 @@
 package io.github.clockworkcastle.steward;
 
 /**
- * The endpoint call running now, if any (Endpoints): its declared cost, which AllowanceInterceptor counts until the
+ * The endpoint call running now, if any (StewardEndpoints): its declared cost, which AllowanceInterceptor counts until the
  * API's headers say otherwise, and its name, so calls through a group's client outside its interface can be noted.
  * No Spring types here: AllowanceInterceptor loads it in any app.
  */

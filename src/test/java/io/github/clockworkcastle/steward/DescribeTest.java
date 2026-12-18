@@ -14,7 +14,7 @@ class DescribeTest {
 
     EndpointsTest.Moving clock = new EndpointsTest.Moving();
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore(), clock);
-    Endpoints endpoints = new Endpoints(steward, OnActionsApi.rules());
+    StewardEndpoints endpoints = new StewardEndpoints(steward, OnActionsApi.rules());
     OnActionsApi api = endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
 
     @Test

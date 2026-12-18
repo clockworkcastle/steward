@@ -11,14 +11,14 @@ import java.util.NoSuchElementException;
  * action, a confirmation for several as one plan, and an action's calls. Plain Java; Steward's web API (Spring Boot) and
  * Actuator endpoint answer from it. Asking spends and holds nothing: the work is checked again when it runs.
  */
-public final class Actions {
+public final class StewardActions {
 
     private final Steward steward;
     private final Map<String, ActionInfo> actions = new LinkedHashMap<>();
     private final Map<String, Calls> calls = new LinkedHashMap<>();
-    private final Map<String, Class<? extends Action>> classes = new LinkedHashMap<>();   // "live-refresh"
+    private final Map<String, Class<? extends StewardAction>> classes = new LinkedHashMap<>();   // "live-refresh"
 
-    private Actions(Steward steward, Collection<ActionInfo> declared, Collection<? extends Calls> lists) {
+    private StewardActions(Steward steward, Collection<ActionInfo> declared, Collection<? extends Calls> lists) {
         this.steward = steward;
         for (ActionInfo a : declared) {
             if (actions.putIfAbsent(a.name(), a) != null) {
@@ -37,25 +37,25 @@ public final class Actions {
     }
 
     /** These calls lists (two with one name fail here, naming it). */
-    public static Actions of(Steward steward, Collection<? extends Calls> calls) {
-        return new Actions(steward, java.util.List.of(), calls);
+    public static StewardActions of(Steward steward, Collection<? extends Calls> calls) {
+        return new StewardActions(steward, java.util.List.of(), calls);
     }
 
     /** With the app's action classes too, by name in kebab case ("live-refresh"). */
-    public static Actions of(Steward steward, Collection<? extends Calls> calls, Collection<Class<? extends Action>> classes) {
+    public static StewardActions of(Steward steward, Collection<? extends Calls> calls, Collection<Class<? extends StewardAction>> classes) {
         return of(steward, java.util.List.of(), calls, classes);
     }
 
     /** Steward's own and its tests': descriptions made in the package, with calls lists. */
-    static Actions ofDeclared(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls) {
-        return new Actions(steward, actions, calls);
+    static StewardActions ofDeclared(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls) {
+        return new StewardActions(steward, actions, calls);
     }
 
     /** The same with action classes. */
-    static Actions of(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls,
-                      Collection<Class<? extends Action>> classes) {
-        Actions a = new Actions(steward, actions, calls);
-        for (Class<? extends Action> c : classes) {
+    static StewardActions of(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls,
+                      Collection<Class<? extends StewardAction>> classes) {
+        StewardActions a = new StewardActions(steward, actions, calls);
+        for (Class<? extends StewardAction> c : classes) {
             String name = TypedActions.name(c);
             if (a.classes.putIfAbsent(name, c) != null) {
                 throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
@@ -79,7 +79,7 @@ public final class Actions {
     }
 
     /** Whether to ask before an action class runs or is published: its own cost and what it sets off straight away. */
-    public Confirmation confirmation(Action action) {
+    public Confirmation confirmation(StewardAction action) {
         Plan plan = steward.plan().add(action);
         if (plan.api() == null) {
             throw new IllegalArgumentException(TypedActions.name(action.getClass()) + " costs nothing and sets nothing off");
@@ -89,7 +89,7 @@ public final class Actions {
 
     /** The same for an action class by name, built from its fields as text (the web API's query). */
     public Confirmation confirmation(String action, Map<String, String> fields) {
-        Class<? extends Action> c = classes.get(action);
+        Class<? extends StewardAction> c = classes.get(action);
         if (c == null) {
             throw new IllegalArgumentException("No action class named \"" + action + "\"");
         }
@@ -103,11 +103,11 @@ public final class Actions {
      */
     public Price price(String action, long units, Map<String, String> fields) {
         checked(units);
-        Class<? extends Action> c = classes.get(action);
+        Class<? extends StewardAction> c = classes.get(action);
         ActionInfo a;
         long cost;
         if (c != null) {
-            Action built = TypedActions.build(c, fields);
+            StewardAction built = TypedActions.build(c, fields);
             a = TypedActions.action(c, built.cost());
             cost = built.cost() * units;
         } else {

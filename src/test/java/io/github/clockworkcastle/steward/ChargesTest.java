@@ -19,8 +19,8 @@ import org.springframework.web.client.RestClient;
 /** Which answers an API charges for, when its headers don't say: errors and empty answers can be free. */
 class ChargesTest {
 
-    static Allowance charging(Charges charges) {
-        return new Allowance() {
+    static StewardAllowance charging(Charges charges) {
+        return new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public String label() { return "Football Scores API"; }
             public long limit() { return 1000; }

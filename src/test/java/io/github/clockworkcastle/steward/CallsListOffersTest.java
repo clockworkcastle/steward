@@ -17,7 +17,7 @@ class CallsListOffersTest {
     static final ActionInfo POST_MATCH = ActionInfo.of("scores-api", "post-match", Cost.each(3));
 
     Steward steward;
-    Actions actions;
+    StewardActions actions;
 
     @BeforeEach
     void start() {
@@ -25,7 +25,7 @@ class CallsListOffersTest {
         steward.said("scores-api", 900L, 1000L, null);
         steward.said("odds-api", 400L, 500L, null);
         // 44 teams, 30 of them due; 6 competitions at 2 credits each
-        actions = Actions.ofDeclared(steward, List.of(SQUADS, ODDS, POST_MATCH), List.of(
+        actions = StewardActions.ofDeclared(steward, List.of(SQUADS, ODDS, POST_MATCH), List.of(
                 Calls.of(SQUADS, () -> IntStream.range(0, 44).mapToObj(i -> new Calls.Call("team " + i, null, null, i < 30)).toList()),
                 Calls.of(ODDS, () -> IntStream.range(0, 6).mapToObj(i -> new Calls.Call("league " + i, null, null, true, null, 2L)).toList())));
     }

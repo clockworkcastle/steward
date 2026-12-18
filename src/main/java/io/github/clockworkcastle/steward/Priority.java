@@ -9,6 +9,6 @@ public enum Priority {
     ESSENTIAL,
     /** Allowed down to the reserve (the usual: what someone just asked for). */
     NORMAL,
-    /** Allowed only while plenty is left (Allowance.optionalFloor: 30% by default), e.g. refreshing a cache. */
+    /** Allowed only while plenty is left (StewardAllowance.optionalFloor: 30% by default), e.g. refreshing a cache. */
     OPTIONAL
 }

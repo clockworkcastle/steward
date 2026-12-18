@@ -171,10 +171,10 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     }
 
     /** Not now, with when the limit starts again: "00:00 UTC" for a day's, "1 Jan 00:00 UTC" for a month's. */
-    private static Choice notNow(Steward.Balance n, Allowance.Period period) {
+    private static Choice notNow(Steward.Balance n, StewardAllowance.Period period) {
         Instant reset = n.resetsAt();
         String when = reset == null ? null
-                : DateTimeFormatter.ofPattern(period == Allowance.Period.DAY ? "HH:mm" : "d MMM HH:mm").withZone(ZoneOffset.UTC).format(reset) + " UTC";
+                : DateTimeFormatter.ofPattern(period == StewardAllowance.Period.DAY ? "HH:mm" : "d MMM HH:mm").withZone(ZoneOffset.UTC).format(reset) + " UTC";
         return new Choice(Kind.NOT_NOW, 0, 0, true, when == null ? "Not now" : "Not now: starts again at " + when, List.of());
     }
 

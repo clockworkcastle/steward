@@ -35,10 +35,10 @@ import java.util.List;
  *       stale-if-low: 24h        # only the reserve left: a due read uses what's saved up to this old
  * </pre>
  */
-public record AllowanceProperties(String label, String unit, Long limit, Allowance.Period period, Long reserve,
+public record AllowanceProperties(String label, String unit, Long limit, StewardAllowance.Period period, Long reserve,
                                   Double optionalFloor, String headers, String limitHeader,
                                   String usedHeader, String costHeader, Charges charges, String pace, Duration recheckAfter,
-                                  Double askAbove, Allowance.Mode mode, Long perUserLimit, Allowance.Period perUserPeriod,
+                                  Double askAbove, StewardAllowance.Mode mode, Long perUserLimit, StewardAllowance.Period perUserPeriod,
                                   String resetHeader, String resetFormat, Duration paceWait, Integer usedUpStatus,
                                   Duration usedUpRetryAfter, String usageUrl, Long usageCost, String remainingHeader,
                                   List<FetchRule> fetch, Duration staleIfLow) {

@@ -24,8 +24,8 @@ class HandCallsTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
-    static Allowance scores(Map<String, Duration> rules) {
-        return new Allowance() {
+    static StewardAllowance scores(Map<String, Duration> rules) {
+        return new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 950; }
             public Period period() { return Period.DAY; }

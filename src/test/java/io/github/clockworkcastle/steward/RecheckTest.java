@@ -16,7 +16,7 @@ class RecheckTest {
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
     /** 1,000 calls a day, 50 kept spare, X-RateLimit headers, and a usage check that counts how often it's asked. */
-    static final class Scores implements Allowance {
+    static final class Scores implements StewardAllowance {
         final AtomicInteger asked = new AtomicInteger();
         final long checkCosts;
         volatile long says = 450;

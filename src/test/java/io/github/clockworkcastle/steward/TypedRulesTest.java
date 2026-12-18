@@ -41,11 +41,11 @@ class TypedRulesTest {
     final Map<String, String> saved = new LinkedHashMap<>();
     boolean locked;
     final Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    final Endpoints endpoints = new Endpoints(steward);
+    final StewardEndpoints endpoints = new StewardEndpoints(steward);
     final Api api = endpoints.register(Api.class, new Api() {
         public String fixtures(String league) {
             String body = league + " games";
-            Endpoints.save(() -> {                       // saved with the fetch, once the call returns
+            StewardEndpoints.save(() -> {                       // saved with the fetch, once the call returns
                 if (locked) {
                     throw new IllegalStateException("the table is locked");
                 }
@@ -85,7 +85,7 @@ class TypedRulesTest {
 
     @Test
     void outsideACallItJustRuns() {
-        Endpoints.save(() -> saved.put("x", "y"));
+        StewardEndpoints.save(() -> saved.put("x", "y"));
         assertThat(saved).containsKey("x");
     }
 
@@ -133,7 +133,7 @@ class TypedRulesTest {
     void aClassThatCantBeHadStopsTheStartUnlessRegistered() {
         assertThatThrownBy(() -> endpoints.register(Missing.class, league -> "[]"))
                 .hasMessage("Missing.fixtures: names Unmakeable, which isn't registered with endpoints.use(...) and has no no-argument constructor");
-        Endpoints other = new Endpoints(steward, new Unmakeable("given"));
+        StewardEndpoints other = new StewardEndpoints(steward, new Unmakeable("given"));
         Missing ok = other.register(Missing.class, league -> "[]");
         assertThat(other.calls(Missing::fixtures).calls()).hasSize(1);
         assertThat(ok).isNotNull();

@@ -33,7 +33,7 @@ import io.github.clockworkcastle.steward.endpoint.With;
 /**
  * One method of an API's HTTP service interface, as Steward reads it: its path, its parameters' names, where their
  * values come from, its cost, its saver and how a plan runs it. Its rules name classes, checked at the start.
- * Endpoints' own.
+ * StewardEndpoints' own.
  */
 final class Endpoint {
 
@@ -64,7 +64,7 @@ final class Endpoint {
     final String what, why, group, notDue;                      // @Describe ("": not said)
 
     /** An action this endpoint goes stale on, and whether it's then fetched straight away. */
-    record Listen(Class<? extends Action> action, boolean now) {
+    record Listen(Class<? extends StewardAction> action, boolean now) {
     }
 
     Endpoint(Class<?> api, Method method, String resource) {
@@ -106,7 +106,7 @@ final class Endpoint {
         this.countFrom = cf != null ? cf.value() : null;
         StaleOn on = method.getAnnotation(StaleOn.class);
         if (on != null) {
-            for (Class<? extends Action> a : on.value()) {
+            for (Class<? extends StewardAction> a : on.value()) {
                 listens.add(new Listen(a, on.now()));
             }
         }
@@ -181,13 +181,13 @@ final class Endpoint {
      * When this endpoint's data goes stale: the first of the allowance's stale-after rules whose path pattern matches
      * its path (configuration overrides code), else its @StaleAfter (null: neither).
      */
-    Duration staleAfter(Allowance a) {
+    Duration staleAfter(StewardAllowance a) {
         if (path == null) {                                         // one the app implements: its rule by name
-            Duration byName = a.staleAfter().get(Allowance.CALL_RULE + name);
+            Duration byName = a.staleAfter().get(StewardAllowance.CALL_RULE + name);
             return byName != null ? byName : staleAfter;
         }
         for (Map.Entry<String, Duration> rule : a.staleAfter().entrySet()) {
-            if (!rule.getKey().startsWith(Allowance.CALL_RULE) && Web.matches(rule.getKey(), path)) {
+            if (!rule.getKey().startsWith(StewardAllowance.CALL_RULE) && Web.matches(rule.getKey(), path)) {
                 return rule.getValue();
             }
         }

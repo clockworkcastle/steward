@@ -13,18 +13,18 @@ import org.junit.jupiter.api.Test;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 
-/** actions-are-classes: an app declares work as an Action class; ActionInfo is Steward's own description, read only. */
+/** actions-are-classes: an app declares work as a StewardAction class; ActionInfo is Steward's own description, read only. */
 class ActionInfoTest {
 
     @Spends("scores-api") @Cost(2)
-    record Squads() implements Action {}
+    record Squads() implements StewardAction {}
 
     @Spends("odds-api") @io.github.clockworkcastle.steward.endpoint.StepByStep
     @io.github.clockworkcastle.steward.endpoint.Reserved @io.github.clockworkcastle.steward.endpoint.UpTo
-    record FollowedGame() implements Action {}
+    record FollowedGame() implements StewardAction {}
 
     @Spends(value = "scores-api", cost = 2)
-    record Priced() implements Action {}
+    record Priced() implements StewardAction {}
 
     @Test
     void anAppCanReadAnActionInfoButNotMakeOne() {
@@ -66,7 +66,7 @@ class ActionInfoTest {
 
     @Test
     void stewardSaysWhatAJobIsLikelyToCostAndAtMost() {
-        Allowance scores = new Allowance() {
+        StewardAllowance scores = new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 100; }
             public Period period() { return Period.DAY; }

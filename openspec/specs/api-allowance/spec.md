@@ -5,8 +5,19 @@ Keeping an app within each outside API's allowance, and showing it.
 
 ## Requirements
 
+### Requirement: Names that can't clash
+The types an app implements or injects SHALL carry Steward's name (`Steward`, `StewardAllowance`, `StewardAction`,
+`StewardEndpoints`, `StewardActions`, and the Actuator's `StewardActuatorEndpoint`); what Steward hands back
+(`Plan`, `Job`, `Calls`, `Level`, `ActionInfo`…) and its annotations SHALL keep plain names.
+
+Checked by: `NamesTest`
+
+#### Scenario: Another library's Action
+- **WHEN** an app's file imports Steward's action interface and another library's `Action`
+- **THEN** both are imported by name, since Steward's is `StewardAction`; no class named `Action`, `Allowance`, `Endpoints` or `Actions` is left in Steward's package
+
 ### Requirement: Declared allowances
-An app SHALL declare each outside API's allowance either as an `Allowance` bean or under `steward.allowances` in its
+An app SHALL declare each outside API's allowance either as a `StewardAllowance` bean or under `steward.allowances` in its
 configuration: its name, unit, period, reset and an optional reserve. A name declared both ways SHALL stop the app
 at start-up, saying which.
 
@@ -459,7 +470,7 @@ Checked by: `CallsTest`, `StewardAutoConfigurationTest`
 - **THEN** the answer is 404
 
 ### Requirement: Individual or pooled
-An allowance SHALL be `INDIVIDUAL` (the default, as before) or `POOLED`, from `Allowance.mode()` or
+An allowance SHALL be `INDIVIDUAL` (the default, as before) or `POOLED`, from `StewardAllowance.mode()` or
 `steward.allowances.<name>.mode`, and its usage answer SHALL say which.
 
 Checked by: `PooledTest`
@@ -558,7 +569,7 @@ Checked by: `HistoryTest`
   asked for."
 
 ### Requirement: Every option in configuration
-An allowance under `steward.allowances` SHALL be able to set every option an `Allowance` bean can, with the same
+An allowance under `steward.allowances` SHALL be able to set every option a `StewardAllowance` bean can, with the same
 defaults, except a usage check that needs something from outside configuration (such as a key kept in the app's
 database). A wrong value SHALL stop the app at start-up, naming the setting and its choices.
 
@@ -723,7 +734,7 @@ Checked by: `CallsTest`
 - **THEN** its answer's cost reads "40 calls after the reset"
 
 ### Requirement: Actions by name
-`Actions` SHALL hold an app's action classes and calls lists by name, in plain Java, and answer a confirmation
+`StewardActions` SHALL hold an app's action classes and calls lists by name, in plain Java, and answer a confirmation
 for one action and units, a confirmation for several as one plan, and an action's calls. Two actions or two calls
 lists with one name SHALL fail at start; an unknown name or negative units SHALL be an `IllegalArgumentException`.
 
@@ -798,7 +809,7 @@ Checked by: `StewardWebControllerTest` (off), `NoSpringTest` (plain Java)
 - **THEN** there is no `StewardWebController` bean and `GET /allowances` is a 404
 
 ### Requirement: Actions as classes
-A class implementing `Action` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
+A class implementing `StewardAction` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
 (`@Cost`, or `cost()`) it SHALL be priced, confirmed and run against that API at that cost; one without SHALL cost
 nothing and SHALL be refused by `run`.
 
@@ -870,7 +881,7 @@ Checked by: `StaleOnTest`
 - **THEN** start fails with "Wrong.fixtures: OrderShipped has no field named like its parameters (league)"
 
 ### Requirement: Spring events
-In Spring Boot, publishing an `Action` as a Spring event SHALL do what `steward.publish` does.
+In Spring Boot, publishing a `StewardAction` as a Spring event SHALL do what `steward.publish` does.
 
 Checked by: `StaleOnTest`
 
@@ -1216,17 +1227,17 @@ Checked by: `ReadsTest`
 - **THEN** the reader runs with no call, and `readWithInfo` says `stale()` true and `age()` 8h
 
 ### Requirement: Overriding due
-Inside `Endpoints.refetch` a read SHALL fetch whatever its age; inside `Endpoints.savedOnly` it SHALL never fetch;
+Inside `StewardEndpoints.refetch` a read SHALL fetch whatever its age; inside `StewardEndpoints.savedOnly` it SHALL never fetch;
 `endpoints.evict(method, args)` SHALL make a call due; a read's own staleness and a `StalenessPolicy` SHALL replace the rule.
 
 Checked by: `ReadsTest`
 
 #### Scenario: A Refresh button
-- **WHEN** PL was fetched 10 minutes ago and a read runs inside `Endpoints.refetch`
+- **WHEN** PL was fetched 10 minutes ago and a read runs inside `StewardEndpoints.refetch`
 - **THEN** PL is fetched, saved and logged
 
 #### Scenario: Offline
-- **WHEN** ELC is due and a read runs inside `Endpoints.savedOnly`
+- **WHEN** ELC is due and a read runs inside `StewardEndpoints.savedOnly`
 - **THEN** no call is made and the reader runs on what's saved
 
 #### Scenario: Match day
@@ -1304,14 +1315,14 @@ Checked by: `TypedRulesTest`
 - **THEN** the start fails with "BadArgs.fixtures: @SaveWith League.competition names no parameter (it has: league)"
 
 ### Requirement: Saving from the app's own class
-A save registered with `Endpoints.save(...)` while the app's class makes a call SHALL run, with the fetch log's row, in
+A save registered with `StewardEndpoints.save(...)` while the app's class makes a call SHALL run, with the fetch log's row, in
 one transaction after the call returns; a save that fails SHALL log nothing and leave the call due. Outside a Steward
 call it SHALL just run.
 
 Checked by: `TypedRulesTest`
 
 #### Scenario: Saved and logged
-- **WHEN** `GoalCalls.fixtures("PL")` calls `Endpoints.save(() -> stats.saveFixtures("PL", body))` and returns
+- **WHEN** `GoalCalls.fixtures("PL")` calls `StewardEndpoints.save(() -> stats.saveFixtures("PL", body))` and returns
 - **THEN** the fixtures are saved, `fixtures(PL)` is logged as fetched, and it isn't due for 6 hours
 
 #### Scenario: Save fails
@@ -1349,7 +1360,7 @@ Checked by: `CallsPricesTest`
 - **THEN** each item says 1 and the total reads "3 calls", as before
 
 ### Requirement: An action priced from its fields
-`Actions.price(action, units, fields)` and `GET {base}/actions/{action}/price` SHALL answer what an action costs for
+`StewardActions.price(action, units, fields)` and `GET {base}/actions/{action}/price` SHALL answer what an action costs for
 those values and units (default 1), as a number and in words, making no calls and holding nothing.
 
 Checked by: `ActionPricesTest`, `StewardWebControllerTest`
@@ -1391,15 +1402,15 @@ Checked by: `CallsListOffersTest`, `StewardWebControllerTest`
 - **THEN** a 400 naming "post-match"
 
 ### Requirement: One way to declare work
-Work SHALL be declared only as classes implementing `Action`. Steward SHALL give apps no way to make its own description
+Work SHALL be declared only as classes implementing `StewardAction`. Steward SHALL give apps no way to make its own description
 of an action (`ActionInfo`): no public constructor or factory; it SHALL hand one out read-only (`Job.action()`,
-`Plan.Item.action()`, `Calls.action()`, `Actions.action(name)`). In Spring Boot, beans of the old record type SHALL no
+`Plan.Item.action()`, `Calls.action()`, `StewardActions.action(name)`). In Spring Boot, beans of the old record type SHALL no
 longer exist to be read.
 
 Checked by: `ActionInfoTest`, `TypedActionsTest`
 
 #### Scenario: Declared as a class
-- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements Action`
+- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements StewardAction`
 - **THEN** `GET /allowances/actions/squads/confirmation?units=40` with 900 remaining answers "up to 40 calls · 850 remaining"
 
 #### Scenario: Read, not made
@@ -1438,9 +1449,9 @@ count against it); on a bean method `@Spends(value = "trains-api", cost = 2)` SH
 Checked by: `ActionInfoTest`, `SpendsTest`, `AnnotatedCallsTest`
 
 #### Scenario: Three places, one mark
-- **WHEN** `@Spends("goal-api") @Cost(1) record Squads() implements Action`, `@Spends("goal-api") interface GoalEndpoints` and a bean method `@Spends(value = "trains-api", cost = 2)` are used
+- **WHEN** `@Spends("goal-api") @Cost(1) record Squads() implements StewardAction`, `@Spends("goal-api") interface GoalEndpoints` and a bean method `@Spends(value = "trains-api", cost = 2)` are used
 - **THEN** a Squads run spends goal-api, GoalEndpoints' calls count against goal-api, and each bean call spends 2 of trains-api
 
 #### Scenario: Cost on a type
-- **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements Action` is declared
+- **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements StewardAction` is declared
 - **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost (and @Importance for a priority)"

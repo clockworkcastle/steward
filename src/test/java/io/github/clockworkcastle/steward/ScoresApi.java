@@ -138,7 +138,7 @@ public interface ScoresApi {
         public boolean last(List<String> response, Void none) { return response.size() < 2; }
     }
 
-    /** Every rule class, for plain Java: {@code new Endpoints(steward, ScoresApi.rules(settings, store))}. */
+    /** Every rule class, for plain Java: {@code new StewardEndpoints(steward, ScoresApi.rules(settings, store))}. */
     static Object[] rules(Settings settings, Store store) {
         return new Object[] {new Leagues(settings), new TeamIds(settings), new Markets(settings),
                 new SaveFixtures(store), new SaveSquad(store), new SaveResults(store)};

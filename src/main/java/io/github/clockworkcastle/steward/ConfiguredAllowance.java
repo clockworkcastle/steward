@@ -15,8 +15,8 @@ import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 
-/** An Allowance from the app's configuration (AllowanceProperties), checked when the app starts. */
-final class ConfiguredAllowance implements Allowance {
+/** A StewardAllowance from the app's configuration (AllowanceProperties), checked when the app starts. */
+final class ConfiguredAllowance implements StewardAllowance {
 
     private final String resource;
     private final AllowanceProperties p;
@@ -27,11 +27,11 @@ final class ConfiguredAllowance implements Allowance {
     private HttpClient usageClient;   // made on the first usage check
 
     /** Every allowance under steward.allowances, in name order. */
-    static List<Allowance> from(Environment env) {
+    static List<StewardAllowance> from(Environment env) {
         Map<String, AllowanceProperties> all = Binder.get(env)
                 .bind("steward.allowances", Bindable.mapOf(String.class, AllowanceProperties.class)).orElse(Map.of());
         return all.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .map(e -> (Allowance) new ConfiguredAllowance(e.getKey(), e.getValue())).toList();
+                .map(e -> (StewardAllowance) new ConfiguredAllowance(e.getKey(), e.getValue())).toList();
     }
 
     ConfiguredAllowance(String resource, AllowanceProperties p) {
@@ -55,7 +55,7 @@ final class ConfiguredAllowance implements Allowance {
             if ((r.path() == null) == (r.call() == null) || r.staleAfter() == null) {
                 throw new IllegalStateException("steward.allowances." + resource + ".fetch: each rule needs a path or a call, and a stale-after");
             }
-            String key = r.call() != null ? Allowance.CALL_RULE + r.call() : r.path();
+            String key = r.call() != null ? StewardAllowance.CALL_RULE + r.call() : r.path();
             try {
                 out.put(key, r.staleAfter().trim().equalsIgnoreCase("forever") ? StalenessPolicy.FOREVER
                         : org.springframework.boot.convert.DurationStyle.detectAndParse(r.staleAfter().trim()));
@@ -204,29 +204,29 @@ final class ConfiguredAllowance implements Allowance {
 
     public String resource() { return resource; }
     public String label() { return p.label() != null ? p.label() : resource; }
-    public String unit() { return p.unit() != null ? p.unit() : Allowance.super.unit(); }
+    public String unit() { return p.unit() != null ? p.unit() : StewardAllowance.super.unit(); }
     public long limit() { return p.limit(); }
     public Period period() { return p.period(); }
-    public long reserve() { return p.reserve() != null ? p.reserve() : Allowance.super.reserve(); }
-    public double optionalFloor() { return p.optionalFloor() != null ? p.optionalFloor() : Allowance.super.optionalFloor(); }
+    public long reserve() { return p.reserve() != null ? p.reserve() : StewardAllowance.super.reserve(); }
+    public double optionalFloor() { return p.optionalFloor() != null ? p.optionalFloor() : StewardAllowance.super.optionalFloor(); }
     @Override
-    public double askAbove() { return p.askAbove() != null ? p.askAbove() : Allowance.super.askAbove(); }
+    public double askAbove() { return p.askAbove() != null ? p.askAbove() : StewardAllowance.super.askAbove(); }
     public Headers headers() { return headers; }
     public Pace pace() { return pace; }
-    public Charges charges() { return p.charges() != null ? p.charges() : Allowance.super.charges(); }
-    public Mode mode() { return p.mode() != null ? p.mode() : Allowance.super.mode(); }
+    public Charges charges() { return p.charges() != null ? p.charges() : StewardAllowance.super.charges(); }
+    public Mode mode() { return p.mode() != null ? p.mode() : StewardAllowance.super.mode(); }
     public PerUser perUser() {
         return p.perUserLimit() == null ? null : new PerUser(p.perUserLimit(), p.perUserPeriod() != null ? p.perUserPeriod() : p.period());
     }
-    public Duration recheckAfter() { return p.recheckAfter() != null ? p.recheckAfter() : Allowance.super.recheckAfter(); }
-    public long usageCost() { return p.usageCost() != null ? p.usageCost() : Allowance.super.usageCost(); }
+    public Duration recheckAfter() { return p.recheckAfter() != null ? p.recheckAfter() : StewardAllowance.super.recheckAfter(); }
+    public long usageCost() { return p.usageCost() != null ? p.usageCost() : StewardAllowance.super.usageCost(); }
     public Map<String, Duration> staleAfter() { return staleAfter; }
     public Duration staleIfLow() { return p.staleIfLow(); }
 
     /** used-up-status and used-up-retry-after; with neither, the interface's own rule. */
     public boolean usedUp(int status, Long retryAfterSeconds) {
         if (p.usedUpStatus() == null && p.usedUpRetryAfter() == null) {
-            return Allowance.super.usedUp(status, retryAfterSeconds);
+            return StewardAllowance.super.usedUp(status, retryAfterSeconds);
         }
         int usedUp = p.usedUpStatus() != null ? p.usedUpStatus() : 429;
         long over = p.usedUpRetryAfter() != null ? p.usedUpRetryAfter().toSeconds() : 60;

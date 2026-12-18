@@ -7,22 +7,22 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Endpoints' {@code @StaleOn}: when an action happens, which of their calls go stale (matched by field name, kept in
+ * StewardEndpoints' {@code @StaleOn}: when an action happens, which of their calls go stale (matched by field name, kept in
  * the fetch log as "on:" rows, so it lasts over a restart), which are fetched straight away, and what an action would
- * set off, for estimates. Endpoints' own; core, no Spring.
+ * set off, for estimates. StewardEndpoints' own; core, no Spring.
  */
 final class ActionRules {
 
     private static final System.Logger LOG = System.getLogger(ActionRules.class.getName());
 
-    private final Endpoints endpoints;
+    private final StewardEndpoints endpoints;
 
-    ActionRules(Endpoints endpoints) {
+    ActionRules(StewardEndpoints endpoints) {
         this.endpoints = endpoints;
     }
 
     /** It happened now: the matching calls go stale, and those marked now are fetched (what doesn't fit stays due). */
-    void happened(Action action) {
+    void happened(StewardAction action) {
         Map<String, List<Object>> values = TypedActions.values(action);
         Instant now = endpoints.steward.clock.instant();
         List<Runnable> fetches = new ArrayList<>();
@@ -64,7 +64,7 @@ final class ActionRules {
     }
 
     /** The calls an action would fetch straight away, as plan work: each at its endpoint's cost and pages. */
-    List<Work> setsOff(Action action) {
+    List<Work> setsOff(StewardAction action) {
         Map<String, List<Object>> values = TypedActions.values(action);
         List<Work> out = new ArrayList<>();
         for (Endpoint e : endpoints.all()) {

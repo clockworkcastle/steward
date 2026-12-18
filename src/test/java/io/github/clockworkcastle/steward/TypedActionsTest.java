@@ -35,7 +35,7 @@ class TypedActionsTest {
     void itsPlanIsPricedAtItsCost() {
         steward.said("scores-api", 900L, 1000L, null);
         assertThat(steward.plan().add(new LiveRefresh(42, "PL")).estimate().cost()).isEqualTo(2);
-        Confirmation c = Actions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
+        Confirmation c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
         assertThat(c.choices().get(0).text()).isEqualTo("2 calls · 850 remaining");
     }
 
@@ -49,7 +49,7 @@ class TypedActionsTest {
 
     @Test
     void builtFromText() {
-        Action a = TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL", "game", "5512", "team", "64,65"));
+        StewardAction a = TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL", "game", "5512", "team", "64,65"));
         assertThat(a).isEqualTo(new GameFinished("PL", 5512, List.of(64L, 65L)));
         assertThatThrownBy(() -> TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("game-finished needs game");
@@ -58,22 +58,22 @@ class TypedActionsTest {
     // ---- classes in place of ActionInfo.of
 
     @Spends("scores-api") @Cost(1) @UpTo
-    record Squads() implements Action {
+    record Squads() implements StewardAction {
     }
 
     @Spends("scores-api")
-    record Refresh(int games, boolean commentary) implements Action {
+    record Refresh(int games, boolean commentary) implements StewardAction {
         public long cost() { return games * (commentary ? 3L : 2L); }
     }
 
     @Spends("scores-api") @Cost(1)
-    record Window(@CostEach List<String> markets) implements Action {
+    record Window(@CostEach List<String> markets) implements StewardAction {
     }
 
     @Test
     void aClassRunsAndIsConfirmedUnitsTimes() {
         steward.said("scores-api", 900L, 1000L, null);
-        Actions actions = Actions.of(steward, List.of(), List.of(), List.of(Squads.class));
+        StewardActions actions = StewardActions.of(steward, List.of(), List.of(), List.of(Squads.class));
         assertThat(actions.confirmation("squads", 40, null).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
         assertThat(steward.run(new Squads().times(3), () -> "ok").finished()).isTrue();
     }
@@ -81,7 +81,7 @@ class TypedActionsTest {
     @Test
     void aClassHasACallsList() {
         Calls list = Calls.of(Squads.class, () -> List.of(new Calls.Call("Brentford · squad", null, null, true)));
-        Actions actions = Actions.of(steward, List.of(), List.of(list), List.of(Squads.class));
+        StewardActions actions = StewardActions.of(steward, List.of(), List.of(list), List.of(Squads.class));
         assertThat(actions.calls("squads").calls()).hasSize(1);
     }
 

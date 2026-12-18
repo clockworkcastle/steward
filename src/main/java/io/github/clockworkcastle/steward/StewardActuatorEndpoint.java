@@ -13,22 +13,22 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
  * ({@code management.endpoints.web.exposure.include: steward}).
  */
 @Endpoint(id = "steward")
-public class StewardEndpoint {
+public class StewardActuatorEndpoint {
 
     private final Steward steward;
-    private final Actions actions;
+    private final StewardActions actions;
 
-    public StewardEndpoint(Steward steward) {
+    public StewardActuatorEndpoint(Steward steward) {
         this(steward, List.of());
     }
 
     /** With the app's calls lists, for {@code /actuator/steward/{api}/{action}}; two for one action fail at start. */
-    public StewardEndpoint(Steward steward, List<? extends Calls> breakdowns) {
-        this(steward, Actions.of(steward, breakdowns));
+    public StewardActuatorEndpoint(Steward steward, List<? extends Calls> breakdowns) {
+        this(steward, StewardActions.of(steward, breakdowns));
     }
 
     /** With the app's actions and calls lists, as Steward's web API has them. */
-    public StewardEndpoint(Steward steward, Actions actions) {
+    public StewardActuatorEndpoint(Steward steward, StewardActions actions) {
         this.steward = steward;
         this.actions = actions;
     }

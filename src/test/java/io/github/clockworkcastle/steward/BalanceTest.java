@@ -14,14 +14,14 @@ import org.springframework.mock.env.MockEnvironment;
 /** An allowance's balance, in "remaining"; the old names keep working until 1.0. */
 class BalanceTest {
 
-    static final Allowance DB = new Allowance() {
+    static final StewardAllowance DB = new StewardAllowance() {
         public String resource() { return "trains-api"; }
         public String unit() { return "credits"; }
         public long limit() { return 50_000; }
         public Period period() { return Period.DAY; }
     };
 
-    private static Steward steward(Allowance... allowances) {
+    private static Steward steward(StewardAllowance... allowances) {
         return new Steward(List.of(allowances), new MemoryAllowanceStore(), Clock.fixed(Fixtures.TEN_AM, ZoneOffset.UTC));
     }
 
@@ -53,7 +53,7 @@ class BalanceTest {
 
     @Test
     void itsOwnRemainingHeader() {
-        Allowance a = ConfiguredAllowance.from(new MockEnvironment()
+        StewardAllowance a = ConfiguredAllowance.from(new MockEnvironment()
                 .withProperty("steward.allowances.scores-api.limit", "1000")
                 .withProperty("steward.allowances.scores-api.period", "day")
                 .withProperty("steward.allowances.scores-api.remaining-header", "x-calls-remaining")).getFirst();

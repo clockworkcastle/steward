@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Asks an allowance's usage check again when the API's own number is old (Allowance.recheckAfter), just before Steward
+ * Asks an allowance's usage check again when the API's own number is old (StewardAllowance.recheckAfter), just before Steward
  * decides something: at most once per re-check time, one at a time, and never under Steward's lock (the check may call
  * the API). Also asked at once at start-up (catchUp) and when the API refuses a call. A check that fails leaves
  * Steward's own count, is logged, and Steward warns.
@@ -31,7 +31,7 @@ final class Rechecks {
     }
 
     /** Asks if the API last said its number (heard; null: never) longer ago than the re-check time, and not tried since. */
-    void ifOld(Allowance a, Instant heard) {
+    void ifOld(StewardAllowance a, Instant heard) {
         Duration after = a.recheckAfter();
         if (after == null || after.isZero() || after.isNegative()) {
             return;
@@ -46,7 +46,7 @@ final class Rechecks {
     }
 
     /** Asks now (the API refused a call): whether the check said what's left. */
-    boolean askNow(Allowance a) {
+    boolean askNow(StewardAllowance a) {
         return ask(a, state(a));
     }
 
@@ -55,13 +55,13 @@ final class Rechecks {
         return s != null && s.failed;
     }
 
-    private boolean ask(Allowance a, State s) {
+    private boolean ask(StewardAllowance a, State s) {
         if (!s.asking.compareAndSet(false, true)) {
             return false;                                  // another thread is asking: decide on what's known
         }
         try {
             s.tried = clock.instant();
-            Allowance.Count c = a.usage();
+            StewardAllowance.Count c = a.usage();
             s.failed = false;
             if (c == null) {
                 return false;                              // no usage check
@@ -78,7 +78,7 @@ final class Rechecks {
         }
     }
 
-    private State state(Allowance a) {
+    private State state(StewardAllowance a) {
         return states.computeIfAbsent(a.resource(), k -> new State());
     }
 
@@ -87,7 +87,7 @@ final class Rechecks {
      * headers if it has them, else from the usage check if there is one, else by sending nothing until the Retry-After
      * or the reset. Not under Steward's lock: the usage check may call the API.
      */
-    void refusedByApi(Allowance a, java.util.function.Function<String, String> header, Long retryAfterSeconds) {
+    void refusedByApi(StewardAllowance a, java.util.function.Function<String, String> header, Long retryAfterSeconds) {
         if (Headers.number(Headers.value(header, a.headers().remaining())) != null) {
             steward.rateLimited(a.resource(), header);       // its own count: taken as it is
             return;

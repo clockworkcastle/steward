@@ -70,7 +70,7 @@ class EndpointsAutoConfigurationTest {
                     .andRespond(withSuccess("[\"Arsenal v Leeds\"]", MediaType.APPLICATION_JSON));
             context.getBean(ScoresApi.class).fixtures("PL");
             Steward steward = context.getBean(Steward.class);
-            Endpoints endpoints = context.getBean(Endpoints.class);
+            StewardEndpoints endpoints = context.getBean(StewardEndpoints.class);
             assertThat(steward.balance("scores-api").spent()).as("counted").isEqualTo(1);
             assertThat(context.getBean(ScoresApi.Store.class).saved).as("saved").containsKey("PL");
             assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).as("logged: PL isn't due")

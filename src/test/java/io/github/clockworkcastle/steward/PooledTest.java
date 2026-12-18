@@ -15,8 +15,8 @@ import org.sqlite.SQLiteDataSource;
 class PooledTest {
 
     /** One key for everyone: 100,000 calls a month; each person at most 50 a day. */
-    static Allowance pool(long limit) {
-        return new Allowance() {
+    static StewardAllowance pool(long limit) {
+        return new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return limit; }
             public Period period() { return Period.MONTH; }
@@ -41,7 +41,7 @@ class PooledTest {
         spend(s, 60);                                                  // a scheduled refresh: nobody's
         Steward.as("anna", () -> { spend(s, 5); return null; });
         assertThat(s.balance("scores-api").spent()).isEqualTo(65);
-        assertThat(s.balance("scores-api").mode()).isEqualTo(Allowance.Mode.POOLED);
+        assertThat(s.balance("scores-api").mode()).isEqualTo(StewardAllowance.Mode.POOLED);
         assertThat(s.share("scores-api", "anna").spent()).isEqualTo(5);
         assertThat(s.share("scores-api", "anna").remaining()).isEqualTo(45);
     }
@@ -90,7 +90,7 @@ class PooledTest {
 
     @Test
     void aPerUserLimitNeedsAPooledAllowance() {
-        Allowance individual = new Allowance() {
+        StewardAllowance individual = new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
@@ -99,6 +99,6 @@ class PooledTest {
         assertThatThrownBy(() -> new Steward(List.of(individual), new MemoryAllowanceStore()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("isn't pooled");
         assertThat(new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore()).balance("scores-api").mode())
-                .as("the default").isEqualTo(Allowance.Mode.INDIVIDUAL);
+                .as("the default").isEqualTo(StewardAllowance.Mode.INDIVIDUAL);
     }
 }

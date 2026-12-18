@@ -21,7 +21,7 @@ public final class PlainJavaApp {
     public static long[] run(String databaseFile) {
         SQLiteDataSource data = new SQLiteDataSource();
         data.setUrl("jdbc:sqlite:" + Path.of(databaseFile));
-        Allowance scores = new Allowance() {
+        StewardAllowance scores = new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
@@ -40,15 +40,15 @@ public final class PlainJavaApp {
         return new long[] { before, restarted.balance("scores-api").remaining() };
     }
 
-    /** Without Spring, what a page asks (web-api's Actions): the line for 12 squads of the day's 1,000 calls. */
+    /** Without Spring, what a page asks (web-api's StewardActions): the line for 12 squads of the day's 1,000 calls. */
     public static String confirm() {
-        Allowance scores = new Allowance() {
+        StewardAllowance scores = new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
         };
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
-        Actions actions = Actions.ofDeclared(steward, List.of(ActionInfo.of("scores-api", "squads", Cost.each(1))), List.of());
+        StewardActions actions = StewardActions.ofDeclared(steward, List.of(ActionInfo.of("scores-api", "squads", Cost.each(1))), List.of());
         return actions.confirmation("squads", 12, null).choices().get(0).text();
     }
 }

@@ -10,7 +10,7 @@ import java.lang.reflect.UndeclaredThrowableException;
 import java.util.function.Consumer;
 
 /**
- * How Endpoints finds the method a call names: from a method reference ({@code ScoresApi::fixtures}), or, for any number
+ * How StewardEndpoints finds the method a call names: from a method reference ({@code ScoresApi::fixtures}), or, for any number
  * of parameters, from a call written on a stand-in that only records it; and calling a method on the app's client.
  */
 final class EndpointRefs {

@@ -88,10 +88,11 @@ sequenceDiagram
 
 How Steward keeps its count right, and when it can drift, is in [How Calls Are Counted](#how-calls-are-counted).
 
-**Names.** What your app writes is named for what it is: `Allowance`, `Action`, `Plan`, `Calls`, `Endpoints`,
-`@Spends`, `@Cost`. Only Steward itself and its Spring plumbing carry its name (`Steward`, `StewardAutoConfiguration`,
-`StewardWebController`, `StewardEndpoint`, `StewardMetrics`, `StewardUserFilter`), as Spring's own do
-(`FlywayAutoConfiguration`).
+**Names.** What your app implements or injects carries Steward's name, so it can't clash with another library's
+`Action` or `Endpoints` (Java has no import aliases): `Steward`, `StewardAllowance`, `StewardAction`,
+`StewardEndpoints`, `StewardActions`, as Spring's own `JdbcTemplate` and `RestClient` do. What Steward hands back
+(`Plan`, `Job`, `Calls`, `Level`, `Balance`, `Confirmation`, `ActionInfo`) and the annotations (`@Spends`, `@Cost`…)
+are named for what they are; so are `Calls` and `ExpectedPages`, which an app may implement but no other library has.
 
 ### Example
 
@@ -275,7 +276,7 @@ RestClient client = RestClient.builder()
 ScoresApi raw = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client)).build()
         .createClient(ScoresApi.class);
 
-Endpoints endpoints = new Endpoints(steward);                                // steward: see Allowances
+StewardEndpoints endpoints = new StewardEndpoints(steward);                                // steward: see Allowances
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, raw, "scores-api");   // use this one, not raw
 ```
 
@@ -441,12 +442,12 @@ In the order `new AllowanceHttpClient(...)` takes them:
 
 ###### Without Spring Boot
 
-Create Steward's `Endpoints` once, wrap the HttpClient, then register your class and use what it returns:
+Create `StewardEndpoints` once, wrap the HttpClient, then register your class and use what it returns:
 
 <!-- code-tabs -->
 
 ```java
-Endpoints endpoints = new Endpoints(steward);                                                    // once, for every API
+StewardEndpoints endpoints = new StewardEndpoints(steward);                                                    // once, for every API
 HttpClient http = new AllowanceHttpClient(HttpClient.newHttpClient(), steward, "scores-api", 1);   // counts each request
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new HttpScoresApi(http, json));      // use this, not your class
 ```
@@ -581,10 +582,10 @@ ScoresApi scoresApi(ScoresSdk sdk) {
 
 ###### Without Spring Boot
 
-Create Steward's `Endpoints` once, then register your class and use what it returns:
+Create `StewardEndpoints` once, then register your class and use what it returns:
 
 ```java
-Endpoints endpoints = new Endpoints(steward);                                                    // once, for every API
+StewardEndpoints endpoints = new StewardEndpoints(steward);                                                    // once, for every API
 ScoresApi scoresApi = endpoints.register(ScoresApi.class, new SdkScoresApi(new ScoresSdk()));  // use this, not your class
 ```
 
@@ -677,13 +678,13 @@ steward:
 
 #### As A Spring Bean
 
-A class that implements `Allowance`, overriding what it needs, made a bean with `@Component`:
+A class that implements `StewardAllowance`, overriding what it needs, made a bean with `@Component`:
 
 <!-- code-tabs -->
 
 ```java
 @Component
-class ScoresAllowance implements Allowance {
+class ScoresAllowance implements StewardAllowance {
     public String resource() { return "scores-api"; }               // its name, used everywhere else
     public String label() { return "Football Scores API"; }
     public long limit() { return 1000; }                            // a day: the fallback until the API says its own
@@ -730,7 +731,7 @@ Steward with it once, and keep it for the app's life:
 <!-- code-tabs -->
 
 ```java
-class ScoresAllowance implements Allowance {
+class ScoresAllowance implements StewardAllowance {
     public String resource() { return "scores-api"; }               // its name, used everywhere else
     public String label() { return "Football Scores API"; }
     public long limit() { return 1000; }                            // a day: the fallback until the API says its own
@@ -1593,7 +1594,7 @@ Often there's nothing to catch. A [read](#reading) that's due but can't be affor
 says why it stopped:
 
 ```java
-Endpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+StewardEndpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
 r.stale();          // true: the allowance was low, so this is the saved copy
 
 Steward.Ran<Integer> ran = steward.plan().add(endpoints.calls(ScoresApi::squad)).run();
@@ -1849,19 +1850,19 @@ what one costs; one that costs nothing needs nothing more.
 
 ```java
 @Spends("scores-api") @Cost(1)                                           // 1 per competition
-public record Fixtures() implements Action {}
+public record Fixtures() implements StewardAction {}
 
 @Spends("scores-api") @Cost(1) @UpTo                                     // 1 per page, up to that many
 @Importance(Priority.OPTIONAL)
-public record LastSeason() implements Action {}
+public record LastSeason() implements StewardAction {}
 
 @Spends("scores-api") @Cost(2) @StepByStep @Reserved                     // 2 per refresh: /live, /stats
-public record LiveMatch() implements Action {}
+public record LiveMatch() implements StewardAction {}
 
 @Spends("scores-api") @Cost(2)
-public record LiveRefresh(long game, String league) implements Action {}
+public record LiveRefresh(long game, String league) implements StewardAction {}
 
-public record GameFinished(String league, long game, List<Long> team) implements Action {}   // costs nothing
+public record GameFinished(String league, long game, List<Long> team) implements StewardAction {}   // costs nothing
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2068,10 +2069,10 @@ Where a setting adds several items (a checkbox that sends three markets), put th
 costs more than the rest, count it in the list it gives, or leave the cost to be learnt.
 
 In Spring Boot, each class is your bean of that type, else one Steward builds with its dependencies. Without Spring
-Boot, give `Endpoints` the ones that need anything; one with a no-argument constructor is made for you:
+Boot, give `StewardEndpoints` the ones that need anything; one with a no-argument constructor is made for you:
 
 ```java
-Endpoints endpoints = new Endpoints(steward, new Leagues(settings), new TeamIds(fixtureRepository, settings));
+StewardEndpoints endpoints = new StewardEndpoints(steward, new Leagues(settings), new TeamIds(fixtureRepository, settings));
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2127,7 +2128,7 @@ Work that mustn't stop half way can hold its likely cost while it runs, so other
 
 ```java
 @Spends("scores-api") @Cost(2) @StepByStep @Reserved
-public record LiveMatch() implements Action {}
+public record LiveMatch() implements StewardAction {}
 
 steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
 ```
@@ -2138,7 +2139,7 @@ steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's un
 
 With the API's calls [described as an interface](#define-endpoints), Steward knows every call your app can make: which are due,
 what they'll cost and whether they fit, so estimates need no counts or costs from you, and "fetched" and "saved" stay
-in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `Endpoints` bean reads,
+in step, wherever you keep the data. Your code calls `scoresApi.fixtures("PL")` as usual; the `StewardEndpoints` bean reads,
 and plans take its calls. Here's the [example](#example)'s whole interface, with Steward's annotations: what's true of
 each endpoint ([APIs](#define-endpoints)), and which calls your app makes and where their responses go (this
 section):
@@ -2363,7 +2364,7 @@ Java HttpClient), you can save in it instead, with the fetch:
 ```java
 public List<Fixture> fixtures(String league) {
     List<Fixture> fixtures = sdk.fixtures(league);
-    Endpoints.save(() -> fixtureFiles.write(league, fixtures));   // saved and noted together once this returns
+    StewardEndpoints.save(() -> fixtureFiles.write(league, fixtures));   // saved and noted together once this returns
     return fixtures;
 }
 ```
@@ -2395,7 +2396,7 @@ what a cache can't know:
 ```java
 List<Fixture> pl = endpoints.read(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
 
-Endpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
+StewardEndpoints.Read<List<Fixture>> r = endpoints.readWithInfo(ScoresApi::fixtures, "PL", () -> fixtures.findByLeague("PL"));
 r.age();       // 2h: "updated 2 hours ago"
 r.fetched();   // whether it called the API just now
 r.stale();     // older than its @StaleAfter, because the allowance was low
@@ -2405,8 +2406,8 @@ r.stale();     // older than its @StaleAfter, because the allowance was low
 
 | To | Write |
 |---|---|
-| fetch whatever its age (a Refresh button) | `Endpoints.refetch(() -> …)` |
-| never fetch (offline, or saving calls) | `Endpoints.savedOnly(() -> …)` |
+| fetch whatever its age (a Refresh button) | `StewardEndpoints.refetch(() -> …)` |
+| never fetch (offline, or saving calls) | `StewardEndpoints.savedOnly(() -> …)` |
 | make it due now (you know it changed) | `endpoints.evict(ScoresApi::fixtures, "PL")` |
 | stale sooner this time (match day) | `endpoints.read(ScoresApi::fixtures, "PL", Duration.ofMinutes(10), reader)` |
 
@@ -2488,18 +2489,18 @@ steward:
 <!-- /code-tabs -->
 
 The answers are Steward's own JSON. If your API wraps its answers in a format of its own, turn the web API off and
-answer from `Actions` in your own controller, as the Without Spring Boot tab shows. The endpoints have no security of their own:
+answer from `StewardActions` in your own controller, as the Without Spring Boot tab shows. The endpoints have no security of their own:
 your app's security covers them like any other URL.
 
 #### Without Spring Boot
 
-Every answer comes from `Actions`, which is plain Java. Make one from your actions and calls lists, and serve its
-answers with whatever web server your app uses:
+Every answer comes from `StewardActions`, which is plain Java. Make one from your calls lists and action classes, and serve
+its answers with whatever web server your app uses:
 
 <!-- code-tabs -->
 
 ```java
-Actions actions = Actions.of(steward, List.of(fixtures, squads), List.of(squadsCalls));
+StewardActions actions = StewardActions.of(steward, List.of(squadsCalls), List.of(Fixtures.class, Squads.class));
 Confirmation c = actions.confirmation("squads", 75, null);   // ask first? c.ask(), c.why(), c.choices()
 ```
 
@@ -2662,7 +2663,7 @@ void refreshSavesWhatsDue() {
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-To test code that reads without any calls, run it inside `Endpoints.savedOnly(() -> …)`.
+To test code that reads without any calls, run it inside `StewardEndpoints.savedOnly(() -> …)`.
 
 ## Limitations
 

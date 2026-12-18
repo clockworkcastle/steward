@@ -10,9 +10,9 @@ import java.util.Optional;
  */
 final class Fetches {
 
-    /** Reads inside fetch whatever their age (Endpoints.refetch). */
+    /** Reads inside fetch whatever their age (StewardEndpoints.refetch). */
     static final ScopedValue<Boolean> REFETCH = ScopedValue.newInstance();
-    /** Reads inside never fetch (Endpoints.savedOnly). */
+    /** Reads inside never fetch (StewardEndpoints.savedOnly). */
     static final ScopedValue<Boolean> SAVED_ONLY = ScopedValue.newInstance();
 
     private Fetches() {

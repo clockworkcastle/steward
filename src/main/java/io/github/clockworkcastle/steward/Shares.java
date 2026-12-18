@@ -26,12 +26,12 @@ final class Shares {
     }
 
     /** Whether this allowance has a ceiling per person. */
-    static boolean limited(Allowance a) {
-        return a.mode() == Allowance.Mode.POOLED && a.perUser() != null;
+    static boolean limited(StewardAllowance a) {
+        return a.mode() == StewardAllowance.Mode.POOLED && a.perUser() != null;
     }
 
     /** This person's row this period (a new period starts it again). */
-    AllowanceStore.ShareRow current(Allowance a, String who) {
+    AllowanceStore.ShareRow current(StewardAllowance a, String who) {
         String key = a.resource() + "\n" + who;
         AllowanceStore.ShareRow r = kept.get(key);
         if (r == null) {
@@ -46,12 +46,12 @@ final class Shares {
     }
 
     /** What's left of this person's limit. */
-    long left(Allowance a, String who) {
+    long left(StewardAllowance a, String who) {
         return Math.max(0, a.perUser().limit() - current(a, who).spent());
     }
 
     /** Adds what a call of theirs spent. */
-    void add(Allowance a, String who, long cost) {
+    void add(StewardAllowance a, String who, long cost) {
         AllowanceStore.ShareRow r = current(a, who);
         AllowanceStore.ShareRow next = new AllowanceStore.ShareRow(r.spent() + cost, r.resetsAt());
         kept.put(a.resource() + "\n" + who, next);
@@ -59,7 +59,7 @@ final class Shares {
     }
 
     /** Their share now, and what's available to them: the smaller of what's left of it and what the pool can give. */
-    Steward.Share share(Allowance a, String who, long poolAvailable) {
+    Steward.Share share(StewardAllowance a, String who, long poolAvailable) {
         if (!limited(a)) {
             throw new IllegalArgumentException(a.resource() + " has no per-user limit");
         }
@@ -69,10 +69,10 @@ final class Shares {
     }
 
     /** Why a call of theirs is refused when it's their share that ran out: "Your share: 50 of 50 calls used today, resets 00:00 UTC". */
-    String refusal(Allowance a, String who) {
+    String refusal(StewardAllowance a, String who) {
         AllowanceStore.ShareRow r = current(a, who);
-        Allowance.Period p = a.perUser().period();
-        String when = p == Allowance.Period.DAY ? "today, resets " + TIME.format(r.resetsAt()) + " UTC"
+        StewardAllowance.Period p = a.perUser().period();
+        String when = p == StewardAllowance.Period.DAY ? "today, resets " + TIME.format(r.resetsAt()) + " UTC"
                 : "this month, resets " + DAY.format(r.resetsAt());
         return "Your share: " + r.spent() + " of " + Units.of(a.perUser().limit(), a.unit()) + " used " + when;
     }

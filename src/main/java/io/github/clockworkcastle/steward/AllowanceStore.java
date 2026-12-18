@@ -51,7 +51,7 @@ public interface AllowanceStore {
         return List.of();
     }
 
-    /** When an endpoint's call was last fetched and saved, and in how many pages (Endpoints). */
+    /** When an endpoint's call was last fetched and saved, and in how many pages (StewardEndpoints). */
     record FetchRow(Instant fetchedAt, int pages) {
     }
 

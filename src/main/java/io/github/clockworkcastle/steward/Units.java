@@ -6,7 +6,7 @@ final class Units {
     private Units() {
     }
 
-    /** n and the unit (declared plural, as Allowance.unit() is): singular for exactly 1. */
+    /** n and the unit (declared plural, as StewardAllowance.unit() is): singular for exactly 1. */
     static String of(long n, String unit) {
         if (n == 1 && unit.endsWith("s") && unit.length() > 1) {
             return n + " " + unit.substring(0, unit.length() - 1);

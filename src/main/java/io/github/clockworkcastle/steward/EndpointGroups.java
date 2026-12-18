@@ -6,8 +6,8 @@ import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
 
 /**
- * Spring Boot's HTTP service groups for Endpoints: a group named like an allowance has its calls counted, and its
- * interfaces' calls known. Kept apart from Endpoints, so an app with no spring-web can use Endpoints for interfaces it
+ * Spring Boot's HTTP service groups for StewardEndpoints: a group named like an allowance has its calls counted, and its
+ * interfaces' calls known. Kept apart from StewardEndpoints, so an app with no spring-web can use StewardEndpoints for interfaces it
  * implements itself.
  */
 final class EndpointGroups {
@@ -16,7 +16,7 @@ final class EndpointGroups {
     }
 
     /** An HTTP service group's client: counted for its allowance, if it has one, and its interfaces' calls known. */
-    static void configure(Endpoints endpoints, String group, Set<Class<?>> types, RestClient.Builder builder) {
+    static void configure(StewardEndpoints endpoints, String group, Set<Class<?>> types, RestClient.Builder builder) {
         Steward steward = endpoints.steward;
         try {
             steward.allowance(group);

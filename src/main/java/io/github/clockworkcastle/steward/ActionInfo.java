@@ -6,8 +6,8 @@ import java.util.Objects;
 /**
  * What Steward knows about an action: the allowance it spends, its name, its estimated cost of one, how it spends,
  * its priority, and whether its units are a most ("up to"). Steward makes these from an app's action classes
- * ({@link Action}) and from endpoint calls, and hands them out to read ({@code job.action()}, {@code calls.action()},
- * {@code actions.action(name)}); an app declares work as an {@link Action} class, never as one of these.
+ * ({@link StewardAction}) and from endpoint calls, and hands them out to read ({@code job.action()}, {@code calls.action()},
+ * {@code actions.action(name)}); an app declares work as an {@link StewardAction} class, never as one of these.
  */
 public final class ActionInfo implements Work {
 

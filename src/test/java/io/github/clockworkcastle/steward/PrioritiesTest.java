@@ -23,7 +23,7 @@ class PrioritiesTest {
 
 
     /** 500 credits a month; says what's left and what each call cost in its own headers. */
-    static final Allowance CREDITS = new Allowance() {
+    static final StewardAllowance CREDITS = new StewardAllowance() {
         public String resource() { return "credits-api"; }
         public String label() { return "Example Credits API"; }
         public String unit() { return "credits"; }

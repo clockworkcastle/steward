@@ -23,7 +23,7 @@ class StaleOnTest {
 
     EndpointsTest.Moving clock;
     Steward steward;
-    Endpoints endpoints;
+    StewardEndpoints endpoints;
     OnActionsApi.Sdk sdk;
     OnActionsApi api;
 
@@ -35,12 +35,12 @@ class StaleOnTest {
     void open(AllowanceStore store) {
         clock = new EndpointsTest.Moving();
         steward = new Steward(List.of(Fixtures.QUIET_SCORES), store, clock);
-        endpoints = new Endpoints(steward, OnActionsApi.rules());
+        endpoints = new StewardEndpoints(steward, OnActionsApi.rules());
         sdk = new OnActionsApi.Sdk();
         api = endpoints.register(OnActionsApi.class, sdk);
     }
 
-    boolean fetched(Endpoints.M2<OnActionsApi, String, String> m, String value) {
+    boolean fetched(StewardEndpoints.M2<OnActionsApi, String, String> m, String value) {
         return endpoints.readWithInfo(m, value, () -> "saved").fetched();
     }
 
@@ -127,7 +127,7 @@ class StaleOnTest {
         @StaleOn(OrderShipped.class)
         String fixtures(String league);
 
-        record OrderShipped(long orderId) implements Action {
+        record OrderShipped(long orderId) implements StewardAction {
         }
     }
 

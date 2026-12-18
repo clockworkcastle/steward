@@ -39,7 +39,7 @@ public non-sealed interface Calls extends Work {
     }
 
     /** An action class's calls ({@code Calls.of(Squads.class, ...)}): it must name its API (@Spends). */
-    static Calls of(Class<? extends Action> action, Supplier<List<Call>> calls) {
+    static Calls of(Class<? extends StewardAction> action, Supplier<List<Call>> calls) {
         return of(TypedActions.action(action), calls);
     }
 

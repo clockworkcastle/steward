@@ -16,24 +16,24 @@ import java.util.List;
  */
 public final class EndpointCalls implements Calls, FetchWork {
 
-    private final Endpoints endpoints;
+    private final StewardEndpoints endpoints;
     final Endpoint e;
     private final String param;
     private final Collection<?> items;
     private final int times;
     private final Object[] written;      // a written call's values (null, 0, false: not given): fixed for every call
-    private final Class<? extends Action> as;   // listed as this action (its name, priority, "up to")
+    private final Class<? extends StewardAction> as;   // listed as this action (its name, priority, "up to")
 
-    EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times) {
+    EndpointCalls(StewardEndpoints endpoints, Endpoint e, String param, Collection<?> items, int times) {
         this(endpoints, e, param, items, times, null, null);
     }
 
-    EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written) {
+    EndpointCalls(StewardEndpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written) {
         this(endpoints, e, param, items, times, written, null);
     }
 
-    private EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written,
-                          Class<? extends Action> as) {
+    private EndpointCalls(StewardEndpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written,
+                          Class<? extends StewardAction> as) {
         this.endpoints = endpoints;
         this.e = e;
         this.param = param;
@@ -47,7 +47,7 @@ public final class EndpointCalls implements Calls, FetchWork {
      * Listed as an action class: its name ("extra-markets"), priority and "up to", each call still at its own cost
      * ({@code endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, "skybet")).forEach(matches).as(ExtraMarkets.class)}).
      */
-    public EndpointCalls as(Class<? extends Action> action) {
+    public EndpointCalls as(Class<? extends StewardAction> action) {
         return new EndpointCalls(endpoints, e, param, items, times, written, action);
     }
 
@@ -107,7 +107,7 @@ public final class EndpointCalls implements Calls, FetchWork {
             return out;
         }
         for (Object[] a : all) {
-            Endpoints.State s = endpoints.state(e, a, null);
+            StewardEndpoints.State s = endpoints.state(e, a, null);
             long pages = endpoints.pages(e, a);
             long cost = endpoints.cost(e, a);
             for (long p = 1; p <= pages; p++) {
@@ -119,8 +119,8 @@ public final class EndpointCalls implements Calls, FetchWork {
     }
 
     @Override
-    public List<Endpoints.Call> due() {
-        return dueArgs().stream().map(a -> new Endpoints.Call(e.name, e.argMap(a))).toList();
+    public List<StewardEndpoints.Call> due() {
+        return dueArgs().stream().map(a -> new StewardEndpoints.Call(e.name, e.argMap(a))).toList();
     }
 
     /** The due calls' arguments, listed now (so after the call they depend on has run, its values are known). */

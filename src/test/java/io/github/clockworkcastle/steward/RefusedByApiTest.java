@@ -24,7 +24,7 @@ class RefusedByApiTest {
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
     /** 1,000 calls a day, 50 kept spare; says nothing in its answers, and answers 429 once the day's used up. */
-    static final Allowance SCORES = new Allowance() {
+    static final StewardAllowance SCORES = new StewardAllowance() {
         public String resource() { return "scores-api"; }
         public String label() { return "Football Scores API"; }
         public long limit() { return 1000; }
@@ -34,7 +34,7 @@ class RefusedByApiTest {
     };
 
     /** 500 credits a month; answers 401 when they're used up, and has a usage check (here: none left). */
-    static final class Odds implements Allowance {
+    static final class Odds implements StewardAllowance {
         final AtomicInteger asked = new AtomicInteger();
         public String resource() { return "odds-api"; }
         public String label() { return "Example Odds API"; }

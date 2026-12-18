@@ -14,7 +14,7 @@ import org.springframework.http.client.ClientHttpResponse;
  * The request and the answer go through untouched; a request that gets no answer spends nothing.
  * <ul>
  * <li>A 429 Too Many Requests is a speed limit's: nothing spent, though its headers are still read.
- * <li>An answer the allowance says means "used up" (Allowance.usedUp) isn't counted either, and puts Steward's count
+ * <li>An answer the allowance says means "used up" (StewardAllowance.usedUp) isn't counted either, and puts Steward's count
  * right: from its headers, else the usage check, else nothing is sent until its Retry-After or the reset.
  * <li>An answer the allowance's Charges say is free (an error, or empty: 204 or Content-Length 0) counts 0, unless
  * the API's headers say otherwise.

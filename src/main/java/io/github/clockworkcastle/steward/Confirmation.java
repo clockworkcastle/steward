@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * A plan's confirmation as plain values, for a page or a web answer: whether to ask the person first, why, the choices
  * (all, what fits, only the important parts, not now) with their cost and line, and the API's balance now. From
- * {@link Actions}; asking spends and holds nothing.
+ * {@link StewardActions}; asking spends and holds nothing.
  */
 public record Confirmation(boolean ask, String why, List<Choice> choices, Steward.Balance usage) {
 

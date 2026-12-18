@@ -21,7 +21,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteDataSource;
 
-/** A Spring Boot app gets a Steward by adding the jar: its Allowance beans kept in its database. */
+/** A Spring Boot app gets a Steward by adding the jar: its StewardAllowance beans kept in its database. */
 class StewardAutoConfigurationTest {
 
     @TempDir
@@ -34,7 +34,7 @@ class StewardAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
+                .withBean(StewardAllowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(JdbcAllowanceStore.class);
                     Steward steward = context.getBean(Steward.class);
@@ -48,7 +48,7 @@ class StewardAutoConfigurationTest {
     void withoutADatabaseItKeepsThemInMemory() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
-                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .withBean(StewardAllowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> {
                     assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class);
                     assertThat(context.getBean(Steward.class).balance("usage-api").remaining()).isEqualTo(400);   // caught up at the start
@@ -63,7 +63,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
+                .withBean(StewardAllowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> assertThat(context.getBean(AllowanceStore.class)).isInstanceOf(MemoryAllowanceStore.class));
     }
 
@@ -75,7 +75,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.create-tables=false")
                 .withBean(DataSource.class, () -> ds)
-                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
+                .withBean(StewardAllowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> assertThat(org.springframework.jdbc.core.simple.JdbcClient.create(ds)
                         .sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'steward%'")
                         .query(String.class).list()).isEmpty());
@@ -85,9 +85,9 @@ class StewardAutoConfigurationTest {
     void withActuatorItsEndpointAndMetricsAreThere() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
-                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .withBean(StewardAllowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> {
-                    StewardEndpoint endpoint = context.getBean(StewardEndpoint.class);
+                    StewardActuatorEndpoint endpoint = context.getBean(StewardActuatorEndpoint.class);
                     assertThat(endpoint.allowances()).extracting(Steward.Balance::resource).containsExactly("usage-api");
                     assertThat(endpoint.allowance("usage-api").remaining()).isEqualTo(400);
                     assertThat(context).hasSingleBean(StewardMetrics.class);
@@ -99,9 +99,9 @@ class StewardAutoConfigurationTest {
         ActionInfo squads = ActionInfo.of("usage-api", "squads", Cost.each(1));
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
-                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .withBean(StewardAllowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .withBean(Calls.class, () -> Calls.of(squads, () -> List.of(new Calls.Call("Oxford United · squad", null, null, true))))
-                .run(context -> assertThat(context.getBean(StewardEndpoint.class).breakdown("usage-api", "squads").cost()).isEqualTo("1 credit"));
+                .run(context -> assertThat(context.getBean(StewardActuatorEndpoint.class).breakdown("usage-api", "squads").cost()).isEqualTo("1 credit"));
     }
 
     @Test
@@ -109,7 +109,7 @@ class StewardAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.catch-up-on-start=false")
-                .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
+                .withBean(StewardAllowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)
                 .run(context -> assertThat(context.getBean(Steward.class).balance("usage-api").remaining()).isEqualTo(500));   // not asked
     }
 
@@ -126,7 +126,7 @@ class StewardAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(DataSource.class, () -> oneAtATime)
                 .withBean(DataSourceTransactionManager.class, () -> new DataSourceTransactionManager(oneAtATime))
-                .withBean(Allowance.class, () -> Fixtures.QUIET_SCORES)
+                .withBean(StewardAllowance.class, () -> Fixtures.QUIET_SCORES)
                 .run(context -> {
                     Steward steward = context.getBean(Steward.class);
                     new TransactionTemplate(context.getBean(DataSourceTransactionManager.class))

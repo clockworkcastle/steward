@@ -21,16 +21,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Steward's web API (Spring Boot), under {@code steward.web.base-path} (default {@code /allowances}): balances, usage level,
  * confirmations and calls lists, for an app's pages. Reads and plans only: nothing here calls an API, spends or holds.
- * Off with {@code steward.web.enabled: false}; an app wanting its own format turns it off and calls {@link Actions}.
+ * Off with {@code steward.web.enabled: false}; an app wanting its own format turns it off and calls {@link StewardActions}.
  */
 @RestController
 @RequestMapping("${steward.web.base-path:/allowances}")
 public class StewardWebController {
 
     private final Steward steward;
-    private final Actions actions;
+    private final StewardActions actions;
 
-    public StewardWebController(Steward steward, Actions actions) {
+    public StewardWebController(Steward steward, StewardActions actions) {
         this.steward = steward;
         this.actions = actions;
     }
@@ -73,7 +73,7 @@ public class StewardWebController {
 
     /** What an action costs, worded: an action class from its fields as query parameters, times units (default 1). */
     @GetMapping("/actions/{action}/price")
-    public Actions.Price price(@PathVariable String action, @RequestParam(defaultValue = "1") long units,
+    public StewardActions.Price price(@PathVariable String action, @RequestParam(defaultValue = "1") long units,
                                org.springframework.web.context.request.WebRequest request) {
         Map<String, String> fields = new java.util.HashMap<>();
         request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));

@@ -13,7 +13,7 @@ import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
 class ChainedCostsTest {
 
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Endpoints endpoints = new Endpoints(steward, OnActionsApi.rules());
+    StewardEndpoints endpoints = new StewardEndpoints(steward, OnActionsApi.rules());
     OnActionsApi api = endpoints.register(OnActionsApi.class, new OnActionsApi.Sdk());
 
     @Test
@@ -30,7 +30,7 @@ class ChainedCostsTest {
     @Test
     void theConfirmationShowsIt() {
         steward.said("scores-api", 900L, 1000L, null);
-        Confirmation c = Actions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
+        Confirmation c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
         assertThat(c.choices().get(0).text()).isEqualTo("3 calls · fits · 847 to spare");
     }
 }

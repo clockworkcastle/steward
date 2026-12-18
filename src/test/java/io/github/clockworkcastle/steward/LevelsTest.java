@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 /** The usage level (0.6): how many runs a period's allowance covers, against the app's bands. */
 class LevelsTest {
 
-    static Allowance allowance(String name, long limit, Allowance.Period period, String unit) {
-        return new Allowance() {
+    static StewardAllowance allowance(String name, long limit, StewardAllowance.Period period, String unit) {
+        return new StewardAllowance() {
             public String resource() { return name; }
             public long limit() { return limit; }
             public Period period() { return period; }
@@ -19,8 +19,8 @@ class LevelsTest {
         };
     }
 
-    final Steward steward = new Steward(List.of(allowance("odds-api", 500, Allowance.Period.MONTH, "credits"),
-            allowance("goal-api", 1000, Allowance.Period.DAY, "calls")), new MemoryAllowanceStore());
+    final Steward steward = new Steward(List.of(allowance("odds-api", 500, StewardAllowance.Period.MONTH, "credits"),
+            allowance("goal-api", 1000, StewardAllowance.Period.DAY, "calls")), new MemoryAllowanceStore());
 
     @Test
     void aFollowedMatchAt23CreditsOn500AMonthIsHigh() {

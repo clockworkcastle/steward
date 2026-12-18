@@ -26,7 +26,7 @@ import org.sqlite.SQLiteDataSource;
 class RateLimitsTest {
 
     /** 100 calls a day, said in the IETF's current structured headers. */
-    static final Allowance STRUCTURED = new Allowance() {
+    static final StewardAllowance STRUCTURED = new StewardAllowance() {
         public String resource() { return "structured-api"; }
         public String label() { return "Example Structured API"; }
         public long limit() { return 100; }

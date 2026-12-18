@@ -39,7 +39,7 @@ class NoSpringTest {
             assertThat((long[]) left).containsExactly(997, 997);   // 3 spent, and still 997 after a restart
 
             Object line = app.loadClass(PlainJavaApp.class.getName()).getMethod("confirm").invoke(null);
-            assertThat(line).isEqualTo("12 calls · 1000 remaining");   // Actions, as the web API answers it, with no Spring
+            assertThat(line).isEqualTo("12 calls · 1000 remaining");   // StewardActions, as the web API answers it, with no Spring
         }
     }
 

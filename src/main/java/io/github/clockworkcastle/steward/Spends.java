@@ -8,7 +8,7 @@ import java.lang.annotation.Target;
 
 /**
  * This spends that allowance. On an action class, its runs spend it ({@code @Spends("goal-api") @Cost(1) record
- * Squads() implements Action}); on an interface of an API's calls, each call does ({@code @Spends("goal-api") interface
+ * Squads() implements StewardAction}); on an interface of an API's calls, each call does ({@code @Spends("goal-api") interface
  * GoalEndpoints}); on a Spring bean's method, each call is checked before it runs (refused when the allowance can't take
  * it at the current priority, and paced) and counted after, a call that throws spending nothing.
  * <pre>

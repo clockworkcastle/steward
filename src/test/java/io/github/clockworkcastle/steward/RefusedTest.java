@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 class RefusedTest {
 
     /** 500 credits a month, nothing kept spare. */
-    static final Allowance CREDITS = new Allowance() {
+    static final StewardAllowance CREDITS = new StewardAllowance() {
         public String resource() { return "credit-api"; }
         public String label() { return "Example Credits API"; }
         public String unit() { return "credits"; }

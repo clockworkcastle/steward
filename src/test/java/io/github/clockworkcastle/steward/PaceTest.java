@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 /** An API with a speed limit too: calls past the pace wait for a free slot, or are refused if that's too long. */
 class PaceTest {
 
-    static Allowance paced(Pace pace) {
-        return new Allowance() {
+    static StewardAllowance paced(Pace pace) {
+        return new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public String label() { return "Football Scores API"; }
             public long limit() { return 1000; }

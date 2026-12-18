@@ -89,7 +89,7 @@ final class Watching {
      * Whether the API's count fell well beyond what Steward counted since it last said (more than 10, or 5% of the
      * limit): then warns, and logs it (the resource and counts only), that another app may be using the key.
      */
-    boolean jumped(Allowance a, Watch w, long leftBefore, Long limitBefore, long left, Long limit, long thisCall) {
+    boolean jumped(StewardAllowance a, Watch w, long leftBefore, Long limitBefore, long left, Long limit, long thisCall) {
         long unexplained = leftBefore - left - thisCall;
         long lim = limit != null ? limit : limitBefore != null ? limitBefore : a.limit();
         if (unexplained <= Math.max(10, lim / 20)) {
@@ -104,13 +104,13 @@ final class Watching {
     }
 
     /** "1 call", "2 calls". */
-    private static String unit(Allowance a, long n) {
+    private static String unit(StewardAllowance a, long n) {
         String u = a.unit();
         return n == 1 && u.endsWith("s") ? u.substring(0, u.length() - 1) : u;
     }
 
     /** What doesn't add up for an API now. */
-    List<Steward.Warning> warnings(Allowance a, boolean unsure, boolean checkFailed, Instant now) {
+    List<Steward.Warning> warnings(StewardAllowance a, boolean unsure, boolean checkFailed, Instant now) {
         Watch w = apis.get(a.resource());
         List<Steward.Warning> out = new ArrayList<>();
         if (unsure) {

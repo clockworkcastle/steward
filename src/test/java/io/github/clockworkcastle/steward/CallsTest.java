@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /** An action's calls (0.4; Calls since 0.10): the app's list, Steward's answer, and in plans and runs. */
 class CallsTest {
 
-    static final Allowance ODDS = new Allowance() {
+    static final StewardAllowance ODDS = new StewardAllowance() {
         public String resource() { return "odds-api"; }
         public long limit() { return 500; }
         public Period period() { return Period.MONTH; }
@@ -63,11 +63,11 @@ class CallsTest {
     @Test
     void theEndpointAnswersADeclaredBreakdownAndNothingForAnOtherAction() {
         ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1));
-        StewardEndpoint endpoint = new StewardEndpoint(steward,
+        StewardActuatorEndpoint endpoint = new StewardActuatorEndpoint(steward,
                 List.of(Calls.of(squads, () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
         assertThat(endpoint.breakdown("scores-api", "squads").due()).isEqualTo(1);
         assertThat(endpoint.breakdown("scores-api", "highlights")).as("404").isNull();
-        assertThatThrownBy(() -> new StewardEndpoint(steward, List.of(Calls.of(squads, List::of), Calls.of(squads, List::of))))
+        assertThatThrownBy(() -> new StewardActuatorEndpoint(steward, List.of(Calls.of(squads, List::of), Calls.of(squads, List::of))))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("squads");
     }
 

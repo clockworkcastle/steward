@@ -15,22 +15,22 @@ import io.github.clockworkcastle.steward.endpoint.CostEach;
 class ActionPricesTest {
 
     @Spends("scores-api") @Cost(1)
-    record ExtraMarkets(@CostEach String markets) implements Action {
+    record ExtraMarkets(@CostEach String markets) implements StewardAction {
     }
 
     @Spends("scores-api")
-    record LiveRefresh(boolean commentary) implements Action {
+    record LiveRefresh(boolean commentary) implements StewardAction {
         public long cost() { return commentary ? 3 : 2; }
     }
 
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Actions actions = Actions.of(steward, List.of(ActionInfo.of("scores-api", "squads", io.github.clockworkcastle.steward.Cost.each(1)).ranged()), List.of(),
+    StewardActions actions = StewardActions.of(steward, List.of(ActionInfo.of("scores-api", "squads", io.github.clockworkcastle.steward.Cost.each(1)).ranged()), List.of(),
             List.of(ExtraMarkets.class, LiveRefresh.class));
 
     @Test
     void fromAField() {
         assertThat(actions.price("extra-markets", 1, Map.of("markets", "btts,totals")))
-                .isEqualTo(new Actions.Price(2, "calls", "2 calls"));
+                .isEqualTo(new StewardActions.Price(2, "calls", "2 calls"));
     }
 
     @Test

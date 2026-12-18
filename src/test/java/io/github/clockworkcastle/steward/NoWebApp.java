@@ -35,7 +35,7 @@ public final class NoWebApp {
         public String fixtures(String league) {
             calls++;
             String answer = league + " game";
-            Endpoints.save(() -> store.put(league, answer));
+            StewardEndpoints.save(() -> store.put(league, answer));
             return answer;
         }
     }
@@ -52,7 +52,7 @@ public final class NoWebApp {
 
     /** Registers the SDK's class, calls it once, and plans the rest: what's remaining, calls, saved, still due. */
     public static long[] run() {
-        Allowance scores = new Allowance() {
+        StewardAllowance scores = new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 1000; }
             public Period period() { return Period.DAY; }
@@ -60,7 +60,7 @@ public final class NoWebApp {
         Clock tenAm = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC);
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore(), tenAm);
         Store store = new Store();
-        Endpoints endpoints = new Endpoints(steward);
+        StewardEndpoints endpoints = new StewardEndpoints(steward);
 
         Sdk sdk = new Sdk(store);
         Calls calls = endpoints.register(Calls.class, sdk);           // the allowance from @Spends

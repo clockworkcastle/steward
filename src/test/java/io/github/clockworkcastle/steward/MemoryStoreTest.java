@@ -17,7 +17,7 @@ class MemoryStoreTest {
     static final String UNSURE = "Not checked since the restart: optional work waits until the API says its count.";
 
     /** 500 credits a month; says nothing in its answers, but has a usage endpoint (here: 400 left). */
-    static final Allowance WITH_USAGE_CHECK = new Allowance() {
+    static final StewardAllowance WITH_USAGE_CHECK = new StewardAllowance() {
         public String resource() { return "usage-api"; }
         public String label() { return "Example Usage API"; }
         public String unit() { return "credits"; }

@@ -36,17 +36,17 @@ interface OnActionsApi {
     String scorers(String league);
 
     /** A game ended: free, the app publishes it. */
-    record GameFinished(String league, long game, List<Long> team) implements Action {
+    record GameFinished(String league, long game, List<Long> team) implements StewardAction {
     }
 
     /** A new season: free, no fields (every call). */
-    record NewSeason() implements Action {
+    record NewSeason() implements StewardAction {
     }
 
     /** A live refresh: 2 calls, run by the app. */
     @Spends("scores-api")
     @Cost(2)
-    record LiveRefresh(long game, String league) implements Action {
+    record LiveRefresh(long game, String league) implements StewardAction {
     }
 
     /** The leagues @ForEach lists. */

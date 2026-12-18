@@ -19,8 +19,8 @@ import org.springframework.web.client.RestClient;
 /** An interface the app implements itself (a vendor SDK's calls): everything an HTTP interface has, no records. */
 class AnnotatedCallsTest {
 
-    static Allowance scores(Map<String, Duration> rules) {
-        return new Allowance() {
+    static StewardAllowance scores(Map<String, Duration> rules) {
+        return new StewardAllowance() {
             public String resource() { return "scores-api"; }
             public long limit() { return 950; }
             public Period period() { return Period.DAY; }
@@ -30,7 +30,7 @@ class AnnotatedCallsTest {
 
     EndpointsTest.Moving clock;
     Steward steward;
-    Endpoints endpoints;
+    StewardEndpoints endpoints;
     ScoresCalls.Sdk sdk;
     ScoresCalls scores;
     ScoresApi.Store store;
@@ -45,7 +45,7 @@ class AnnotatedCallsTest {
         steward = new Steward(List.of(scores(rules)), new MemoryAllowanceStore(), clock);
         steward.spent("scores-api", 48);                                     // 902 to spend
         store = new ScoresApi.Store();
-        endpoints = new Endpoints(steward, ScoresApi.rules(new ScoresApi.Settings(store), store));
+        endpoints = new StewardEndpoints(steward, ScoresApi.rules(new ScoresApi.Settings(store), store));
         sdk = new ScoresCalls.Sdk();
         scores = endpoints.register(ScoresCalls.class, sdk);                 // the allowance from @Spends
     }
@@ -84,7 +84,7 @@ class AnnotatedCallsTest {
     void pages() {
         var settings = new ScoresApi.Settings(store);
         settings.leagues = List.of("PL");
-        endpoints = new Endpoints(steward, ScoresApi.rules(settings, store));
+        endpoints = new StewardEndpoints(steward, ScoresApi.rules(settings, store));
         scores = endpoints.register(ScoresCalls.class, sdk, "scores-api");
         assertThat(steward.plan().add(endpoints.calls(ScoresCalls::results)).estimate().text())
                 .isEqualTo("up to 5 calls · 902 remaining · fits 180 times");

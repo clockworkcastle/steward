@@ -8,7 +8,7 @@ import java.util.List;
 interface FetchWork {
 
     /** The due calls now, by name and arguments: for an app that makes them itself. */
-    List<Endpoints.Call> due();
+    List<StewardEndpoints.Call> due();
 
     /** Each due call's argument, as {@link #fetch} takes it. */
     List<?> dueArgs();

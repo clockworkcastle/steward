@@ -61,7 +61,7 @@ public final class Plan {
     }
 
     /** An action class: its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
-    public Plan add(Action action) {
+    public Plan add(StewardAction action) {
         TypedActions.work(steward, action).forEach(this::add);
         return this;
     }
@@ -119,13 +119,13 @@ public final class Plan {
         return this;
     }
 
-    /** The endpoint calls due now (Endpoints), for an app that makes them itself: {@code for (Call c : plan.due()) …}. */
-    public List<Endpoints.Call> due() {
+    /** The endpoint calls due now (StewardEndpoints), for an app that makes them itself: {@code for (Call c : plan.due()) …}. */
+    public List<StewardEndpoints.Call> due() {
         return endpointWork.stream().flatMap(ec -> ec.due().stream()).toList();
     }
 
     /**
-     * Makes the plan's due endpoint calls (Endpoints), each saved by its @SaveWith and logged: checked first as
+     * Makes the plan's due endpoint calls (StewardEndpoints), each saved by its @SaveWith and logged: checked first as
      * estimate() is; all or none, unless every endpoint is @StepByStep, which stops where the allowance can't take the
      * next call and says so. A call whose @ForEach waits on another (after) is listed once that one has run.
      * Gives how many calls it made, what they spent, and why it stopped (null: it didn't).

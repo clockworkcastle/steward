@@ -9,16 +9,16 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Actions by name (web-api): confirmations for one action or a plan, and an action's calls. 1,000 calls a day, 50 spare. */
+/** StewardActions by name (web-api): confirmations for one action or a plan, and an action's calls. 1,000 calls a day, 50 spare. */
 class ActionsByNameTest {
 
-    static final Allowance SCORES = new Allowance() {
+    static final StewardAllowance SCORES = new StewardAllowance() {
         @Override public String resource() { return "scores-api"; }
         @Override public long limit() { return 1000; }
         @Override public Period period() { return Period.DAY; }
         @Override public long reserve() { return 50; }
     };
-    static final Allowance ODDS = new Allowance() {
+    static final StewardAllowance ODDS = new StewardAllowance() {
         @Override public String resource() { return "odds-api"; }
         @Override public long limit() { return 500; }
         @Override public Period period() { return Period.MONTH; }
@@ -30,12 +30,12 @@ class ActionsByNameTest {
     static final ActionInfo ODDS_ACTION = ActionInfo.of("odds-api", "odds", Cost.each(1));
 
     Steward steward;
-    Actions actions;
+    StewardActions actions;
 
     @BeforeEach
     void start() {
         steward = new Steward(List.of(SCORES, ODDS), new MemoryAllowanceStore());
-        actions = Actions.ofDeclared(steward, List.of(FIXTURES, RESULTS, SQUADS, HIGHLIGHTS, ODDS_ACTION), List.of(Calls.of(SQUADS,
+        actions = StewardActions.ofDeclared(steward, List.of(FIXTURES, RESULTS, SQUADS, HIGHLIGHTS, ODDS_ACTION), List.of(Calls.of(SQUADS,
                 () -> List.of(new Calls.Call("Oxford United · squad", null, null, true),
                         new Calls.Call("Brentford · squad", null, null, false, "saved after their last game")))));
     }
@@ -102,15 +102,15 @@ class ActionsByNameTest {
 
     @Test
     void twoWithOneNameFailAtStart() {
-        assertThatThrownBy(() -> Actions.ofDeclared(steward, List.of(SQUADS, ActionInfo.of("scores-api", "squads", Cost.each(2))), List.of()))
+        assertThatThrownBy(() -> StewardActions.ofDeclared(steward, List.of(SQUADS, ActionInfo.of("scores-api", "squads", Cost.each(2))), List.of()))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("Two actions are named \"squads\"");
-        assertThatThrownBy(() -> Actions.ofDeclared(steward, List.of(), List.of(Calls.of(SQUADS, List::of), Calls.of(SQUADS, List::of))))
+        assertThatThrownBy(() -> StewardActions.ofDeclared(steward, List.of(), List.of(Calls.of(SQUADS, List::of), Calls.of(SQUADS, List::of))))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("squads");
     }
 
     @Test
     void aCallsListDeclaresItsAction() {
-        Actions only = Actions.ofDeclared(steward, List.of(), List.of(Calls.of(FIXTURES, List::of)));
+        StewardActions only = StewardActions.ofDeclared(steward, List.of(), List.of(Calls.of(FIXTURES, List::of)));
         assertThat(only.action("fixtures")).isSameAs(FIXTURES);
     }
 }
