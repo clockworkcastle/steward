@@ -18,6 +18,11 @@
   `.../confirmation`), answering the `Estimate` shape.
 - **Renamed annotations:** `@Importance(Priority.OPTIONAL)` → `@Priority(OPTIONAL)` (the level by static import: the
   enum is also `Priority`); `@UpTo` → `@AtMost`; `@Reserved` → `@Held` (`ActionInfo.holds()` → `held()`).
+- **One `run`:** `steward.run(action, settings, work)` is gone; run `action.times(1, settings)` instead. A one-off
+  call's `.importance(p)` is `.priority(p)`.
+- **Smaller public surface:** `StewardWebController`, `SpendsPostProcessor`, `RefusedAdvice`, `StewardUserFilter` and
+  `StewardActuatorEndpoint` are no longer public (Spring still finds them); `Job`'s constructor is package-private
+  (jobs come from `times(...)` and `every(...).over(...)`). `StewardMetrics` stays public for apps without Spring Boot.
 - **`PublicApiTest`** lists Steward's public API (`src/test/resources/public-api.txt`), so it only grows on purpose.
 
 ## 0.12.0 (18 December 2026)

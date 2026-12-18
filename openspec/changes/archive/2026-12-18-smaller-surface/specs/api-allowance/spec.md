@@ -18,3 +18,16 @@ Checked by: `HandCallsTest`
 #### Scenario: Its own priority
 - **WHEN** `steward.call("scores-api").priority(OPTIONAL).run(...)` runs with 250 of 1,000 left (under the 30% floor)
 - **THEN** it is refused before it runs
+
+### Requirement: Names that can't clash
+The types an app implements or injects SHALL carry Steward's name (`Steward`, `StewardAllowance`, `StewardAction`,
+`StewardEndpoints`, `StewardActions`); what Steward hands back
+(`Plan`, `Job`, `Calls`, `Level`, `ActionInfo`…) and its annotations SHALL keep plain names. Steward's
+own Spring wiring (`StewardWebController`, `StewardActuatorEndpoint`, `StewardUserFilter`,
+`SpendsPostProcessor`, `RefusedAdvice`) SHALL NOT be public.
+
+Checked by: `NamesTest`, `PublicApiTest`
+
+#### Scenario: Another library's Action
+- **WHEN** an app's file imports Steward's action interface and another library's `Action`
+- **THEN** both are imported by name, since Steward's is `StewardAction`; no class named `Action`, `Allowance`, `Endpoints` or `Actions` is left in Steward's package

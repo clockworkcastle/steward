@@ -37,7 +37,7 @@ public final class CallBuilder {
     }
 
     /** How important it is: the priority it runs at (default: the caller's, else NORMAL). */
-    public CallBuilder importance(Priority importance) {
+    public CallBuilder priority(Priority importance) {
         return new CallBuilder(steward, resource, cost, most, importance);
     }
 

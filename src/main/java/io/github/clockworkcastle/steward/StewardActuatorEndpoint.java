@@ -13,7 +13,7 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
  * ({@code management.endpoints.web.exposure.include: steward}).
  */
 @Endpoint(id = "steward")
-public class StewardActuatorEndpoint {
+class StewardActuatorEndpoint {
 
     private final Steward steward;
     private final StewardActions actions;

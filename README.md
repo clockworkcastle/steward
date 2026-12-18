@@ -608,7 +608,7 @@ MatchEvent event = scoresApi.event(9001, 3);
 For a one-off call you don't want to define, `steward.call` checks and counts it:
 
 ```java
-EventOdds odds = steward.call("scores-api").cost(2).importance(Priority.OPTIONAL).run(() -> sdk.odds("ev-1", markets, regions));
+EventOdds odds = steward.call("scores-api").cost(2).priority(Priority.OPTIONAL).run(() -> sdk.odds("ev-1", markets, regions));
 List<Fixture> found = steward.call("scores-api").costAtMost(1)
         .run(() -> sdk.search("Arsenal"), r -> r.isEmpty() ? 0 : 1);     // the cost from the response: nothing when empty
 ```

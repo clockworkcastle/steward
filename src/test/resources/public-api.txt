@@ -134,7 +134,7 @@ AllowanceStore.writeShare(String, String, ShareRow)
 CallBuilder
 CallBuilder.cost(long)
 CallBuilder.costAtMost(long)
-CallBuilder.importance(Priority)
+CallBuilder.priority(Priority)
 CallBuilder.run(Supplier)
 CallBuilder.run(Supplier, ToLongFunction)
 CallNames
@@ -301,7 +301,6 @@ JdbcAllowanceStore.write(String, Row)
 JdbcAllowanceStore.writeFetch(String, String, FetchRow)
 JdbcAllowanceStore.writeShare(String, String, ShareRow)
 Job
-Job(ActionInfo, long, String)
 Job.action()
 Job.count()
 Job.equals(Object)
@@ -391,15 +390,10 @@ Plan.run()
 Priority
 Priority.valueOf(String)
 Priority.values()
-RefusedAdvice
-RefusedAdvice()
-RefusedAdvice.refused(Refused)
 Spends
 Spends.cost()
 Spends.priority()
 Spends.value()
-SpendsPostProcessor
-SpendsPostProcessor(ObjectProvider)
 StalenessPolicy
 StalenessPolicy.staleAfter(Method, Map)
 Steward
@@ -482,7 +476,6 @@ Steward.publish(StewardAction)
 Steward.rateLimited(String, Function)
 Steward.refusals(String)
 Steward.refusedByApi(String, Function, Long)
-Steward.run(StewardAction, String, Supplier)
 Steward.run(StewardAction, Supplier)
 Steward.run(Work, Supplier)
 Steward.said(String, Long, Long, Instant)
@@ -526,13 +519,6 @@ StewardActions.isClass(String)
 StewardActions.of(Steward, Collection)
 StewardActions.of(Steward, Collection, Collection)
 StewardActions.price(String, long, Map)
-StewardActuatorEndpoint
-StewardActuatorEndpoint(Steward)
-StewardActuatorEndpoint(Steward, List)
-StewardActuatorEndpoint(Steward, StewardActions)
-StewardActuatorEndpoint.allowance(String)
-StewardActuatorEndpoint.allowances()
-StewardActuatorEndpoint.breakdown(String, String)
 StewardAllowance
 StewardAllowance$Count
 StewardAllowance$Count(Long, Long, Instant)
@@ -644,19 +630,6 @@ StewardEndpoints.useNames(CallNames)
 StewardMetrics
 StewardMetrics(Steward)
 StewardMetrics.bindTo(MeterRegistry)
-StewardUserFilter
-StewardUserFilter()
-StewardWebController
-StewardWebController$Errors
-StewardWebController$Errors()
-StewardWebController(Steward, StewardActions)
-StewardWebController.allowance(String)
-StewardWebController.allowances()
-StewardWebController.calls(String)
-StewardWebController.estimate(List)
-StewardWebController.estimate(String, Long, String, String, WebRequest)
-StewardWebController.level(String, long, long, long)
-StewardWebController.price(String, long, WebRequest)
 Work
 Work.job()
 endpoint.AtMost

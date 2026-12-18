@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
-public class RefusedAdvice {
+class RefusedAdvice {
 
     @ExceptionHandler(Steward.Refused.class)
     public ResponseEntity<ProblemDetail> refused(Steward.Refused refused) {

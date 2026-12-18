@@ -14,7 +14,7 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
  * Makes &#64;Spends work: beans with such methods get a proxy that checks each call before it runs and counts it after
  * (Spring's own AOP, as for &#64;Async and &#64;Validated: no AspectJ needed). StewardAutoConfiguration adds it.
  */
-public class SpendsPostProcessor extends AbstractBeanFactoryAwareAdvisingPostProcessor {
+class SpendsPostProcessor extends AbstractBeanFactoryAwareAdvisingPostProcessor {
 
     /** The Steward is looked up on the first call, so the proxies can be made before it exists. */
     public SpendsPostProcessor(ObjectProvider<Steward> steward) {

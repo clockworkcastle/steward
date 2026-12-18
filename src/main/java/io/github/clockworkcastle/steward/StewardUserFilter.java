@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * limit applies to their calls. A request with no signed-in user runs as the pool's. Spring-only: on with
  * {@code steward.pooled.user-from-principal: true}. The principal's name should be an id, not personal data.
  */
-public class StewardUserFilter extends OncePerRequestFilter {
+class StewardUserFilter extends OncePerRequestFilter {
 
     /** Carries a request's checked exception out of Steward.as. */
     private static final class Carried extends RuntimeException {

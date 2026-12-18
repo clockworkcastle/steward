@@ -101,7 +101,7 @@ class HandCallsTest {
     @Test
     void itsOwnImportance() {
         steward.spent("scores-api", 702);                                  // 200 left: under the 30% floor
-        assertThatThrownBy(() -> steward.call("scores-api").importance(Priority.OPTIONAL).run(() -> sdk.fixtures("PL")))
+        assertThatThrownBy(() -> steward.call("scores-api").priority(Priority.OPTIONAL).run(() -> sdk.fixtures("PL")))
                 .isInstanceOf(Steward.Refused.class);
         assertThat(sdk.calls).hasValue(0);
     }

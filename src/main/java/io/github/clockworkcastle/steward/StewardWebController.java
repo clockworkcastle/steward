@@ -27,7 +27,7 @@ import org.springframework.web.context.request.WebRequest;
  */
 @RestController
 @RequestMapping("${steward.web.base-path:/allowances}")
-public class StewardWebController {
+class StewardWebController {
 
     private final Steward steward;
     private final StewardActions actions;
@@ -92,7 +92,7 @@ public class StewardWebController {
     /** The web API's errors as Problem Details: only for this controller (first for it), so the app's own handling is unchanged. */
     @RestControllerAdvice(assignableTypes = StewardWebController.class)
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    public static class Errors {
+    static class Errors {
 
         @ExceptionHandler(IllegalArgumentException.class)
         ProblemDetail badRequest(IllegalArgumentException e) {

@@ -15,7 +15,7 @@ takes an `ActionInfo`, which apps can't make. 0.13.0 isn't released, so these go
   the response (`cost`, `costAtMost`, `run(call, costFrom)`): nothing else does that. **BREAKING** its
   `.importance(p)` becomes `.priority(p)`.
 - **BREAKING Spring wiring no longer public** where Spring doesn't need it: `StewardWebController`,
-  `SpendsPostProcessor`, `RefusedAdvice`, `StewardMetrics`, `StewardUserFilter`, `StewardActuatorEndpoint`. Each is
+  `SpendsPostProcessor`, `RefusedAdvice`, `StewardUserFilter`, `StewardActuatorEndpoint`. Each is
   made package-private only if Steward's Spring tests still pass; one that must stay public stays, noted in the design.
   `StewardAutoConfiguration` and `AllowanceProperties` stay public (an app can exclude the one and bind the other).
 - **BREAKING `Job`'s constructor is package-private**: jobs come from `action.times(...)` and `every(...).over(...)`.

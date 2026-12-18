@@ -14,7 +14,7 @@ class NamesTest {
     @Test
     void whatAnAppImplementsOrInjectsCarriesStewardsName() {
         assertThat(List.of(Steward.class, StewardAction.class, StewardAllowance.class, StewardEndpoints.class,
-                StewardActions.class, StewardActuatorEndpoint.class))
+                StewardActions.class, StewardMetrics.class))   // StewardMetrics: an app without Spring Boot binds it itself
                 .allSatisfy(c -> assertThat(Modifier.isPublic(c.getModifiers())).as(c.getSimpleName()).isTrue());
         for (String plain : List.of("Action", "Allowance", "Endpoints", "Actions", "StewardEndpoint")) {
             assertThatThrownBy(() -> Class.forName("io.github.clockworkcastle.steward." + plain))
