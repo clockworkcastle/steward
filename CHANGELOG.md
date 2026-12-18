@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0 (unreleased)
+## 0.13.0 (18 December 2026)
 
 - **One estimate.** `steward.estimate(work)` (an action, `action.times(n)`, `action.every(..).over(..)`, a calls list),
   `steward.estimate(resource, cost)` and `plan.estimate()` all answer one `Estimate`: `affordable()`, `cost()`,
