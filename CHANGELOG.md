@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 (unreleased)
+## 0.12.0 (18 December 2026)
 
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `after`), `@With`, `@Pages`,
