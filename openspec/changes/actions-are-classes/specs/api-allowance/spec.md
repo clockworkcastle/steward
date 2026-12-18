@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One way to declare work
-Work SHALL be declared only as classes implementing `Action`. Steward SHALL give apps no way to make its own description
+Work SHALL be declared only as classes implementing `StewardAction`. Steward SHALL give apps no way to make its own description
 of an action (`ActionInfo`): no public constructor or factory; it SHALL hand one out read-only (`Job.action()`,
 `Plan.Item.action()`, `Calls.action()`, `Actions.action(name)`). In Spring Boot, beans of the old record type SHALL no
 longer exist to be read.
@@ -9,7 +9,7 @@ longer exist to be read.
 Checked by: no test yet
 
 #### Scenario: Declared as a class
-- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements Action`
+- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements StewardAction`
 - **THEN** `GET /allowances/actions/squads/confirmation?units=40` with 900 remaining answers "up to 40 calls · 850 remaining"
 
 #### Scenario: Read, not made
@@ -34,7 +34,7 @@ Checked by: `TypedActionsTest`
 ## MODIFIED Requirements
 
 ### Requirement: Actions as classes
-A class implementing `Action` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
+A class implementing `StewardAction` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
 (`@Cost`, or `cost()`) it SHALL be priced, confirmed and run against that API at that cost; one without SHALL cost
 nothing and SHALL be refused by `run`.
 
@@ -49,7 +49,7 @@ Checked by: `TypedActionsTest`
 - **THEN** nothing is spent, and running it is refused with "GameFinished costs nothing"
 
 ### Requirement: Spring events
-In Spring Boot, publishing an `Action` as a Spring event SHALL do what `steward.publish` does.
+In Spring Boot, publishing a `StewardAction` as a Spring event SHALL do what `steward.publish` does.
 
 Checked by: `StaleOnTest`
 
@@ -107,21 +107,6 @@ Checked by: `EndpointsAutoConfigurationTest`, `EndpointsTest`, `HttpClientCallsT
 #### Scenario: Without Spring's web library
 - **WHEN** an app with only Steward and spring-tx registers its SDK class for an interface marked `@Spends("scores-api")` and calls it for PL
 - **THEN** 999 are remaining, the SDK was called once, PL is saved and ELC is due
-
-### Requirement: Saving from the app's own class
-A save registered with `Endpoints.saveWithFetch(...)` while the app's class makes a call SHALL run, with the fetch log's row, in
-one transaction after the call returns; a save that fails SHALL log nothing and leave the call due. Outside a Steward
-call it SHALL just run.
-
-Checked by: `TypedRulesTest`
-
-#### Scenario: Saved and logged
-- **WHEN** `GoalCalls.fixtures("PL")` calls `Endpoints.saveWithFetch(() -> stats.saveFixtures("PL", body))` and returns
-- **THEN** the fixtures are saved, `fixtures(PL)` is logged as fetched, and it isn't due for 6 hours
-
-#### Scenario: Save fails
-- **WHEN** the registered save throws
-- **THEN** nothing is logged, `fixtures(PL)` stays due, and the call is still counted
 
 ### Requirement: Jobs
 Work SHALL be passed to Steward as a job: an action instance with how many times (`times(n)`) or a frequency over a
