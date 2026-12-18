@@ -41,7 +41,7 @@ class StewardBoundaryTest {
     static final List<String> SPRING_ONLY = List.of("AllowanceInterceptor.java", "StewardWebController.java",
             "AllowanceProperties.java", "ConfiguredAllowance.java", "RefusedAdvice.java", "SpendsPostProcessor.java",
             "StewardAutoConfiguration.java", "StewardActuatorEndpoint.java", "StewardMetrics.java", "StewardUserFilter.java",
-            "Endpoint.java", "StewardEndpoints.java", "EndpointGroups.java", "Web.java");   // endpoints (0.12): SpEL and transactions; HTTP groups and Web: spring-web
+            "Endpoint.java", "StewardEndpoints.java", "EndpointFetcher.java", "EndpointGroups.java", "Web.java");   // endpoints (0.12): SpEL and transactions; HTTP groups and Web: spring-web
 
     @Test
     void theCoreUsesNothingOfSpringOrMicrometer() throws IOException {

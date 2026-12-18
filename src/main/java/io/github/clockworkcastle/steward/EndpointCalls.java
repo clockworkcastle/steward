@@ -3,6 +3,8 @@ package io.github.clockworkcastle.steward;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Collections;
+import java.util.OptionalLong;
 
 /**
  * An endpoint's calls, as work a plan takes: one per value of its @ForEach (or per item given), each due or not. A plan
@@ -97,7 +99,7 @@ public final class EndpointCalls implements Calls, FetchWork {
     public List<Call> calls() {
         List<Object[]> all = args();
         List<Call> out = new ArrayList<>();
-        java.util.OptionalLong atMost = all.isEmpty() ? endpoints.atMost(e) : java.util.OptionalLong.empty();
+        OptionalLong atMost = all.isEmpty() ? endpoints.atMost(e) : OptionalLong.empty();
         if (atMost.isPresent()) {
             long most = atMost.getAsLong();
             String why = e.after != null ? "list known after " + e.after : "list not known yet";
@@ -208,7 +210,7 @@ public final class EndpointCalls implements Calls, FetchWork {
             values = endpoints.values(e);
         } else {
             index = -1;
-            values = java.util.Collections.singletonList(null);
+            values = Collections.singletonList(null);
         }
         List<Object[]> out = new ArrayList<>();
         for (Object v : values) {

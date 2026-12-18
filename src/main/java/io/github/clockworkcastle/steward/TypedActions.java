@@ -16,6 +16,11 @@ import java.util.function.Supplier;
 
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
+import java.util.Collections;
+import io.github.clockworkcastle.steward.endpoint.CostEach;
+import java.lang.reflect.Method;
+import io.github.clockworkcastle.steward.endpoint.Reserved;
+import io.github.clockworkcastle.steward.endpoint.UpTo;
 
 /**
  * ActionInfo classes ({@link StewardAction}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
@@ -62,8 +67,8 @@ final class TypedActions {
         ActionInfo a = ActionInfo.of(api.value(), name(type), Cost.each(each));
         Importance importance = type.getAnnotation(Importance.class);
         a = importance != null ? a.at(importance.value()) : a;
-        a = type.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.UpTo.class) ? a.ranged() : a;
-        a = type.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.Reserved.class) ? a.reserved() : a;
+        a = type.isAnnotationPresent(UpTo.class) ? a.ranged() : a;
+        a = type.isAnnotationPresent(Reserved.class) ? a.reserved() : a;
         return type.isAnnotationPresent(StepByStep.class) ? a.stepByStep() : a;
     }
 
@@ -74,9 +79,9 @@ final class TypedActions {
         long cost = c == null ? 1 : c.value();
         if (type.isRecord()) {
             for (RecordComponent rc : type.getRecordComponents()) {
-                if (rc.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.CostEach.class)) {
+                if (rc.isAnnotationPresent(CostEach.class)) {
                     try {
-                        java.lang.reflect.Method m = rc.getAccessor();
+                        Method m = rc.getAccessor();
                         m.setAccessible(true);
                         cost *= EndpointRules.items(m.invoke(action));
                     } catch (ReflectiveOperationException e) {
@@ -192,7 +197,7 @@ final class TypedActions {
     }
 
     private static List<Object> each(Object v) {
-        return v instanceof Collection<?> c ? new ArrayList<>(c) : java.util.Collections.singletonList(v);
+        return v instanceof Collection<?> c ? new ArrayList<>(c) : Collections.singletonList(v);
     }
 
     private static List<Field> publicFields(Class<?> type) {

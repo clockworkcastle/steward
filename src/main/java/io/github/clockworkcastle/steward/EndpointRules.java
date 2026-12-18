@@ -12,6 +12,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
+import java.lang.reflect.Array;
+import io.github.clockworkcastle.steward.endpoint.ExpectedPages;
+import io.github.clockworkcastle.steward.endpoint.LastPage;
+import java.util.OptionalLong;
+import io.github.clockworkcastle.steward.endpoint.Remaining;
+import io.github.clockworkcastle.steward.endpoint.Saver;
 
 /**
  * The classes endpoint rules name ({@code @ForEach(Leagues.class)}, {@code @SaveWith(FixtureSaver.class)}...): found
@@ -140,15 +146,15 @@ final class EndpointRules {
         }
         if (e.until != null) {
             named.add(e.until);
-            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.until, io.github.clockworkcastle.steward.endpoint.LastPage.class, 1), "@Pages until");
+            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.until, LastPage.class, 1), "@Pages until");
         }
         if (e.expect != null) {
             named.add(e.expect);
-            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.expect, io.github.clockworkcastle.steward.endpoint.ExpectedPages.class, 0), "@Pages expect");
+            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.expect, ExpectedPages.class, 0), "@Pages expect");
         }
         if (e.save != null) {
             named.add(e.save);
-            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.save, io.github.clockworkcastle.steward.endpoint.Saver.class, 1), "@SaveWith");
+            EndpointRules.checkArgs(e, EndpointRules.typeArg(e.save, Saver.class, 1), "@SaveWith");
         }
         if (e.countFrom != null) {
             named.add(e.countFrom);
@@ -165,37 +171,37 @@ final class EndpointRules {
 
     @SuppressWarnings("unchecked")
     boolean has(Endpoint e, Object[] args) {
-        @SuppressWarnings("rawtypes") io.github.clockworkcastle.steward.endpoint.Saver saver = get(e.save);
-        return saver.has(EndpointRules.args(e, EndpointRules.typeArg(e.save, io.github.clockworkcastle.steward.endpoint.Saver.class, 1), args));
+        @SuppressWarnings("rawtypes") Saver saver = get(e.save);
+        return saver.has(EndpointRules.args(e, EndpointRules.typeArg(e.save, Saver.class, 1), args));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     void save(Endpoint e, Object[] args, Object response) {
-        io.github.clockworkcastle.steward.endpoint.Saver saver = get(e.save);
-        saver.save(response, EndpointRules.args(e, EndpointRules.typeArg(e.save, io.github.clockworkcastle.steward.endpoint.Saver.class, 1), args));
+        Saver saver = get(e.save);
+        saver.save(response, EndpointRules.args(e, EndpointRules.typeArg(e.save, Saver.class, 1), args));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     boolean last(Endpoint e, Object[] args, Object response) {
-        io.github.clockworkcastle.steward.endpoint.LastPage until = get(e.until);
-        return until.last(response, EndpointRules.args(e, EndpointRules.typeArg(e.until, io.github.clockworkcastle.steward.endpoint.LastPage.class, 1), args));
+        LastPage until = get(e.until);
+        return until.last(response, EndpointRules.args(e, EndpointRules.typeArg(e.until, LastPage.class, 1), args));
     }
 
     /** The pages the app expects this call to take (empty: not known, or no expect rule). */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    java.util.OptionalLong expectedPages(Endpoint e, Object[] args) {
+    OptionalLong expectedPages(Endpoint e, Object[] args) {
         if (e.expect == null) {
-            return java.util.OptionalLong.empty();
+            return OptionalLong.empty();
         }
-        io.github.clockworkcastle.steward.endpoint.ExpectedPages expect = get(e.expect);
-        java.util.OptionalLong n = expect.pages(EndpointRules.args(e,
-                EndpointRules.typeArg(e.expect, io.github.clockworkcastle.steward.endpoint.ExpectedPages.class, 0), args));
-        return n == null ? java.util.OptionalLong.empty() : n;
+        ExpectedPages expect = get(e.expect);
+        OptionalLong n = expect.pages(EndpointRules.args(e,
+                EndpointRules.typeArg(e.expect, ExpectedPages.class, 0), args));
+        return n == null ? OptionalLong.empty() : n;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     Long remaining(Endpoint e, Object response) {
-        return ((io.github.clockworkcastle.steward.endpoint.Remaining) get(e.countFrom)).remaining(response);
+        return ((Remaining) get(e.countFrom)).remaining(response);
     }
 
     /** How many items a @CostEach argument has: a collection's, an array's, a comma-separated text's, a number's value. */
@@ -207,7 +213,7 @@ final class EndpointRules {
             return c.size();
         }
         if (v.getClass().isArray()) {
-            return java.lang.reflect.Array.getLength(v);
+            return Array.getLength(v);
         }
         if (v instanceof Number n) {
             return n.longValue();

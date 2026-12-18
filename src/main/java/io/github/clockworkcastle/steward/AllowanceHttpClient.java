@@ -15,9 +15,10 @@ import java.util.concurrent.Executor;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Spends an allowance on the JDK's own HTTP client (java.net.http.HttpClient), for apps without Spring: every request is
+ * Spends an allowance on the JDK's own HTTP client (HttpClient), for apps without Spring: every request is
  * checked before it's sent (refused with Steward.Refused when the allowance can't take it at the work's priority:
  * Steward.at), and every answer is read after for the API's numbers and the call's real cost, as AllowanceInterceptor
  * does for Spring's clients. It is an HttpClient, so it goes wherever one does; everything but sending is the wrapped
@@ -46,7 +47,7 @@ public class AllowanceHttpClient extends HttpClient {
     @Override
     public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) throws IOException, InterruptedException {
         long cost = Declared.cost(this.cost);
-        java.util.concurrent.atomic.AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
+        AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
         steward.check(resource, cost);   // at Steward.priority(): refused before anything's sent
         if (guarded == null) {
             steward.pace(resource);      // a call defined by hand paces itself
@@ -63,7 +64,7 @@ public class AllowanceHttpClient extends HttpClient {
     public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler,
             HttpResponse.PushPromiseHandler<T> push) {
         long cost = Declared.cost(this.cost);
-        java.util.concurrent.atomic.AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
+        AtomicBoolean guarded = Declared.GUARDED.isBound() ? Declared.GUARDED.get() : null;
         try {
             steward.check(resource, cost);
             if (guarded == null) {
@@ -76,7 +77,7 @@ public class AllowanceHttpClient extends HttpClient {
     }
 
     /** guarded: a call defined by hand's flag, set once this counts it (captured, as the answer may come on another thread). */
-    private <T> HttpResponse<T> read(HttpResponse<T> response, long cost, java.util.concurrent.atomic.AtomicBoolean guarded) {
+    private <T> HttpResponse<T> read(HttpResponse<T> response, long cost, AtomicBoolean guarded) {
         boolean empty = response.statusCode() == 204
                 || response.headers().firstValueAsLong("Content-Length").orElse(-1) == 0;
         Answers.read(steward, resource, cost, response.statusCode(), name -> response.headers().firstValue(name).orElse(null), empty);

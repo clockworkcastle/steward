@@ -1,5 +1,7 @@
 package io.github.clockworkcastle.steward;
 
+import java.time.Duration;
+
 /**
  * Something the app does or notices, as a class of its own: usually a record whose fields say what it's about.
  * <pre>
@@ -37,7 +39,7 @@ public non-sealed interface StewardAction extends Work {
      * This action repeated at this frequency, waiting for how long it goes on:
      * {@code new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2))} is 60 runs.
      */
-    default ActionInfo.Every every(java.time.Duration frequency) {
+    default ActionInfo.Every every(Duration frequency) {
         return TypedActions.action(getClass(), cost()).every(frequency);
     }
 

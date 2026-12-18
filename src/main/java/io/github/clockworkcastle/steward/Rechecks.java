@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 /**
  * Asks an allowance's usage check again when the API's own number is old (StewardAllowance.recheckAfter), just before Steward
@@ -87,7 +88,7 @@ final class Rechecks {
      * headers if it has them, else from the usage check if there is one, else by sending nothing until the Retry-After
      * or the reset. Not under Steward's lock: the usage check may call the API.
      */
-    void refusedByApi(StewardAllowance a, java.util.function.Function<String, String> header, Long retryAfterSeconds) {
+    void refusedByApi(StewardAllowance a, Function<String, String> header, Long retryAfterSeconds) {
         if (Headers.number(Headers.value(header, a.headers().remaining())) != null) {
             steward.rateLimited(a.resource(), header);       // its own count: taken as it is
             return;

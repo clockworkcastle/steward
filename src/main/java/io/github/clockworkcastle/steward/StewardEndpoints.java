@@ -19,6 +19,11 @@ import java.util.function.Supplier;
 
 
 import org.springframework.transaction.support.TransactionOperations;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.OptionalLong;
 
 /**
  * An API's endpoints, from its Spring HTTP service interface: every call the app can make (its {@code @ForEach}
@@ -33,9 +38,6 @@ import org.springframework.transaction.support.TransactionOperations;
  */
 public final class StewardEndpoints {
 
-    private static final ScopedValue<Boolean> FETCHING = ScopedValue.newInstance();
-    private static final ScopedValue<List<Runnable>> SAVES = ScopedValue.newInstance();
-    private static final int DIRECT_WARNING_AT = 10;
     private static final System.Logger LOG = System.getLogger(StewardEndpoints.class.getName());
 
     /** An endpoint method as a reference: {@code ScoresApi::fixtures}. */
@@ -61,12 +63,9 @@ public final class StewardEndpoints {
 
     final Steward steward;
     final EndpointRules rules;
-    private final TransactionOperations tx;
-    private final Map<Method, Endpoint> endpoints = new ConcurrentHashMap<>();
-    private final Map<Class<?>, String> groups = new ConcurrentHashMap<>();       // interface → allowance
-    private final Map<Class<?>, Object> clients = new ConcurrentHashMap<>();      // interface → the client underneath
-    private final Map<String, int[]> direct = new ConcurrentHashMap<>();          // a not-due call made directly: {day, times}
-    private final Map<String, int[]> outside = new ConcurrentHashMap<>();         // calls outside the interface: {day, times}
+    final Map<Method, Endpoint> endpoints = new ConcurrentHashMap<>();
+    final Map<Class<?>, String> groups = new ConcurrentHashMap<>();               // interface → allowance
+    private final EndpointFetcher fetcher;
     private volatile StalenessPolicy policy;
     volatile CallNames names;
     final ActionRules on = new ActionRules(this);
@@ -81,10 +80,10 @@ public final class StewardEndpoints {
     }
 
     /** {@code finder}: a rule class's instance (Spring Boot: a bean, else one built with its dependencies). */
-    StewardEndpoints(Steward steward, java.util.function.Function<Class<?>, Object> finder, TransactionOperations tx) {
+    StewardEndpoints(Steward steward, Function<Class<?>, Object> finder, TransactionOperations tx) {
         this.steward = steward;
         this.rules = new EndpointRules(finder);
-        this.tx = tx;
+        this.fetcher = new EndpointFetcher(this, tx);
         steward.rules = on;                                  // steward.publish reaches @StaleOn
     }
 
@@ -99,8 +98,8 @@ public final class StewardEndpoints {
      * Outside a call Steward makes, it just runs.
      */
     public static void save(Runnable save) {
-        if (SAVES.isBound()) {
-            SAVES.get().add(save);
+        if (EndpointFetcher.SAVES.isBound()) {
+            EndpointFetcher.SAVES.get().add(save);
         } else {
             save.run();
         }
@@ -136,7 +135,7 @@ public final class StewardEndpoints {
     public <T> T register(Class<T> api, T client, String resource) {
         steward.allowance(resource);
         groups.put(api, resource);
-        T wrapped = wrap(api, client);
+        T wrapped = fetcher.wrap(api, client);
         check(api);
         return wrapped;
     }
@@ -246,10 +245,10 @@ public final class StewardEndpoints {
     Object wrapCalls(Object bean) {
         for (Class<?> type : bean.getClass().getInterfaces()) {
             Spends marked = TypedActions.spends(type);
-            if (marked != null && !clients.containsKey(type)) {
+            if (marked != null && !fetcher.clients.containsKey(type)) {
                 steward.allowance(marked.value());
                 groups.put(type, marked.value());
-                return wrap(type, bean);
+                return fetcher.wrap(type, bean);
             }
         }
         return bean;
@@ -258,8 +257,8 @@ public final class StewardEndpoints {
     /** The client the app gets: Steward's around the group's, for an interface of a group named like an allowance. */
     Object wrapIfEndpoint(Object bean) {
         for (Class<?> type : bean.getClass().getInterfaces()) {
-            if (groups.containsKey(type) && !clients.containsKey(type)) {
-                return wrap(type, bean);
+            if (groups.containsKey(type) && !fetcher.clients.containsKey(type)) {
+                return fetcher.wrap(type, bean);
             }
         }
         return bean;
@@ -286,7 +285,7 @@ public final class StewardEndpoints {
 
     /** Makes a call as Steward does in a read or a run: pages looped, saved, logged. */
     void fetch(Endpoint e, Object[] args) {
-        ScopedValue.where(FETCHING, Boolean.TRUE).call(() -> call(e, clients.get(e.api), args));
+        fetcher.fetch(e, args);
     }
 
     State state(Endpoint e, Object[] args, Duration staleAfter) {
@@ -332,7 +331,7 @@ public final class StewardEndpoints {
         if (!e.pages()) {
             return 1;
         }
-        java.util.OptionalLong expected = rules.expectedPages(e, args);
+        OptionalLong expected = rules.expectedPages(e, args);
         if (expected.isPresent() && expected.getAsLong() > 0) {
             return Math.min(expected.getAsLong(), e.pagesAtMost);
         }
@@ -342,7 +341,7 @@ public final class StewardEndpoints {
 
     /** Whether a call's page count is known (expected by the app, or learnt): not an "up to". */
     boolean pagesLearnt(Endpoint e, Object[] args) {
-        java.util.OptionalLong expected = e.pages() ? rules.expectedPages(e, args) : java.util.OptionalLong.empty();
+        OptionalLong expected = e.pages() ? rules.expectedPages(e, args) : OptionalLong.empty();
         return !e.pages() || expected.isPresent() && expected.getAsLong() > 0 || steward.saved.recentRuns(e.resource, "pages:" + e.name, e.key(args), 3).size() >= 3;
     }
 
@@ -353,8 +352,8 @@ public final class StewardEndpoints {
     }
 
     /** The most there can be while the @ForEach values aren't known yet (empty: none). */
-    java.util.OptionalLong atMost(Endpoint e) {
-        return e.values == null ? java.util.OptionalLong.empty() : rules.get(e.values).atMost();
+    OptionalLong atMost(Endpoint e) {
+        return e.values == null ? OptionalLong.empty() : rules.get(e.values).atMost();
     }
 
     /** A call's arguments with its @With values filled and primitives given a value (Steward's own calls). */
@@ -368,78 +367,6 @@ public final class StewardEndpoints {
         return args;
     }
 
-    private Object call(Endpoint e, Object client, Object[] args) {
-        if (e.pages() && FETCHING.isBound()) {
-            return pagesOf(e, client, args);
-        }
-        return once(e, client, args, !e.pages());
-    }
-
-    private Object once(Endpoint e, Object client, Object[] args, boolean log) {
-        String key = e.key(args);
-        if (!FETCHING.isBound() && !Fetches.REFETCH.isBound()) {
-            noteDirect(e, key, args);
-        }
-        long cost = cost(e, args);
-        ActionInfo action = ActionInfo.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
-        java.util.concurrent.atomic.AtomicBoolean guarded = new java.util.concurrent.atomic.AtomicBoolean();
-        List<Runnable> saves = new ArrayList<>();
-        Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)
-                .where(Declared.CALL, e.name).where(Declared.GUARDED, guarded).where(SAVES, saves).call(() -> {
-                    steward.pace(e.resource);
-                    Object r = EndpointRefs.invoke(e.method, client, args);
-                    if (!guarded.get()) {
-                        count(e, args, r, cost);                // no guard saw it (an SDK): counted here
-                    }
-                    return r;
-                })).result();
-        if (!e.declared()) {
-            steward.watching.of(e.resource).actionCosts.remove(e.name + "\n");   // learnt, not declared: nothing to disagree with
-        }
-        if (e.save != null || !saves.isEmpty() || log) {
-            tx.executeWithoutResult(status -> {
-                saves.forEach(Runnable::run);
-                if (e.save != null) {
-                    rules.save(e, args, response);
-                }
-                if (log) {
-                    steward.saved.writeFetch(e.resource, key, new AllowanceStore.FetchRow(steward.clock.instant(), 1));
-                }
-            });
-        }
-        return response;
-    }
-
-    /** Counts a call no guard counted: from what @CountFrom says the API's count is, else at its cost. */
-    private void count(Endpoint e, Object[] args, Object response, long cost) {
-        Object remaining = e.countFrom == null ? null : rules.remaining(e, response);
-        if (remaining == null) {
-            steward.spent(e.resource, cost);
-            return;
-        }
-        String value = String.valueOf(((Number) remaining).longValue());
-        Answers.answered(steward, steward.allowance(e.resource), Headers.remaining("remaining"),
-                h -> "remaining".equalsIgnoreCase(h) ? value : null, cost);
-    }
-
-    private Object pagesOf(Endpoint e, Object client, Object[] args) {
-        Object last = null;
-        int pages = 0;
-        for (int page = 1; page <= e.pagesAtMost; page++) {
-            Object[] onePage = args.clone();
-            onePage[e.pageIndex] = page;
-            last = once(e, client, onePage, false);
-            pages++;
-            if (rules.last(e, onePage, last)) {
-                break;
-            }
-        }
-        Instant now = steward.clock.instant();
-        steward.saved.writeFetch(e.resource, e.key(args), new AllowanceStore.FetchRow(now, pages));
-        steward.saved.recordRun(e.resource, "pages:" + e.name, e.key(args), pages, now);
-        return last;
-    }
-
     private void evict(Endpoint e, Object[] given) {
         steward.saved.evictFetch(e.resource, e.key(full(e, given)));
     }
@@ -450,30 +377,8 @@ public final class StewardEndpoints {
         return byPolicy != null ? byPolicy : e.staleAfter(steward.allowance(e.resource));
     }
 
-    @SuppressWarnings("unchecked")
-    private <T> T wrap(Class<T> api, Object client) {
-        String resource = groups.get(api);
-        Map<String, Integer> arity = new java.util.HashMap<>();
-        for (Method m : api.getMethods()) {
-            if (Endpoint.isEndpoint(api, m)) {
-                String sameShape = m.getName() + "/" + m.getParameterCount();
-                if (arity.merge(sameShape, 1, Integer::sum) > 1) {
-                    throw new IllegalStateException(api.getSimpleName() + "." + m.getName() + ": two methods with "
-                            + m.getParameterCount() + " parameters; Steward needs each endpoint to be one method (rename one)");
-                }
-                endpoints.put(m, new Endpoint(api, m, resource));
-            }
-        }
-        clients.put(api, client);
-        return (T) Proxy.newProxyInstance(api.getClassLoader(), new Class<?>[] {api}, (proxy, m, args) -> {
-            Endpoint e = endpoints.get(m);
-            Object[] given = args == null ? new Object[0] : args;
-            return e == null ? EndpointRefs.invoke(m, client, given) : call(e, client, given);
-        });
-    }
-
     private void check(Class<?> api) {
-        Set<String> names = new java.util.HashSet<>();
+        Set<String> names = new HashSet<>();
         endpoints.values().stream().filter(e -> e.api == api).forEach(e -> names.add(e.method()));
         for (Endpoint e : endpoints.values()) {
             if (e.api != api) {
@@ -492,7 +397,7 @@ public final class StewardEndpoints {
     }
 
     /** Every endpoint Steward knows. */
-    java.util.Collection<Endpoint> all() {
+    Collection<Endpoint> all() {
         return endpoints.values();
     }
 
@@ -505,6 +410,11 @@ public final class StewardEndpoints {
                     + " isn't an endpoint Steward knows: its interface isn't in a group named like an allowance, or registered");
         }
         return e;
+    }
+
+    /** Notes calls through a group's client that weren't any of its interface's methods (EndpointGroups). */
+    void noteOutside(String group, Set<Class<?>> types) {
+        fetcher.noteOutside(group, types);
     }
 
     /** The arguments a read or evict was given, the rest filled as Steward's own calls are. */
@@ -520,29 +430,5 @@ public final class StewardEndpoints {
             args[e.pageIndex] = 1;
         }
         return args;
-    }
-
-    private void noteDirect(Endpoint e, String key, Object[] args) {
-        if (state(e, args, null).due()) {
-            return;
-        }
-        int times = count(direct, key);
-        if (times >= DIRECT_WARNING_AT) {
-            steward.watching.of(e.resource).actionCosts.put("direct\n" + key, key + " called " + times
-                    + " times today while fresh: read it from where it's saved");
-        }
-    }
-
-    void noteOutside(String group, Set<Class<?>> types) {
-        int times = count(outside, group);
-        String names = String.join(" or ", types.stream().map(Class::getSimpleName).sorted().toList());
-        steward.watching.of(group).actionCosts.put("outside\n" + group, times + (times == 1 ? " call" : " calls")
-                + " through " + group + "'s client today weren't any " + names + " method");
-    }
-
-    private int count(Map<String, int[]> counts, String key) {
-        int today = (int) LocalDate.ofInstant(steward.clock.instant(), ZoneOffset.UTC).toEpochDay();
-        int[] c = counts.compute(key, (k, old) -> old == null || old[0] != today ? new int[] {today, 1} : new int[] {today, old[1] + 1});
-        return c[1];
     }
 }

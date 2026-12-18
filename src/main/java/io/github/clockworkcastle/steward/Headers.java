@@ -1,5 +1,11 @@
 package io.github.clockworkcastle.steward;
 
+import java.time.format.DateTimeFormatter;
+import java.time.Duration;
+import java.util.function.Function;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+
 /**
  * Where an API says its numbers in its answers' headers (null: it doesn't say that). Ready-made for the common
  * conventions; an app names its own for anything else. The app declares them, beside its vendor code.
@@ -70,7 +76,7 @@ public record Headers(String remaining, String limit, String reset, Reset resetI
     }
 
     /** A header's value; "Name;key" is the key parameter of a structured header's first item. */
-    static String value(java.util.function.Function<String, String> header, String name) {
+    static String value(Function<String, String> header, String name) {
         if (name == null) {
             return null;
         }
@@ -94,15 +100,15 @@ public record Headers(String remaining, String limit, String reset, Reset resetI
     }
 
     /** When it starts again, from a reset header as the API gives it (null for none or nonsense). */
-    static java.time.Instant resetOf(String v, Reset as, java.time.Instant now) {
+    static Instant resetOf(String v, Reset as, Instant now) {
         if (v == null || v.isBlank() || as == null) {
             return null;
         }
         try {
             return switch (as) {
-                case EPOCH_SECONDS -> java.time.Instant.ofEpochSecond(Long.parseLong(v.trim()));
+                case EPOCH_SECONDS -> Instant.ofEpochSecond(Long.parseLong(v.trim()));
                 case SECONDS_FROM_NOW -> now.plusSeconds(Long.parseLong(v.trim()));
-                case ISO_8601 -> java.time.Instant.parse(v.trim());
+                case ISO_8601 -> Instant.parse(v.trim());
             };
         } catch (RuntimeException e) {
             return null;
@@ -110,14 +116,14 @@ public record Headers(String remaining, String limit, String reset, Reset resetI
     }
 
     /** A Retry-After in seconds from now: a number of seconds, or an HTTP date (null for none or nonsense). */
-    static Long retryAfterSeconds(String v, java.time.Instant now) {
+    static Long retryAfterSeconds(String v, Instant now) {
         Long seconds = number(v);
         if (seconds != null || v == null || v.isBlank()) {
             return seconds;
         }
         try {
-            java.time.Instant at = java.time.ZonedDateTime.parse(v.trim(), java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
-            return Math.max(0, java.time.Duration.between(now, at).toSeconds());
+            Instant at = ZonedDateTime.parse(v.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            return Math.max(0, Duration.between(now, at).toSeconds());
         } catch (RuntimeException e) {
             return null;
         }

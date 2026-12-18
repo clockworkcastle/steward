@@ -29,6 +29,11 @@ import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import io.github.clockworkcastle.steward.endpoint.Value;
 import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
+import io.github.clockworkcastle.steward.endpoint.ExpectedPages;
+import java.util.stream.IntStream;
+import java.util.regex.Matcher;
+import java.lang.reflect.Modifier;
+import java.util.regex.Pattern;
 
 /**
  * One method of an API's HTTP service interface, as Steward reads it: its path, its parameters' names, where their
@@ -54,7 +59,7 @@ final class Endpoint {
     final Duration staleAfter;         // @StaleAfter (null: none)
     final Class<? extends Values> values;
     @SuppressWarnings("rawtypes") final Class<? extends LastPage> until;
-    @SuppressWarnings("rawtypes") final Class<? extends io.github.clockworkcastle.steward.endpoint.ExpectedPages> expect;   // null: none
+    @SuppressWarnings("rawtypes") final Class<? extends ExpectedPages> expect;   // null: none
     @SuppressWarnings("rawtypes") final Class<? extends Saver> save;
     @SuppressWarnings("rawtypes") final Class<? extends Remaining> countFrom;
     final int forEachIndex, pageIndex, pagesAtMost;
@@ -88,7 +93,7 @@ final class Endpoint {
         this.pageIndex = pages != null ? index(pages.param(), "@Pages") : -1;
         this.pagesAtMost = pages != null ? Math.max(1, pages.atMost()) : 1;
         this.until = pages != null ? pages.until() : null;
-        this.expect = pages != null && pages.expect() != io.github.clockworkcastle.steward.endpoint.ExpectedPages.None.class
+        this.expect = pages != null && pages.expect() != ExpectedPages.None.class
                 ? pages.expect() : null;
         ForEach each = method.getAnnotation(ForEach.class);
         this.forEachFields = each != null && each.param().isBlank();
@@ -96,7 +101,7 @@ final class Endpoint {
         this.values = each != null ? each.value() : null;
         this.after = each != null && !each.after().isBlank() ? each.after() : null;
         Cost c = method.isAnnotationPresent(Cost.class) ? method.getAnnotation(Cost.class) : api.getAnnotation(Cost.class);
-        this.costEach = java.util.stream.IntStream.range(0, ps.length).filter(i -> ps[i].isAnnotationPresent(CostEach.class)).toArray();
+        this.costEach = IntStream.range(0, ps.length).filter(i -> ps[i].isAnnotationPresent(CostEach.class)).toArray();
         this.fixedCost = c != null ? Long.valueOf(c.value()) : costEach.length > 0 ? Long.valueOf(1) : null;
         StaleAfter f = method.getAnnotation(StaleAfter.class);
         this.staleAfter = f != null ? duration(f.value()) : null;
@@ -122,7 +127,7 @@ final class Endpoint {
      * with @HttpExchange (or @GetExchange and the like) on an HTTP interface.
      */
     static boolean isEndpoint(Class<?> api, Method m) {
-        if (m.isDefault() || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) {
+        if (m.isDefault() || Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) {
             return false;
         }
         return api.isAnnotationPresent(Spends.class) || Web.PRESENT && Web.isExchange(m);
@@ -208,7 +213,7 @@ final class Endpoint {
             if (t.startsWith("p")) {
                 return Duration.parse(t.toUpperCase(Locale.ROOT));
             }
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*(ms|s|m|h|d)").matcher(t);
+            Matcher m = Pattern.compile("(\\d+)\\s*(ms|s|m|h|d)").matcher(t);
             if (m.matches()) {
                 long n = Long.parseLong(m.group(1));
                 return switch (m.group(2)) {

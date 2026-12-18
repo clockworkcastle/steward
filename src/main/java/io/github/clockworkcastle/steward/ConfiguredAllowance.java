@@ -14,6 +14,8 @@ import java.util.Map;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
+import org.springframework.boot.convert.DurationStyle;
+import java.util.function.Function;
 
 /** A StewardAllowance from the app's configuration (AllowanceProperties), checked when the app starts. */
 final class ConfiguredAllowance implements StewardAllowance {
@@ -58,7 +60,7 @@ final class ConfiguredAllowance implements StewardAllowance {
             String key = r.call() != null ? StewardAllowance.CALL_RULE + r.call() : r.path();
             try {
                 out.put(key, r.staleAfter().trim().equalsIgnoreCase("forever") ? StalenessPolicy.FOREVER
-                        : org.springframework.boot.convert.DurationStyle.detectAndParse(r.staleAfter().trim()));
+                        : DurationStyle.detectAndParse(r.staleAfter().trim()));
             } catch (RuntimeException e) {
                 throw new IllegalStateException("steward.allowances." + resource + ".fetch " + key
                         + ": stale-after is a duration (6h, 30m, 1d) or forever, not " + r.staleAfter());
@@ -181,7 +183,7 @@ final class ConfiguredAllowance implements StewardAllowance {
         if (r.statusCode() / 100 != 2) {
             throw new IllegalStateException(resource + "'s usage check answered " + r.statusCode());
         }
-        java.util.function.Function<String, String> header = name -> r.headers().firstValue(name).orElse(null);
+        Function<String, String> header = name -> r.headers().firstValue(name).orElse(null);
         Long left = Headers.number(Headers.value(header, headers.remaining()));
         if (left == null) {
             throw new IllegalStateException(resource + "'s usage check didn't say what's remaining");

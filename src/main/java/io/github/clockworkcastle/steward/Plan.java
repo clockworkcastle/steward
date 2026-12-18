@@ -2,6 +2,7 @@ package io.github.clockworkcastle.steward;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToLongFunction;
 
 /**
  * The work an app is about to do, job by job, read before it runs: what it costs and how many more times it fits
@@ -95,7 +96,7 @@ public final class Plan {
                 // prices each call at its own cost rather than the action's per unit
                 ActionInfo a = c.action();
                 long each = a.estimatedCost().total(1);
-                java.util.function.ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
+                ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
                 return entry(new ActionInfo(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.holds()),
                         calls.stream().filter(Calls.Call::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
                         "", afterTheReset, List.copyOf(calls));

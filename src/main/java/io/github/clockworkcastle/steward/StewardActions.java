@@ -38,12 +38,12 @@ public final class StewardActions {
 
     /** These calls lists (two with one name fail here, naming it). */
     public static StewardActions of(Steward steward, Collection<? extends Calls> calls) {
-        return new StewardActions(steward, java.util.List.of(), calls);
+        return new StewardActions(steward, List.of(), calls);
     }
 
     /** With the app's action classes too, by name in kebab case ("live-refresh"). */
     public static StewardActions of(Steward steward, Collection<? extends Calls> calls, Collection<Class<? extends StewardAction>> classes) {
-        return of(steward, java.util.List.of(), calls, classes);
+        return of(steward, List.of(), calls, classes);
     }
 
     /** Steward's own and its tests': descriptions made in the package, with calls lists. */

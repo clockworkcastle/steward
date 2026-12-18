@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.util.HashMap;
+import org.springframework.web.context.request.WebRequest;
 
 /**
  * Steward's web API (Spring Boot), under {@code steward.web.base-path} (default {@code /allowances}): balances, usage level,
@@ -51,7 +53,7 @@ public class StewardWebController {
     public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
                                      @RequestParam(required = false) String settings,
                                      @RequestParam(required = false) String calls,
-                                     org.springframework.web.context.request.WebRequest request) {
+                                     WebRequest request) {
         if (calls != null) {                                // its own calls list (calls=due or calls=all), each at its cost
             if (units != null) {
                 throw new IllegalArgumentException(action + ": give its units or its calls, not both");
@@ -59,7 +61,7 @@ public class StewardWebController {
             return actions.confirmation(action, calls);
         }
         if (units == null && actions.isClass(action)) {     // its fields as query parameters (game=42&league=PL)
-            Map<String, String> fields = new java.util.HashMap<>();
+            Map<String, String> fields = new HashMap<>();
             request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
             fields.remove("units");
             fields.remove("settings");
@@ -74,8 +76,8 @@ public class StewardWebController {
     /** What an action costs, worded: an action class from its fields as query parameters, times units (default 1). */
     @GetMapping("/actions/{action}/price")
     public StewardActions.Price price(@PathVariable String action, @RequestParam(defaultValue = "1") long units,
-                               org.springframework.web.context.request.WebRequest request) {
-        Map<String, String> fields = new java.util.HashMap<>();
+                               WebRequest request) {
+        Map<String, String> fields = new HashMap<>();
         request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
         fields.remove("units");
         return actions.price(action, units, fields);

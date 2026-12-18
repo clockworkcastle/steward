@@ -1,6 +1,7 @@
 package io.github.clockworkcastle.steward;
 
 import java.util.function.Function;
+import java.time.Instant;
 
 /**
  * Reads an API's answer for Steward, whichever HTTP client got it (AllowanceInterceptor for Spring's, AllowanceHttpClient
@@ -41,13 +42,13 @@ final class Answers {
         synchronized (steward) {
             String resource = a.resource();
             Watching watching = steward.watching;
-            java.time.Instant now = steward.clock.instant();
+            Instant now = steward.clock.instant();
             Long left = Headers.number(Headers.value(header, h.remaining())), limit = Headers.number(Headers.value(header, h.limit())), cost = Headers.number(Headers.value(header, h.cost()));
             Long used = Headers.number(Headers.value(header, h.used()));
             if (limit == null && left != null && used != null) {
                 limit = left + used;                           // an API that says what's left and used, not its limit
             }
-            java.time.Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), now);
+            Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), now);
             watching.noteReset(resource, reset, now);
             AllowanceStore.Row before = steward.current(a);
             Watching.Watch w = watching.of(resource);
@@ -77,7 +78,7 @@ final class Answers {
     }
 
     /** What the API itself said (null: it didn't say that): its count wins over ours. Under Steward's lock. */
-    static void said(Steward steward, StewardAllowance a, Long remaining, Long limit, java.time.Instant resetsAt) {
+    static void said(Steward steward, StewardAllowance a, Long remaining, Long limit, Instant resetsAt) {
         if (remaining == null && limit == null && resetsAt == null) {
             return;
         }
@@ -97,7 +98,7 @@ final class Answers {
     /** A speed limit's 429: nothing spent, but what its headers say is still taken. Under Steward's lock. */
     static void rateLimited(Steward steward, StewardAllowance a, Function<String, String> header) {
         Headers h = a.headers();
-        java.time.Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), steward.clock.instant());
+        Instant reset = Headers.resetOf(Headers.value(header, h.reset()), h.resetIs(), steward.clock.instant());
         steward.watching.noteReset(a.resource(), reset, steward.clock.instant());
         steward.said(a.resource(), Headers.number(Headers.value(header, h.remaining())), Headers.number(Headers.value(header, h.limit())), reset);
     }
