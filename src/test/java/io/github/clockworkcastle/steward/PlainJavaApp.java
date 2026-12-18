@@ -48,7 +48,7 @@ public final class PlainJavaApp {
             public Period period() { return Period.DAY; }
         };
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
-        Actions actions = Actions.of(steward, List.of(Action.of("scores-api", "squads", Cost.each(1))), List.of());
+        Actions actions = Actions.ofDeclared(steward, List.of(ActionInfo.of("scores-api", "squads", Cost.each(1))), List.of());
         return actions.confirmation("squads", 12, null).choices().get(0).text();
     }
 }

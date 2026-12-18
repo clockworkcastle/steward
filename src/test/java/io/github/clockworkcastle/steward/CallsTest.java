@@ -21,7 +21,7 @@ class CallsTest {
 
     @Test
     void theDueCallsAreNumberedInOrderAndPricedAsTheActionIs() {
-        Action squads = Action.of("scores-api", "squads", Cost.each(1)).ranged();
+        ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged();
         Calls b = Calls.of(squads, () -> List.of(
                 new Calls.Call("Brentford · squad", "players and their season stats", "Tue 8 Dec", false, "saved after their last game"),
                 new Calls.Call("Peterborough United · squad", "players and their season stats", "Tue 8 Dec", true),
@@ -41,7 +41,7 @@ class CallsTest {
 
     @Test
     void creditsAndAnEssentialAction() {
-        Action window = Action.of("odds-api", "bet window", Cost.each(1)).at(Priority.ESSENTIAL);
+        ActionInfo window = ActionInfo.of("odds-api", "bet window", Cost.each(1)).at(Priority.ESSENTIAL);
         Calls.Answer a = Calls.of(window, () -> List.of(
                 new Calls.Call("Match result", null, null, true), new Calls.Call("Both teams to score", null, null, true),
                 new Calls.Call("Total goals", null, null, true), new Calls.Call("Corners", null, null, true),
@@ -54,7 +54,7 @@ class CallsTest {
 
     @Test
     void nothingDueIsNothingSpentAndNothingAsked() {
-        Action fixtures = Action.of("scores-api", "fixtures", Cost.each(1));
+        ActionInfo fixtures = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
         Calls.Answer a = Calls.of(fixtures, () -> List.of(new Calls.Call("Premier League · fixtures", null, null, false))).answer(steward);
         assertThat(a.cost()).isEqualTo("0 calls");
         assertThat(steward.balance("scores-api").spent()).isZero();
@@ -62,7 +62,7 @@ class CallsTest {
 
     @Test
     void theEndpointAnswersADeclaredBreakdownAndNothingForAnOtherAction() {
-        Action squads = Action.of("scores-api", "squads", Cost.each(1));
+        ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1));
         StewardEndpoint endpoint = new StewardEndpoint(steward,
                 List.of(Calls.of(squads, () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
         assertThat(endpoint.breakdown("scores-api", "squads").due()).isEqualTo(1);
@@ -71,7 +71,7 @@ class CallsTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("squads");
     }
 
-    static final Action FIXTURES = Action.of("scores-api", "fixtures", Cost.each(1));
+    static final ActionInfo FIXTURES = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
 
     static Calls fixtures(boolean... due) {
         return Calls.of(FIXTURES, () -> {
@@ -113,7 +113,7 @@ class CallsTest {
     @Test
     void aPlansBreakdownIsEachPieceInOrder() {
         Steward s = scores902();
-        Action live = Action.of("scores-api", "live match", Cost.each(2));
+        ActionInfo live = ActionInfo.of("scores-api", "live match", Cost.each(2));
         Plan plan = s.plan().add(fixtures(true, false, true)).add(live.times(60));
         List<Calls.Answer> b = plan.breakdown();
         assertThat(b).extracting(Calls.Answer::action, Calls.Answer::due, Calls.Answer::total, Calls.Answer::cost)

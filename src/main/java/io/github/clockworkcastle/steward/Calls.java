@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public non-sealed interface Calls extends Work {
 
     /** The declared action whose calls these are. */
-    Action action();
+    ActionInfo action();
 
     /** Its calls in order, due or not, worked out from the app's own data (no calls). */
     List<Call> calls();
@@ -38,15 +38,15 @@ public non-sealed interface Calls extends Work {
         }
     }
 
-    /** An action class's calls ({@code Calls.of(Squads.class, ...)}): it must name its API (@StewardApi). */
-    static Calls of(Class<? extends StewardAction> action, Supplier<List<Call>> calls) {
+    /** An action class's calls ({@code Calls.of(Squads.class, ...)}): it must name its API (@Spends). */
+    static Calls of(Class<? extends Action> action, Supplier<List<Call>> calls) {
         return of(TypedActions.action(action), calls);
     }
 
     /** This action's calls, from this supplier (asked each time they're counted or answered). */
-    static Calls of(Action action, Supplier<List<Call>> calls) {
+    static Calls of(ActionInfo action, Supplier<List<Call>> calls) {
         return new Calls() {
-            @Override public Action action() { return action; }
+            @Override public ActionInfo action() { return action; }
             @Override public List<Call> calls() { return calls.get(); }
         };
     }
@@ -72,7 +72,7 @@ public non-sealed interface Calls extends Work {
 
     /** Steward's answer for these calls: no calls made, nothing held. */
     default Answer answer(Steward steward) {
-        Action a = action();
+        ActionInfo a = action();
         String unit = steward.balance(a.resource()).unit();
         List<Item> items = new ArrayList<>();
         int due = 0;

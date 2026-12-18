@@ -26,7 +26,7 @@ class StewardWebControllerTest {
     @BeforeEach
     void start() {
         steward = new Steward(List.of(ActionsByNameTest.SCORES, ActionsByNameTest.ODDS), new MemoryAllowanceStore());
-        Actions actions = Actions.of(steward, List.of(ActionsByNameTest.FIXTURES, ActionsByNameTest.SQUADS,
+        Actions actions = Actions.ofDeclared(steward, List.of(ActionsByNameTest.FIXTURES, ActionsByNameTest.SQUADS,
                 ActionsByNameTest.HIGHLIGHTS), List.of(Calls.of(ActionsByNameTest.SQUADS,
                 () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
         controller = new StewardWebController(steward, actions);
@@ -129,8 +129,8 @@ class StewardWebControllerTest {
     void twoActionsWithOneNameStopTheApp() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withPropertyValues("steward.store=memory", "steward.catch-up-on-start=false")
-                .withBean("a", Action.class, () -> Action.of("scores-api", "squads", Cost.each(1)))
-                .withBean("b", Action.class, () -> Action.of("scores-api", "squads", Cost.each(2)))
+                .withBean("a", Calls.class, () -> Calls.of(ActionInfo.of("scores-api", "squads", Cost.each(1)), List::of))
+                .withBean("b", Calls.class, () -> Calls.of(ActionInfo.of("scores-api", "squads", Cost.each(2)), List::of))
                 .run(context -> assertThat(context).hasFailed());
     }
 

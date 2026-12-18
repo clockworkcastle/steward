@@ -19,7 +19,7 @@ class HoldsTest {
     };
 
     /** A followed game: up to 100 credits, a credit at a time; held while it runs. */
-    static final Action GAME = Action.of("odds-api", "followed game", Cost.each(1)).stepByStep().reserved();
+    static final ActionInfo GAME = ActionInfo.of("odds-api", "followed game", Cost.each(1)).stepByStep().reserved();
 
     final Steward steward = new Steward(List.of(ODDS), new MemoryAllowanceStore());
 
@@ -61,7 +61,7 @@ class HoldsTest {
 
     @Test
     void anUnreservedRunHoldsNothing() {
-        Action plain = Action.of("odds-api", "refresh", Cost.each(1)).stepByStep();
+        ActionInfo plain = ActionInfo.of("odds-api", "refresh", Cost.each(1)).stepByStep();
         steward.run(new Job(plain, 100, null), () -> {
             try {
                 assertThat(meanwhile(() -> steward.available("odds-api", Priority.NORMAL))).isEqualTo(100);

@@ -24,7 +24,7 @@ public class StewardEndpoint {
 
     /** With the app's calls lists, for {@code /actuator/steward/{api}/{action}}; two for one action fail at start. */
     public StewardEndpoint(Steward steward, List<? extends Calls> breakdowns) {
-        this(steward, Actions.of(steward, List.of(), breakdowns));
+        this(steward, Actions.of(steward, breakdowns));
     }
 
     /** With the app's actions and calls lists, as Steward's web API has them. */

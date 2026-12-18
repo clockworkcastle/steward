@@ -7,25 +7,28 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Guards a method of a Spring bean: each call is checked before it runs (refused when the allowance can't take it at
- * the current priority, and paced) and counted after; a call that throws spends nothing. For an API called without
- * an HTTP client Steward wraps, such as through a vendor's SDK.
+ * This spends that allowance. On an action class, its runs spend it ({@code @Spends("goal-api") @Cost(1) record
+ * Squads() implements Action}); on an interface of an API's calls, each call does ({@code @Spends("goal-api") interface
+ * GoalEndpoints}); on a Spring bean's method, each call is checked before it runs (refused when the allowance can't take
+ * it at the current priority, and paced) and counted after, a call that throws spending nothing.
  * <pre>
- * &#64;Spends(resource = "trains-api", cost = 1)
+ * &#64;Spends(value = "trains-api", cost = 2)
  * List&lt;Departure&gt; departures(String station) { ... }
  * </pre>
+ * {@code cost} and {@code priority} are a method's: a class or interface says its cost with {@code @Cost} (and its
+ * priority with {@code @Importance}), and giving them on one stops the start.
  */
-@Target(ElementType.METHOD)
+@Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface Spends {
 
-    /** The allowance it spends. */
-    String resource();
+    /** The allowance it spends: "goal-api". */
+    String value();
 
-    /** What a call costs (default 1). */
+    /** What a call of this method costs (default 1). A method's only: types take {@code @Cost}. */
     long cost() default 1;
 
-    /** Its priority, if it has its own (default: none, so the caller's: Steward.at, else NORMAL). */
+    /** A method's priority, if it has its own (default: none, so the caller's: Steward.at, else NORMAL). Types take {@code @Importance}. */
     Priority[] priority() default {};
 }

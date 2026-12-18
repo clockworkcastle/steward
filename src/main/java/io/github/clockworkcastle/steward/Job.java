@@ -11,7 +11,7 @@ package io.github.clockworkcastle.steward;
  * @param count how many this time
  * @param key   what its actual cost is learnt under: "every 120 s" for repeated work, else empty
  */
-public record Job(Action action, long count, String key) implements Work {
+public record Job(ActionInfo action, long count, String key) implements Work {
 
     public Job {
         if (action == null) {

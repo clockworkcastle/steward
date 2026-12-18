@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /**
- * What reserved runs are holding (Action.reserved): each holds its likely cost while it runs; what it spends comes off
+ * What reserved runs are holding (ActionInfo.reserved): each holds its likely cost while it runs; what it spends comes off
  * its hold; other work can't spend what's still held; what's left of a hold is released when its run ends. In memory
  * (a restart ends the runs anyway).
  */

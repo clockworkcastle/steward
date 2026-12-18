@@ -15,7 +15,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** An interface the app implements itself (a vendor SDK's calls): everything an HTTP interface has, no records. */
 class AnnotatedCallsTest {
@@ -48,7 +47,7 @@ class AnnotatedCallsTest {
         store = new ScoresApi.Store();
         endpoints = new Endpoints(steward, ScoresApi.rules(new ScoresApi.Settings(store), store));
         sdk = new ScoresCalls.Sdk();
-        scores = endpoints.register(ScoresCalls.class, sdk);                 // the allowance from @StewardApi
+        scores = endpoints.register(ScoresCalls.class, sdk);                 // the allowance from @Spends
     }
 
     long left() {
@@ -113,7 +112,7 @@ class AnnotatedCallsTest {
     }
 
     /** An interface whose class sends its requests through Steward's wrapped client. */
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     public interface HttpCalls {
         String fixtures(String league);
     }
@@ -139,7 +138,7 @@ class AnnotatedCallsTest {
     void anUnmarkedInterfaceNeedsItsAllowanceNamed() {
         assertThatThrownBy(() -> endpoints.register(Unmarked.class, league -> "[]"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Unmarked isn't marked @StewardApi: mark it, or name its allowance: "
+                .hasMessage("Unmarked isn't marked @Spends: mark it, or name its allowance: "
                         + "register(api, client, \"scores-api\")");
     }
 }

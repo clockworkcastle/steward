@@ -22,7 +22,7 @@ final class ActionRules {
     }
 
     /** It happened now: the matching calls go stale, and those marked now are fetched (what doesn't fit stays due). */
-    void happened(StewardAction action) {
+    void happened(Action action) {
         Map<String, List<Object>> values = TypedActions.values(action);
         Instant now = endpoints.steward.clock.instant();
         List<Runnable> fetches = new ArrayList<>();
@@ -64,14 +64,14 @@ final class ActionRules {
     }
 
     /** The calls an action would fetch straight away, as plan work: each at its endpoint's cost and pages. */
-    List<Work> setsOff(StewardAction action) {
+    List<Work> setsOff(Action action) {
         Map<String, List<Object>> values = TypedActions.values(action);
         List<Work> out = new ArrayList<>();
         for (Endpoint e : endpoints.all()) {
             for (Endpoint.Listen l : e.listens) {
                 if (l.action() == action.getClass() && l.now()) {
                     for (Object[] args : calls(e, matched(e, action.getClass()), values)) {
-                        Action a = Action.of(e.resource, e.name, Cost.each(endpoints.cost(e, args))).at(e.priority());
+                        ActionInfo a = ActionInfo.of(e.resource, e.name, Cost.each(endpoints.cost(e, args))).at(e.priority());
                         out.add(new Job(a, endpoints.pages(e, args), ""));
                     }
                 }

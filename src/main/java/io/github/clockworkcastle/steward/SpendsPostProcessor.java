@@ -26,10 +26,10 @@ public class SpendsPostProcessor extends AbstractBeanFactoryAwareAdvisingPostPro
                 spends = AnnotatedElementUtils.findMergedAnnotation(call.getMethod(), Spends.class);
             }
             Steward s = steward.getObject();
-            s.check(spends.resource(), spends.cost(), spends.priority().length > 0 ? spends.priority()[0] : Steward.priority());
-            s.pace(spends.resource());
+            s.check(spends.value(), spends.cost(), spends.priority().length > 0 ? spends.priority()[0] : Steward.priority());
+            s.pace(spends.value());
             Object answer = call.proceed();
-            s.spent(spends.resource(), spends.cost());
+            s.spent(spends.value(), spends.cost());
             return answer;
         };
         this.advisor = new DefaultPointcutAdvisor(AnnotationMatchingPointcut.forMethodAnnotation(Spends.class), guard);

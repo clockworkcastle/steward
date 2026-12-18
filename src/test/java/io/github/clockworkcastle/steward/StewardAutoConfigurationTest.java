@@ -96,7 +96,7 @@ class StewardAutoConfigurationTest {
 
     @Test
     void anAppsBreakdownBeansAreOnTheEndpoint() {
-        Action squads = Action.of("usage-api", "squads", Cost.each(1));
+        ActionInfo squads = ActionInfo.of("usage-api", "squads", Cost.each(1));
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(StewardAutoConfiguration.class))
                 .withBean(Allowance.class, () -> MemoryStoreTest.WITH_USAGE_CHECK)

@@ -163,7 +163,7 @@ public class StewardAutoConfiguration {
                 @Override
                 public Object postProcessAfterInitialization(Object bean, String name) {
                     if (java.util.Arrays.stream(bean.getClass().getInterfaces())
-                            .anyMatch(i -> i.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.StewardApi.class))) {
+                            .anyMatch(i -> i.isAnnotationPresent(Spends.class))) {
                         return endpoints.getObject().wrapCalls(bean);       // a class the app wrote for an API's calls
                     }
                     if (!java.lang.reflect.Proxy.isProxyClass(bean.getClass())
@@ -193,26 +193,25 @@ public class StewardAutoConfiguration {
         }
     }
 
-    /** The app's Action and Calls beans by name (two with one name fail at start): for the web API and the Actuator endpoint. */
+    /** The app's action classes and Calls beans by name (two with one name fail at start): for the web API and the Actuator endpoint. */
     @Bean
     @ConditionalOnMissingBean
-    public Actions stewardActions(Steward steward, ObjectProvider<Action> actions, ObjectProvider<Calls> calls,
-                                  org.springframework.beans.factory.BeanFactory beans) {
-        return Actions.of(steward, actions.orderedStream().toList(), calls.orderedStream().toList(), actionClasses(beans));
+    public Actions stewardActions(Steward steward, ObjectProvider<Calls> calls, org.springframework.beans.factory.BeanFactory beans) {
+        return Actions.of(steward, calls.orderedStream().toList(), actionClasses(beans));
     }
 
-    /** The app's action classes (StewardAction), found in its packages, for the web API by name. */
+    /** The app's action classes (Action), found in its packages, for the web API by name. */
     @SuppressWarnings("unchecked")
-    static List<Class<? extends StewardAction>> actionClasses(org.springframework.beans.factory.BeanFactory beans) {
-        List<Class<? extends StewardAction>> found = new ArrayList<>();
+    static List<Class<? extends Action>> actionClasses(org.springframework.beans.factory.BeanFactory beans) {
+        List<Class<? extends Action>> found = new ArrayList<>();
         if (!org.springframework.boot.autoconfigure.AutoConfigurationPackages.has(beans)) {
             return found;
         }
         var scan = new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
-        scan.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(StewardAction.class));
+        scan.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(Action.class));
         for (String pkg : org.springframework.boot.autoconfigure.AutoConfigurationPackages.get(beans)) {
             for (var candidate : scan.findCandidateComponents(pkg)) {
-                found.add((Class<? extends StewardAction>) ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
+                found.add((Class<? extends Action>) ClassUtils.resolveClassName(candidate.getBeanClassName(), null));
             }
         }
         return found;
@@ -223,7 +222,7 @@ public class StewardAutoConfiguration {
     public org.springframework.context.ApplicationListener<org.springframework.context.ApplicationEvent> stewardActionEvents(Steward steward) {
         return event -> {
             Object payload = event instanceof org.springframework.context.PayloadApplicationEvent<?> p ? p.getPayload() : event;
-            if (payload instanceof StewardAction action) {
+            if (payload instanceof Action action) {
                 steward.publish(action);
             }
         };

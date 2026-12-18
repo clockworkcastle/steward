@@ -310,19 +310,19 @@ public class Steward {
      * take the next call, and says so (Ran.stopped). Only runs that finish are learnt from.
      */
     /** Says an action happened (free, or noticed): endpoints @StaleOn it go stale, or are fetched now. */
-    public void publish(StewardAction action) { ActionRules r = rules; if (r != null) { r.happened(action); } }
-    /** Runs an action class (its @StewardApi and @Cost); once it finishes, it has happened (publish). */
-    public <T> Ran<T> run(StewardAction action, Supplier<T> work) { return TypedActions.run(this, action, "", work); }
+    public void publish(Action action) { ActionRules r = rules; if (r != null) { r.happened(action); } }
+    /** Runs an action class (its @Spends and @Cost); once it finishes, it has happened (publish). */
+    public <T> Ran<T> run(Action action, Supplier<T> work) { return TypedActions.run(this, action, "", work); }
     /** As run(action, work), its learnt cost kept apart for these settings. */
-    public <T> Ran<T> run(StewardAction action, String settings, Supplier<T> work) { return TypedActions.run(this, action, settings, work); }
+    public <T> Ran<T> run(Action action, String settings, Supplier<T> work) { return TypedActions.run(this, action, settings, work); }
 
     public <T> Ran<T> run(Work job, Supplier<T> work) {
         Job j = job.job();
-        Action action = j.action();
+        ActionInfo action = j.action();
         long units = j.count();
         String settings = j.key();
         Run run = new Run(action.resource(), new AtomicLong());
-        if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
+        if (action.mode() == ActionInfo.Mode.ALL_OR_NOTHING) {
             check(action.resource(), action.estimatedCost().total(units), action.priority());
         }
         if (action.holds()) {
@@ -337,7 +337,7 @@ public class Steward {
             }
             return new Ran<>(result, run.spent().get(), null);
         } catch (Refused low) {
-            if (action.mode() == Action.Mode.ALL_OR_NOTHING) {
+            if (action.mode() == ActionInfo.Mode.ALL_OR_NOTHING) {
                 throw low;
             }
             return new Ran<>(null, run.spent().get(), "Stopped: " + low.getMessage());
@@ -346,14 +346,27 @@ public class Steward {
         }
     }
 
-    /** What a run is likely to cost: the average of its last 10 runs under these settings once there are 3, else declared. */
-    public synchronized long likely(Action action, long units, String settings) {
+    /**
+     * What a job is likely to cost: the average of its last 10 runs under its settings once there are 3, else declared
+     * ({@code steward.likely(new LiveRefresh(true).times(1, "every 2 min"))}).
+     */
+    public long likely(Job job) {
+        return likely(job.action(), job.count(), job.key());
+    }
+
+    /** The most a job has cost lately (the highest of its last 10 runs once there are 3, else declared): "does a busy one fit?" */
+    public long most(Job job) {
+        return most(job.action(), job.count(), job.key());
+    }
+
+    /** What a run is likely to cost (likely(job), from its parts). */
+    synchronized long likely(ActionInfo action, long units, String settings) {
         allowance(action.resource());
         return learnt.likely(action, units, settings);
     }
 
-    /** The most a run has cost lately (the highest of its last 10 once there are 3, else declared): "does a busy one fit?" */
-    public synchronized long most(Action action, long units, String settings) {
+    /** The most a run has cost lately (most(job), from its parts). */
+    synchronized long most(ActionInfo action, long units, String settings) {
         allowance(action.resource());
         return learnt.most(action, units, settings);
     }
@@ -384,8 +397,8 @@ public class Steward {
     }
 
     /** What an action counts as in a check or a plan: all-or-nothing at its most, step-by-step at its likely cost. */
-    long planned(Action action, long units, String settings) {
-        return action.mode() == Action.Mode.ALL_OR_NOTHING ? action.estimatedCost().total(units) : likely(action, units, settings);
+    long planned(ActionInfo action, long units, String settings) {
+        return action.mode() == ActionInfo.Mode.ALL_OR_NOTHING ? action.estimatedCost().total(units) : likely(action, units, settings);
     }
 
     /** Adds a spend to the action running now, if it's on this API, and to the person it's for (Steward.as). */

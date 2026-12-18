@@ -14,13 +14,13 @@ import java.util.NoSuchElementException;
 public final class Actions {
 
     private final Steward steward;
-    private final Map<String, Action> actions = new LinkedHashMap<>();
+    private final Map<String, ActionInfo> actions = new LinkedHashMap<>();
     private final Map<String, Calls> calls = new LinkedHashMap<>();
-    private final Map<String, Class<? extends StewardAction>> classes = new LinkedHashMap<>();   // "live-refresh"
+    private final Map<String, Class<? extends Action>> classes = new LinkedHashMap<>();   // "live-refresh"
 
-    private Actions(Steward steward, Collection<Action> declared, Collection<? extends Calls> lists) {
+    private Actions(Steward steward, Collection<ActionInfo> declared, Collection<? extends Calls> lists) {
         this.steward = steward;
-        for (Action a : declared) {
+        for (ActionInfo a : declared) {
             if (actions.putIfAbsent(a.name(), a) != null) {
                 throw new IllegalStateException("Two actions are named \"" + a.name() + "\": each needs its own name");
             }
@@ -29,30 +29,40 @@ public final class Actions {
             if (calls.putIfAbsent(c.action().name(), c) != null) {
                 throw new IllegalStateException("Two calls lists for \"" + c.action().name() + "\": one each");
             }
-            Action known = actions.putIfAbsent(c.action().name(), c.action());              // a calls list declares its action
+            ActionInfo known = actions.putIfAbsent(c.action().name(), c.action());              // a calls list declares its action
             if (known != null && !known.resource().equals(c.action().resource())) {
                 throw new IllegalStateException("Two actions are named \"" + known.name() + "\": each needs its own name");
             }
         }
     }
 
-    /** These actions and calls lists (two with one name fail here, naming it). */
-    public static Actions of(Steward steward, Collection<Action> actions, Collection<? extends Calls> calls) {
-        return new Actions(steward, actions, calls);
+    /** These calls lists (two with one name fail here, naming it). */
+    public static Actions of(Steward steward, Collection<? extends Calls> calls) {
+        return new Actions(steward, java.util.List.of(), calls);
     }
 
     /** With the app's action classes too, by name in kebab case ("live-refresh"). */
-    public static Actions of(Steward steward, Collection<Action> actions, Collection<? extends Calls> calls,
-                             Collection<Class<? extends StewardAction>> classes) {
+    public static Actions of(Steward steward, Collection<? extends Calls> calls, Collection<Class<? extends Action>> classes) {
+        return of(steward, java.util.List.of(), calls, classes);
+    }
+
+    /** Steward's own and its tests': descriptions made in the package, with calls lists. */
+    static Actions ofDeclared(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls) {
+        return new Actions(steward, actions, calls);
+    }
+
+    /** The same with action classes. */
+    static Actions of(Steward steward, Collection<ActionInfo> actions, Collection<? extends Calls> calls,
+                      Collection<Class<? extends Action>> classes) {
         Actions a = new Actions(steward, actions, calls);
-        for (Class<? extends StewardAction> c : classes) {
+        for (Class<? extends Action> c : classes) {
             String name = TypedActions.name(c);
             if (a.classes.putIfAbsent(name, c) != null) {
                 throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
             }
             if (TypedActions.costed(c)) {                    // by name with units too, like a declared action: as the class says
-                Action own = TypedActions.action(c);
-                Action known = a.actions.put(name, own);
+                ActionInfo own = TypedActions.action(c);
+                ActionInfo known = a.actions.put(name, own);
                 if (known != null && !known.resource().equals(own.resource())) {
                     throw new IllegalStateException("Two actions are named \"" + name + "\": each needs its own name");
                 }
@@ -69,7 +79,7 @@ public final class Actions {
     }
 
     /** Whether to ask before an action class runs or is published: its own cost and what it sets off straight away. */
-    public Confirmation confirmation(StewardAction action) {
+    public Confirmation confirmation(Action action) {
         Plan plan = steward.plan().add(action);
         if (plan.api() == null) {
             throw new IllegalArgumentException(TypedActions.name(action.getClass()) + " costs nothing and sets nothing off");
@@ -79,7 +89,7 @@ public final class Actions {
 
     /** The same for an action class by name, built from its fields as text (the web API's query). */
     public Confirmation confirmation(String action, Map<String, String> fields) {
-        Class<? extends StewardAction> c = classes.get(action);
+        Class<? extends Action> c = classes.get(action);
         if (c == null) {
             throw new IllegalArgumentException("No action class named \"" + action + "\"");
         }
@@ -93,11 +103,11 @@ public final class Actions {
      */
     public Price price(String action, long units, Map<String, String> fields) {
         checked(units);
-        Class<? extends StewardAction> c = classes.get(action);
-        Action a;
+        Class<? extends Action> c = classes.get(action);
+        ActionInfo a;
         long cost;
         if (c != null) {
-            StewardAction built = TypedActions.build(c, fields);
+            Action built = TypedActions.build(c, fields);
             a = TypedActions.action(c, built.cost());
             cost = built.cost() * units;
         } else {
@@ -113,11 +123,11 @@ public final class Actions {
     }
 
     /** The actions, by name, in the order given. */
-    public Collection<Action> all() { return List.copyOf(actions.values()); }
+    public Collection<ActionInfo> all() { return List.copyOf(actions.values()); }
 
     /** A declared action by name: IllegalArgumentException if there's none. */
-    public Action action(String name) {
-        Action a = name == null ? null : actions.get(name);
+    public ActionInfo action(String name) {
+        ActionInfo a = name == null ? null : actions.get(name);
         if (a == null) {
             throw new IllegalArgumentException("No action named \"" + name + "\" is declared");
         }
@@ -126,7 +136,7 @@ public final class Actions {
 
     /** Whether to ask before this action runs for this many units (settings: what its learnt cost depends on, or null). */
     public Confirmation confirmation(String action, long units, String settings) {
-        Action a = action(action);
+        ActionInfo a = action(action);
         return Confirmation.of(steward.plan().add(new Job(a, checked(units), settings)).confirmation(), steward.balance(a.resource()));
     }
 
@@ -146,7 +156,7 @@ public final class Actions {
         String resource = action(parts.get(0).action()).resource();
         Plan plan = steward.plan();
         for (Confirmation.Ask p : parts) {
-            Action a = action(p.action());
+            ActionInfo a = action(p.action());
             if (!a.resource().equals(resource)) {
                 throw new IllegalArgumentException("One plan is for one API: " + p.action() + " is " + a.resource() + ", not " + resource);
             }

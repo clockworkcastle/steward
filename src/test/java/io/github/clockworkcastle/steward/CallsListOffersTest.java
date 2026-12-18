@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 /** price-calls-lists: an offer priced from an action's own calls list, each call at its own cost; the app says which calls, never how many. */
 class CallsListOffersTest {
 
-    static final Action SQUADS = Action.of("scores-api", "squads", Cost.each(1)).ranged();
-    static final Action ODDS = Action.of("odds-api", "odds", Cost.each(1));
-    static final Action POST_MATCH = Action.of("scores-api", "post-match", Cost.each(3));
+    static final ActionInfo SQUADS = ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged();
+    static final ActionInfo ODDS = ActionInfo.of("odds-api", "odds", Cost.each(1));
+    static final ActionInfo POST_MATCH = ActionInfo.of("scores-api", "post-match", Cost.each(3));
 
     Steward steward;
     Actions actions;
@@ -25,7 +25,7 @@ class CallsListOffersTest {
         steward.said("scores-api", 900L, 1000L, null);
         steward.said("odds-api", 400L, 500L, null);
         // 44 teams, 30 of them due; 6 competitions at 2 credits each
-        actions = Actions.of(steward, List.of(SQUADS, ODDS, POST_MATCH), List.of(
+        actions = Actions.ofDeclared(steward, List.of(SQUADS, ODDS, POST_MATCH), List.of(
                 Calls.of(SQUADS, () -> IntStream.range(0, 44).mapToObj(i -> new Calls.Call("team " + i, null, null, i < 30)).toList()),
                 Calls.of(ODDS, () -> IntStream.range(0, 6).mapToObj(i -> new Calls.Call("league " + i, null, null, true, null, 2L)).toList())));
     }

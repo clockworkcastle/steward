@@ -17,10 +17,10 @@ import org.junit.jupiter.api.Test;
 class OfferTest {
 
     static final String SETTINGS = "refresh 120 s";
-    static final Action FIXTURES = Action.of("scores-api", "fixtures", Cost.each(1));
-    static final Action LAST_SEASON = Action.of("scores-api", "last season", Cost.each(1)).ranged().at(Priority.OPTIONAL);
-    static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each(2)).stepByStep();
-    static final Action WHOLE_MATCH = Action.of("scores-api", "whole match", Cost.each(2));   // all or nothing
+    static final ActionInfo FIXTURES = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
+    static final ActionInfo LAST_SEASON = ActionInfo.of("scores-api", "last season", Cost.each(1)).ranged().at(Priority.OPTIONAL);
+    static final ActionInfo LIVE_MATCH = ActionInfo.of("scores-api", "live match", Cost.each(2)).stepByStep();
+    static final ActionInfo WHOLE_MATCH = ActionInfo.of("scores-api", "whole match", Cost.each(2));   // all or nothing
 
     MemoryAllowanceStore store;
     Steward steward;
@@ -110,8 +110,8 @@ class OfferTest {
     @Test
     void asMuchOfAPlanAsFitsCuttingDownThePartThatCanBe() {
         // 902 left for normal work: 600 for the fixtures, then as many of the 500 squads as the 302 left allow
-        Action squads = Action.of("scores-api", "squads", Cost.each(1)).ranged();
-        Offer offer = steward.plan().add(new Job(Action.of("scores-api", "fixtures", Cost.each(1)), 600, null)).add(new Job(squads, 500, null)).confirmation();
+        ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged();
+        Offer offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null)).add(new Job(squads, 500, null)).confirmation();
 
         assertThat(offer.ask()).isTrue();
         assertThat(texts(offer)).containsExactly("902 calls · squads 302 of the 500", "Not now: starts again at 00:00 UTC");
@@ -124,7 +124,7 @@ class OfferTest {
     void whatFitsLeavesOutAnAllOrNothingPartAndKeepsOptionalWorkAboveItsLine() {
         // 902 for normal work, 652 down to where optional work stops (300 left): 600 fixtures; the whole match (all or
         // nothing, 400) doesn't fit, so it's left out; last season (optional) gets the 52 above the optional line
-        Offer offer = steward.plan().add(new Job(Action.of("scores-api", "fixtures", Cost.each(1)), 600, null))
+        Offer offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null))
                 .add(new Job(WHOLE_MATCH, 200, null)).add(new Job(LAST_SEASON, 100, null)).confirmation();
 
         Offer.Choice fits = offer.choice(Offer.Kind.WHAT_FITS);

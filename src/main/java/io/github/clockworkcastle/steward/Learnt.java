@@ -23,23 +23,23 @@ final class Learnt {
         return settings == null ? "" : settings;
     }
 
-    long likely(Action action, long units, String settings) {
+    long likely(ActionInfo action, long units, String settings) {
         List<Long> runs = runs(action, settings);
         return runs.size() >= RUNS_NEEDED ? average(runs) : action.estimatedCost().total(units);
     }
 
-    long most(Action action, long units, String settings) {
+    long most(ActionInfo action, long units, String settings) {
         List<Long> runs = runs(action, settings);
         return runs.size() >= RUNS_NEEDED ? runs.stream().mapToLong(Long::longValue).max().orElse(0) : action.estimatedCost().total(units);
     }
 
     /** Whether a step-by-step action's cost is learnt here (3 runs or more under these settings). */
-    boolean learnt(Action action, String settings) {
-        return action.mode() == Action.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
+    boolean learnt(ActionInfo action, String settings) {
+        return action.mode() == ActionInfo.Mode.STEP_BY_STEP && runs(action, settings).size() >= RUNS_NEEDED;
     }
 
     /** Notes (as a possible warning) a learnt cost more than a third away from the declared one, or forgets the note. */
-    void compareWithDeclared(Action action, long units, String settings, String unit, Map<String, String> notes) {
+    void compareWithDeclared(ActionInfo action, long units, String settings, String unit, Map<String, String> notes) {
         List<Long> runs = runs(action, settings);
         String note = action.name() + "\n" + key(settings);
         long declared = action.estimatedCost().total(units);
@@ -56,7 +56,7 @@ final class Learnt {
         }
     }
 
-    private List<Long> runs(Action action, String settings) {
+    private List<Long> runs(ActionInfo action, String settings) {
         return saved.recentRuns(action.resource(), action.name(), key(settings), RUNS_KEPT);
     }
 

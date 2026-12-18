@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class CallsPricesTest {
 
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Action matchResult = Action.of("scores-api", "match result", Cost.each(1));
+    ActionInfo matchResult = ActionInfo.of("scores-api", "match result", Cost.each(1));
 
     @Test
     void callsOfTheirOwnCostAreAddedUp() {
@@ -26,7 +26,7 @@ class CallsPricesTest {
     void plainCallsAreAtTheActionsCostAsBefore() {
         List<Calls.Call> three = List.of(new Calls.Call("a", null, null, true), new Calls.Call("b", null, null, true),
                 new Calls.Call("c", null, null, false, "saved today"));
-        Calls.Answer a = Calls.of(Action.of("scores-api", "squads", Cost.each(1)).ranged(), () -> three).answer(steward);
+        Calls.Answer a = Calls.of(ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged(), () -> three).answer(steward);
         assertThat(a.calls()).extracting(Calls.Item::cost).containsExactly(1L, 1L, 1L);
         assertThat(a.amount()).as("the due ones").isEqualTo(2);
         assertThat(a.cost()).isEqualTo("up to 2 calls");

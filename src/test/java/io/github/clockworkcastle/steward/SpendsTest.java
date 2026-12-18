@@ -25,13 +25,13 @@ class SpendsTest {
     static class Departures {
         int queries;
 
-        @Spends(resource = "trains-api")
+        @Spends("trains-api")
         List<String> board(String station) {
             queries++;
             return List.of("10:04 to " + station);
         }
 
-        @Spends(resource = "trains-api", cost = 2)
+        @Spends(value = "trains-api", cost = 2)
         List<String> fullDay(String station) {
             queries++;
             return List.of();
@@ -45,12 +45,12 @@ class SpendsTest {
             return List.of();
         }
 
-        @Spends(resource = "trains-api", priority = Priority.OPTIONAL)
+        @Spends(value = "trains-api", priority = Priority.OPTIONAL)
         List<String> prefetch() {
             return List.of();
         }
 
-        @Spends(resource = "trains-api")
+        @Spends("trains-api")
         List<String> broken() {
             throw new IllegalArgumentException("no such station");
         }

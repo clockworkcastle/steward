@@ -6,7 +6,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import io.github.clockworkcastle.steward.StewardAction;
+import io.github.clockworkcastle.steward.Action;
 
 /**
  * This endpoint's data goes stale when one of these actions happens (published, or run to the end): its calls whose
@@ -24,7 +24,7 @@ import io.github.clockworkcastle.steward.StewardAction;
 public @interface StaleOn {
 
     /** The actions that make it stale. */
-    Class<? extends StewardAction>[] value();
+    Class<? extends Action>[] value();
 
     /** Fetch the matching calls straight away, instead of when they're next needed. */
     boolean now() default false;

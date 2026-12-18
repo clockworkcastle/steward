@@ -9,10 +9,9 @@ import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** The made-up football API of the typed-actions tests, its actions, and an app class that counts each call. */
-@StewardApi("scores-api")
+@Spends("scores-api")
 interface OnActionsApi {
 
     @ForEach(Leagues.class)
@@ -37,17 +36,17 @@ interface OnActionsApi {
     String scorers(String league);
 
     /** A game ended: free, the app publishes it. */
-    record GameFinished(String league, long game, List<Long> team) implements StewardAction {
+    record GameFinished(String league, long game, List<Long> team) implements Action {
     }
 
     /** A new season: free, no fields (every call). */
-    record NewSeason() implements StewardAction {
+    record NewSeason() implements Action {
     }
 
     /** A live refresh: 2 calls, run by the app. */
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     @Cost(2)
-    record LiveRefresh(long game, String league) implements StewardAction {
+    record LiveRefresh(long game, String league) implements Action {
     }
 
     /** The leagues @ForEach lists. */

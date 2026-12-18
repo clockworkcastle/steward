@@ -48,7 +48,7 @@ class DescribeTest {
         assertThat(endpoints.calls(OnActionsApi::squad).calls()).extracting(Calls.Call::label).containsExactly("OnActionsApi.squad(0)");
     }
 
-    @io.github.clockworkcastle.steward.endpoint.StewardApi("scores-api")
+    @io.github.clockworkcastle.steward.Spends("scores-api")
     interface Squads {
         @io.github.clockworkcastle.steward.endpoint.ForEach(Brentford.class)
         @io.github.clockworkcastle.steward.endpoint.StaleOn(GameFinished.class)

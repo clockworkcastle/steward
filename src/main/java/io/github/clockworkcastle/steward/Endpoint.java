@@ -26,7 +26,6 @@ import io.github.clockworkcastle.steward.endpoint.Saver;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.Value;
 import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
@@ -65,7 +64,7 @@ final class Endpoint {
     final String what, why, group, notDue;                      // @Describe ("": not said)
 
     /** An action this endpoint goes stale on, and whether it's then fetched straight away. */
-    record Listen(Class<? extends StewardAction> action, boolean now) {
+    record Listen(Class<? extends Action> action, boolean now) {
     }
 
     Endpoint(Class<?> api, Method method, String resource) {
@@ -107,7 +106,7 @@ final class Endpoint {
         this.countFrom = cf != null ? cf.value() : null;
         StaleOn on = method.getAnnotation(StaleOn.class);
         if (on != null) {
-            for (Class<? extends StewardAction> a : on.value()) {
+            for (Class<? extends Action> a : on.value()) {
                 listens.add(new Listen(a, on.now()));
             }
         }
@@ -119,14 +118,14 @@ final class Endpoint {
     }
 
     /**
-     * Whether a method of an interface is an endpoint: every method of one the app implements (@StewardApi), or one
+     * Whether a method of an interface is an endpoint: every method of one the app implements (@Spends), or one
      * with @HttpExchange (or @GetExchange and the like) on an HTTP interface.
      */
     static boolean isEndpoint(Class<?> api, Method m) {
         if (m.isDefault() || java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getDeclaringClass() == Object.class) {
             return false;
         }
-        return api.isAnnotationPresent(StewardApi.class) || Web.PRESENT && Web.isExchange(m);
+        return api.isAnnotationPresent(Spends.class) || Web.PRESENT && Web.isExchange(m);
     }
 
     /** Whether an interface has endpoints. */
@@ -274,6 +273,6 @@ final class Endpoint {
 
     /** An HTTP interface's path; null for an interface the app implements itself. */
     private static String path(Class<?> api, Method method) {
-        return api.isAnnotationPresent(StewardApi.class) || !Web.PRESENT ? null : Web.path(api, method);
+        return api.isAnnotationPresent(Spends.class) || !Web.PRESENT ? null : Web.path(api, method);
     }
 }

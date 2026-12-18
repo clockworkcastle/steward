@@ -265,8 +265,9 @@ Checked by: `ActionsTest`
 - **THEN** it warns "Possibly "live board" costs about 81 calls under "every 2 min", not 135 as declared."
 
 ### Requirement: Any method guarded
-A Spring bean's method marked `@Spends(resource, cost)` SHALL be checked before each call, at its own priority if it
-gives one (refused when the allowance can't take it, and paced) and counted after; a call that throws SHALL spend nothing.
+A Spring bean's method marked `@Spends(value, cost)` (`@Spends("trains-api")` for a cost of 1) SHALL be checked before
+each call, at its own priority if it gives one (refused when the allowance can't take it, and paced) and counted after;
+a call that throws SHALL spend nothing.
 
 Checked by: `SpendsTest`
 
@@ -497,10 +498,10 @@ Checked by: `PooledTest`
 - **THEN** 6 is available to her, and an offer for 10 offers What Fits for 6
 
 ### Requirement: Reservations
-An action marked `.reserved()` SHALL hold its likely cost while it runs; other work SHALL NOT be able to spend what's
-held, the run SHALL spend from its hold, and what's left of it SHALL be released when the run ends.
+An action class marked `@Reserved` SHALL hold its likely cost while it runs; other work SHALL NOT be able to spend
+what's held, the run SHALL spend from its hold, and what's left of it SHALL be released when the run ends.
 
-Checked by: `HoldsTest`
+Checked by: `HoldsTest`, `ActionInfoTest`
 
 #### Scenario: Two games, credits for one
 - **WHEN** 100 credits are available, game 1 (reserved, likely 100) is running, and game 2 asks for 100
@@ -633,13 +634,13 @@ Checked by: `BalanceTest`
 - **THEN** it no longer compiles: `balance("scores-api").remaining()` gives the same 952
 
 ### Requirement: Jobs
-Work SHALL be passed to Steward as a job: an action with how many times (`times(n)`) or a frequency over a span
-(`every(d).over(span)`). An action on its own SHALL count as once. `run` and `level` SHALL take a job.
+Work SHALL be passed to Steward as a job: an action instance with how many times (`times(n)`) or a frequency over a
+span (`every(d).over(span)`). An action instance on its own SHALL count as once. `run` and `level` SHALL take a job.
 
 Checked by: `JobsTest`
 
 #### Scenario: Repeated work
-- **WHEN** the app runs `LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))`
+- **WHEN** the app runs `new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2))`
 - **THEN** the count is 60 (span ÷ frequency, rounded down, at least 1)
 
 #### Scenario: Not a job
@@ -653,15 +654,15 @@ number of times, read with `estimate()` or `confirmation()`. The plan's allowanc
 Checked by: `JobsTest`
 
 #### Scenario: One job
-- **WHEN** "fixtures" costs 1 each and the plan is `add(FIXTURES.times(5))` with 902 calls to spend
+- **WHEN** "fixtures" costs 1 each and the plan is `add(new Fixtures().times(5))` with 902 calls to spend
 - **THEN** `estimate()` reads "5 calls · 902 remaining · fits 180 times"
 
 #### Scenario: Several jobs
-- **WHEN** the plan adds `FIXTURES.times(5)` and `LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))` (2 each), with 902 to spend
+- **WHEN** the plan adds `new Fixtures().times(5)` and `new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2))` (2 each), with 902 to spend
 - **THEN** `estimate()` reads "125 calls · fits · 777 to spare"
 
 #### Scenario: Once
-- **WHEN** "daily sync" costs 3 and the plan is `add(DAILY_SYNC)`
+- **WHEN** "daily sync" costs 3 and the plan is `add(new DailySync())`
 - **THEN** `estimate()` reads "3 calls · 902 remaining · fits 300 times"
 
 #### Scenario: How many more fit
@@ -669,12 +670,12 @@ Checked by: `JobsTest`
 - **THEN** `estimate()` has `cost` 81, `remaining` 659, `fits` true, `howMany` 8, and reads "about 81 calls · 659 remaining · fits 8 times"
 
 #### Scenario: Doesn't fit
-- **WHEN** the plan is `add(BACKFILL.times(1000))` at 1 each with 902 to spend
+- **WHEN** the plan is `add(new Backfill().times(1000))` at 1 each with 902 to spend
 - **THEN** `estimate()` has `fits` false and `howMany` 0, and reads "1000 calls needed, 902 remaining until it resets"
 
 #### Scenario: Asking the user
-- **WHEN** the plan adds `FIXTURES.times(5)` and is read with `confirmation()`
-- **THEN** it gives the same choices `offer()` gave for that work
+- **WHEN** the plan adds `new Fixtures().times(5)` and is read with `confirmation()`
+- **THEN** it doesn't ask, and its one choice is All at 5 calls
 
 #### Scenario: Two allowances
 - **WHEN** a plan adds a "scores-api" job and then an "odds-api" job
@@ -695,7 +696,7 @@ Checked by: `CallsTest`
 - **THEN** `estimate()` reads "3 calls · 902 remaining · fits 300 times"
 
 #### Scenario: A job is the same either way
-- **WHEN** the plan is `add(FIXTURES.times(5)).all()`
+- **WHEN** the plan is `add(new Fixtures().times(5)).all()`
 - **THEN** `estimate()` reads "5 calls · 902 remaining · fits 180 times"
 
 #### Scenario: Nothing due
@@ -710,7 +711,7 @@ the reset with " after the reset" in its cost line. It SHALL make no calls and h
 Checked by: `CallsTest`
 
 #### Scenario: Calls and a job
-- **WHEN** the plan adds "fixtures" (1 each) listing 3 calls, 2 due, then `LIVE_MATCH.times(60)` (2 each)
+- **WHEN** the plan adds "fixtures" (1 each) listing 3 calls, 2 due, then `new LiveMatch().times(60)` (2 each)
 - **THEN** the breakdown is "fixtures": 2 due of 3, "2 calls", the due ones numbered 1 and 2; then "live match": 60 of 60, "120 calls", no calls
 
 #### Scenario: All of them
@@ -718,11 +719,11 @@ Checked by: `CallsTest`
 - **THEN** "fixtures" is 3 due of 3, "3 calls", numbered 1 to 3
 
 #### Scenario: After the reset
-- **WHEN** the plan has `afterTheReset(FIXTURES.times(40))`
+- **WHEN** the plan has `afterTheReset(new Fixtures().times(40))`
 - **THEN** its answer's cost reads "40 calls after the reset"
 
 ### Requirement: Actions by name
-`Actions` SHALL hold an app's declared actions and their calls lists by name, in plain Java, and answer a confirmation
+`Actions` SHALL hold an app's action classes and calls lists by name, in plain Java, and answer a confirmation
 for one action and units, a confirmation for several as one plan, and an action's calls. Two actions or two calls
 lists with one name SHALL fail at start; an unknown name or negative units SHALL be an `IllegalArgumentException`.
 
@@ -797,14 +798,14 @@ Checked by: `StewardWebControllerTest` (off), `NoSpringTest` (plain Java)
 - **THEN** there is no `StewardWebController` bean and `GET /allowances` is a 404
 
 ### Requirement: Actions as classes
-A class implementing `StewardAction` SHALL be an action named after its class in kebab case; with `@StewardApi` and a
-cost (`@Cost`, or `cost()`) it SHALL be priced, confirmed and run like an `Action` of that API and cost; one without
-SHALL cost nothing and SHALL be refused by `run`.
+A class implementing `Action` SHALL be an action named after its class in kebab case; with `@Spends` and a cost
+(`@Cost`, or `cost()`) it SHALL be priced, confirmed and run against that API at that cost; one without SHALL cost
+nothing and SHALL be refused by `run`.
 
 Checked by: `TypedActionsTest`
 
 #### Scenario: Costed
-- **WHEN** `@StewardApi("scores-api") @Cost(2) record LiveRefresh(long game, String league)` is run with 900 of 1,000 remaining and its work spends 2 calls
+- **WHEN** `@Spends("scores-api") @Cost(2) record LiveRefresh(long game, String league)` is run with 900 of 1,000 remaining and its work spends 2 calls
 - **THEN** 898 remain, its plan's estimate is 2, and its name is "live-refresh"
 
 #### Scenario: Free
@@ -869,7 +870,7 @@ Checked by: `StaleOnTest`
 - **THEN** start fails with "Wrong.fixtures: OrderShipped has no field named like its parameters (league)"
 
 ### Requirement: Spring events
-In Spring Boot, publishing a `StewardAction` as a Spring event SHALL do what `steward.publish` does.
+In Spring Boot, publishing an `Action` as a Spring event SHALL do what `steward.publish` does.
 
 Checked by: `StaleOnTest`
 
@@ -945,7 +946,7 @@ Checked by: `WrittenCallsTest`
 - **THEN** a plan makes `table("PL")` and `table("ELC")`
 
 ### Requirement: Endpoints from any annotated interface
-An interface marked as calling an allowance (`@StewardApi`), implemented by the app's own class, SHALL be wrapped as an
+An interface marked as spending an allowance (`@Spends`), implemented by the app's own class, SHALL be wrapped as an
 HTTP interface's client is: each method an endpoint, with any number of parameters, its annotations read the same way
 (`@Cost`, `@CostEach`, `@Importance`, `@StaleAfter`, `@SaveWith`, `@Pages`, `@ForEach`, `@With`, `@StepByStep`), its
 calls checked, counted, saved and noted, read and planned.
@@ -965,21 +966,21 @@ Checked by: `AnnotatedCallsTest`
 - **THEN** `steward.plan().add(endpoints.calls(ScoresCalls::fixtures)).estimate()` counts 2 calls
 
 #### Scenario: Without Spring Boot
-- **WHEN** `endpoints.register(ScoresCalls.class, sdk)` is given an interface marked `@StewardApi("scores-api")`
+- **WHEN** `endpoints.register(ScoresCalls.class, sdk)` is given an interface marked `@Spends("scores-api")`
 - **THEN** its calls are counted for scores-api, the allowance read from the mark
 
 #### Scenario: Not marked
-- **WHEN** `endpoints.register(Unmarked.class, client)` is given an interface without `@StewardApi`
-- **THEN** it throws "Unmarked isn't marked @StewardApi: mark it, or name its allowance: register(api, client, "scores-api")"
+- **WHEN** `endpoints.register(Unmarked.class, client)` is given an interface without `@Spends`
+- **THEN** it throws "Unmarked isn't marked @Spends: mark it, or name its allowance: register(api, client, "scores-api")"
 
 #### Scenario: In Spring Boot
-- **WHEN** a bean implements an interface marked `@StewardApi("scores-api")`
+- **WHEN** a bean implements an interface marked `@Spends("scores-api")`
 - **THEN** the bean the app is given is Steward's, and its calls are counted for scores-api
 
 ### Requirement: Every way the docs show
 Each of the three ways to define endpoints (an HTTP interface, a Java HttpClient, a vendor's SDK) SHALL work as the
 docs show it, both in Spring Boot and without it; without Spring Boot, the Java HttpClient and SDK ways SHALL need
-only Steward, spring-expression and spring-tx, not Spring Boot or Spring's web library.
+only Steward and spring-tx, not Spring Boot or Spring's web library.
 
 Checked by: `EndpointsAutoConfigurationTest`, `EndpointsTest`, `HttpClientCallsTest`, `AnnotatedCallsTest`, `NoWebTest`
 
@@ -992,7 +993,7 @@ Checked by: `EndpointsAutoConfigurationTest`, `EndpointsTest`, `HttpClientCallsT
 - **THEN** the bean the app is given is Steward's, one request is sent, and 1 is spent
 
 #### Scenario: Without Spring's web library
-- **WHEN** an app with only Steward, spring-expression and spring-tx registers its SDK class for an interface marked `@StewardApi("scores-api")` and calls it for PL
+- **WHEN** an app with only Steward and spring-tx registers its SDK class for an interface marked `@Spends("scores-api")` and calls it for PL
 - **THEN** 999 are remaining, the SDK was called once, PL is saved and ELC is due
 
 ### Requirement: Counted once
@@ -1317,27 +1318,11 @@ Checked by: `TypedRulesTest`
 - **WHEN** the registered save throws
 - **THEN** nothing is logged, `fixtures(PL)` stays due, and the call is still counted
 
-### Requirement: Action classes in place of Action.of
-An action class SHALL run and be confirmed `units` times (cost × units), SHALL take a calls list
-(`Calls.of(Squads.class, …)`), "up to" from `@UpTo` and priority from `@Importance`; one implementing `cost()` SHALL
-cost what it returns.
-
-Checked by: `TypedActionsTest`
-
-#### Scenario: Units
-- **WHEN** `@StewardApi("goal-api") @Cost(1) @UpTo record Squads()` is confirmed with `units` 40 and 900 remaining
-- **THEN** the choice reads "up to 40 calls · 850 remaining" (50 kept spare)
-
-#### Scenario: Computed cost
-- **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary
-- **THEN** its estimate is 6 calls
-
 ### Requirement: Written calls keep their values
-A calls list named by writing a call (`endpoints.calls(Api.class, a -> a.eventOdds(null, null, "btts", "betway"))`)
-SHALL give every call it lists the values written (null, 0 and false leave a parameter to @ForEach, @With or
-`forEach`), and `forEach(records)` SHALL fill parameters from each record's fields by name. A call's label SHALL show
-only the values that differ between its calls. `as(Action.class)` SHALL list them under that action's name, priority
-and "up to", each call at its own cost.
+A calls list named by writing a call (`a -> a.eventOdds(null, null, "btts", "betway")`) SHALL give each call the
+values written (null, 0 and false leave a parameter to @ForEach, @With or `forEach`); `forEach(records)` SHALL fill
+parameters from fields by name. A label SHALL show only the values that differ. `as(Squads.class)` SHALL list them
+under that action, each call at its own cost.
 
 Checked by: `WrittenCallsTest`
 
@@ -1370,7 +1355,7 @@ those values and units (default 1), as a number and in words, making no calls an
 Checked by: `ActionPricesTest`, `StewardWebControllerTest`
 
 #### Scenario: From a field
-- **WHEN** `@StewardApi("odds-api") @Cost(1) record ExtraMarkets(@CostEach String markets)` is priced with `markets=btts,totals`
+- **WHEN** `@Spends("odds-api") @Cost(1) record ExtraMarkets(@CostEach String markets)` is priced with `markets=btts,totals`
 - **THEN** it answers 2 and "2 credits"
 
 #### Scenario: Worked out, times units
@@ -1404,3 +1389,58 @@ Checked by: `CallsListOffersTest`, `StewardWebControllerTest`
 #### Scenario: Nothing to count
 - **WHEN** `post-match` (no calls list) is in a plan without units
 - **THEN** a 400 naming "post-match"
+
+### Requirement: One way to declare work
+Work SHALL be declared only as classes implementing `Action`. Steward SHALL give apps no way to make its own description
+of an action (`ActionInfo`): no public constructor or factory; it SHALL hand one out read-only (`Job.action()`,
+`Plan.Item.action()`, `Calls.action()`, `Actions.action(name)`). In Spring Boot, beans of the old record type SHALL no
+longer exist to be read.
+
+Checked by: `ActionInfoTest`, `TypedActionsTest`
+
+#### Scenario: Declared as a class
+- **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements Action`
+- **THEN** `GET /allowances/actions/squads/confirmation?units=40` with 900 remaining answers "up to 40 calls · 850 remaining"
+
+#### Scenario: Read, not made
+- **WHEN** an app reads `new Squads().times(3).action()`
+- **THEN** it gets its API "goal-api", name "squads" and "up to", and `ActionInfo` has no public constructor or `of`
+
+### Requirement: Action classes: units, calls lists and cost
+An action class SHALL run and be confirmed `units` times (cost × units), SHALL take a calls list
+(`Calls.of(Squads.class, …)`), "up to" from `@UpTo`, priority from `@Importance`, step by step from `@StepByStep`, and
+SHALL hold its likely cost while it runs with `@Reserved`; one implementing `cost()` SHALL cost what it returns.
+`steward.likely(job)` and `most(job)` SHALL say what a job of it is likely to cost and the most lately.
+
+Checked by: `TypedActionsTest`, `ActionInfoTest`
+
+#### Scenario: Units
+- **WHEN** `@Spends("goal-api") @Cost(1) @UpTo record Squads()` is confirmed with `units` 40 and 900 remaining
+- **THEN** the choice reads "up to 40 calls · 850 remaining" (50 kept spare)
+
+#### Scenario: Computed cost
+- **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary
+- **THEN** its estimate is 6 calls
+
+#### Scenario: Held while it runs
+- **WHEN** `@Spends("odds-api") @StepByStep @Reserved @UpTo record FollowedGame()` is read
+- **THEN** it spends step by step, up to its units, and holds its likely cost while it runs; one without `@Reserved` holds nothing
+
+#### Scenario: Likely cost of a job
+- **WHEN** `@Spends("scores-api") @Cost(2) record Squads()` has no runs yet and `steward.likely(new Squads().times(3))` is asked
+- **THEN** it answers 6, and `most` 6
+
+### Requirement: One mark for spending an allowance
+`@Spends("goal-api")` SHALL mark an action class (its runs spend that allowance) and an endpoint interface (its calls
+count against it); on a bean method `@Spends(value = "trains-api", cost = 2)` SHALL guard each call. `cost` or
+`priority` given on a type SHALL stop the start, naming the type.
+
+Checked by: `ActionInfoTest`, `SpendsTest`, `AnnotatedCallsTest`
+
+#### Scenario: Three places, one mark
+- **WHEN** `@Spends("goal-api") @Cost(1) record Squads() implements Action`, `@Spends("goal-api") interface GoalEndpoints` and a bean method `@Spends(value = "trains-api", cost = 2)` are used
+- **THEN** a Squads run spends goal-api, GoalEndpoints' calls count against goal-api, and each bean call spends 2 of trains-api
+
+#### Scenario: Cost on a type
+- **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements Action` is declared
+- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost (and @Importance for a priority)"

@@ -35,13 +35,13 @@ public final class Plan {
     }
 
     /** One action in the plan, as added: run it with these units and settings (after the reset, if so). */
-    public record Item(Action action, long units, String settings, boolean afterTheReset) {
+    public record Item(ActionInfo action, long units, String settings, boolean afterTheReset) {
     }
 
     private final Steward steward;
     private final Estimates estimates;
     /** What was added: for a list of calls, its due and total counts, read when it was added. */
-    private record Entry(Action action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
+    private record Entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
     }
 
     private final List<Entry> entries = new ArrayList<>();
@@ -61,7 +61,7 @@ public final class Plan {
     }
 
     /** An action class: its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
-    public Plan add(StewardAction action) {
+    public Plan add(Action action) {
         TypedActions.work(steward, action).forEach(this::add);
         return this;
     }
@@ -93,10 +93,10 @@ public final class Plan {
             if (calls.stream().anyMatch(x -> x.cost() != null)) {
                 // calls with their own costs (12 competitions at 2 credits): counted in the API's units, so the offer
                 // prices each call at its own cost rather than the action's per unit
-                Action a = c.action();
+                ActionInfo a = c.action();
                 long each = a.estimatedCost().total(1);
                 java.util.function.ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
-                return entry(new Action(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.holds()),
+                return entry(new ActionInfo(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.holds()),
                         calls.stream().filter(Calls.Call::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
                         "", afterTheReset, List.copyOf(calls));
             }
@@ -107,7 +107,7 @@ public final class Plan {
         return entry(j.action(), j.count(), j.count(), j.key(), afterTheReset, null);
     }
 
-    private Plan entry(Action action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
+    private Plan entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
         if (resource == null) {
             resource = action.resource();
             steward.recheckIfOld(resource);
@@ -209,7 +209,7 @@ public final class Plan {
                         .map(c -> new Calls.Call(c.label(), c.why(), c.group(), true, null, c.cost())).toList();
                 a = Calls.of(e.action(), () -> calls).answer(steward);
             } else {
-                Action x = e.action();
+                ActionInfo x = e.action();
                 long n = all ? e.all() : e.due();
                 a = new Calls.Answer(x.resource(), x.name(), x.priority(), steward.balance(x.resource()).unit(), (int) n, (int) n,
                         estimates.amount(x, n, e.settings()), x.estimatedCost().total(n), List.of());

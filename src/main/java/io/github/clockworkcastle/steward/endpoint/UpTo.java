@@ -8,7 +8,7 @@ import java.lang.annotation.Target;
 
 /**
  * An action class whose units are a most, not an exact count ("up to 40 calls"): only as many as are due run.
- * The same as {@code Action.ranged()}.
+ * The same as {@code ActionInfo.ranged()}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

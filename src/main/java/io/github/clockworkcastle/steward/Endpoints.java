@@ -17,7 +17,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -118,14 +117,14 @@ public final class Endpoints {
     }
 
     /**
-     * The app's own class for an interface marked {@code @StewardApi("scores-api")}, its allowance read from the mark:
+     * The app's own class for an interface marked {@code @Spends("scores-api")}, its allowance read from the mark:
      * {@code register(ScoresApi.class, new SdkScoresApi(sdk))}. Use what this gives back.
      */
     public <T> T register(Class<T> api, T client) {
-        StewardApi mark = api.getAnnotation(StewardApi.class);
+        Spends mark = TypedActions.spends(api);
         if (mark == null) {
             throw new IllegalArgumentException(api.getSimpleName()
-                    + " isn't marked @StewardApi: mark it, or name its allowance: register(api, client, \"scores-api\")");
+                    + " isn't marked @Spends: mark it, or name its allowance: register(api, client, \"scores-api\")");
         }
         return register(api, client, mark.value());
     }
@@ -241,13 +240,12 @@ public final class Endpoints {
     }
 
     /**
-     * Steward's around a bean the app wrote for an interface marked @StewardApi (Spring Boot), the allowance its
+     * Steward's around a bean the app wrote for an interface marked @Spends (Spring Boot), the allowance its
      * annotation names; any other bean as it is.
      */
     Object wrapCalls(Object bean) {
         for (Class<?> type : bean.getClass().getInterfaces()) {
-            io.github.clockworkcastle.steward.endpoint.StewardApi marked =
-                    type.getAnnotation(io.github.clockworkcastle.steward.endpoint.StewardApi.class);
+            Spends marked = TypedActions.spends(type);
             if (marked != null && !clients.containsKey(type)) {
                 steward.allowance(marked.value());
                 groups.put(type, marked.value());
@@ -323,7 +321,7 @@ public final class Endpoints {
             }
             return cost;
         }
-        return steward.likely(Action.of(e.resource, e.name, Cost.each(1)), 1, "");
+        return steward.likely(ActionInfo.of(e.resource, e.name, Cost.each(1)), 1, "");
     }
 
     /**
@@ -383,7 +381,7 @@ public final class Endpoints {
             noteDirect(e, key, args);
         }
         long cost = cost(e, args);
-        Action action = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
+        ActionInfo action = ActionInfo.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
         java.util.concurrent.atomic.AtomicBoolean guarded = new java.util.concurrent.atomic.AtomicBoolean();
         List<Runnable> saves = new ArrayList<>();
         Object response = steward.run(new Job(action, 1, ""), () -> ScopedValue.where(Declared.COST, cost)

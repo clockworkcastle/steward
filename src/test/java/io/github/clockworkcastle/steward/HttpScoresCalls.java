@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * The docs' Java HttpClient way: the app's own class for a {@code @StewardApi} interface, sending each request
+ * The docs' Java HttpClient way: the app's own class for a {@code @Spends} interface, sending each request
  * through a Java HttpClient (wrapped by Steward, so each request is counted from the API's response). Only fixtures
  * goes over HTTP here; the API is the JDK's own server on 127.0.0.1, so no real API is called.
  */

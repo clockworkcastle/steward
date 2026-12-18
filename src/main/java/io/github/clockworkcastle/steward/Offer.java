@@ -43,7 +43,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         return choices.stream().filter(c -> c.kind() == kind).findFirst().orElse(null);
     }
 
-    static Offer of(Steward steward, Action action, long units, String settings) {
+    static Offer of(Steward steward, ActionInfo action, long units, String settings) {
         String resource = action.resource();
         steward.recheckIfOld(resource);
         synchronized (steward) {
@@ -53,7 +53,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
             List<Choice> choices = new ArrayList<>();
             if (all.fits()) {
                 choices.add(new Choice(Kind.ALL, units, all.cost(), true, all.text(), List.of()));
-            } else if (action.upTo() || action.mode() == Action.Mode.STEP_BY_STEP) {
+            } else if (action.upTo() || action.mode() == ActionInfo.Mode.STEP_BY_STEP) {
                 long fit = mostThatFit(steward, action, units, settings, all.remaining());
                 if (fit > 0) {
                     long cost = steward.planned(action, fit, settings);
@@ -117,7 +117,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     }
 
     /** The most units whose cost fits in what's left (0 if none): costs only grow with units. */
-    private static long mostThatFit(Steward steward, Action action, long units, String settings, long can) {
+    private static long mostThatFit(Steward steward, ActionInfo action, long units, String settings, long can) {
         long low = 0, high = units - 1;
         while (low < high) {
             long mid = (low + high + 1) / 2;
@@ -154,7 +154,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
             if (whole <= budget) {
                 taken.add(i);
                 spent += whole;
-            } else if (i.action().upTo() || i.action().mode() == Action.Mode.STEP_BY_STEP) {
+            } else if (i.action().upTo() || i.action().mode() == ActionInfo.Mode.STEP_BY_STEP) {
                 long units = mostThatFit(steward, i.action(), i.units(), i.settings(), budget);
                 if (units > 0) {
                     taken.add(new Plan.Item(i.action(), units, i.settings(), false));

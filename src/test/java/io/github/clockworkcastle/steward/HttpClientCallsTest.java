@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Endpoints, the Java HttpClient way, without Spring Boot, as the docs show it: a {@code @StewardApi} interface, the
+ * Endpoints, the Java HttpClient way, without Spring Boot, as the docs show it: a {@code @Spends} interface, the
  * app's own class sending through {@code AllowanceHttpClient}, given to {@code endpoints.register(api, client)}.
  */
 class HttpClientCallsTest {

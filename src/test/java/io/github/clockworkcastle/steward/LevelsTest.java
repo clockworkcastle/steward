@@ -57,7 +57,7 @@ class LevelsTest {
 
     @Test
     void anActionAtItsLikelyCost() {
-        Action match = Action.of("goal-api", "followed match", Cost.each(4)).stepByStep();
+        ActionInfo match = ActionInfo.of("goal-api", "followed match", Cost.each(4)).stepByStep();
         assertThat(steward.level(new Job(match, 24, null), Level.Bands.of(10, 5)).each()).isEqualTo(96);
     }
 

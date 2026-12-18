@@ -10,22 +10,21 @@ import org.junit.jupiter.api.Test;
 
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** prices-from-steward: what an action costs from its fields, worded; no calls, nothing held. */
 class ActionPricesTest {
 
-    @StewardApi("scores-api") @Cost(1)
-    record ExtraMarkets(@CostEach String markets) implements StewardAction {
+    @Spends("scores-api") @Cost(1)
+    record ExtraMarkets(@CostEach String markets) implements Action {
     }
 
-    @StewardApi("scores-api")
-    record LiveRefresh(boolean commentary) implements StewardAction {
+    @Spends("scores-api")
+    record LiveRefresh(boolean commentary) implements Action {
         public long cost() { return commentary ? 3 : 2; }
     }
 
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
-    Actions actions = Actions.of(steward, List.of(Action.of("scores-api", "squads", io.github.clockworkcastle.steward.Cost.each(1)).ranged()), List.of(),
+    Actions actions = Actions.of(steward, List.of(ActionInfo.of("scores-api", "squads", io.github.clockworkcastle.steward.Cost.each(1)).ranged()), List.of(),
             List.of(ExtraMarkets.class, LiveRefresh.class));
 
     @Test

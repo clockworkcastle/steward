@@ -10,7 +10,6 @@ import java.util.Map;
 
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /**
  * An app without Spring Boot or Spring's web library, using endpoints the Vendor SDK way, as the docs show it: run by
@@ -21,7 +20,7 @@ public final class NoWebApp {
     private NoWebApp() {
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     public interface Calls {
         @ForEach(Leagues.class)
         @StaleAfter("6h")
@@ -64,7 +63,7 @@ public final class NoWebApp {
         Endpoints endpoints = new Endpoints(steward);
 
         Sdk sdk = new Sdk(store);
-        Calls calls = endpoints.register(Calls.class, sdk);           // the allowance from @StewardApi
+        Calls calls = endpoints.register(Calls.class, sdk);           // the allowance from @Spends
         calls.fixtures("PL");
         long due = steward.plan().add(endpoints.calls(Calls::fixtures)).due().size();
 

@@ -6,7 +6,7 @@ of an action (`ActionInfo`): no public constructor or factory; it SHALL hand one
 `Plan.Item.action()`, `Calls.action()`, `Actions.action(name)`). In Spring Boot, beans of the old record type SHALL no
 longer exist to be read.
 
-Checked by: no test yet
+Checked by: `ActionInfoTest`, `TypedActionsTest`
 
 #### Scenario: Declared as a class
 - **WHEN** an app declares `@Spends("goal-api") @Cost(1) @UpTo record Squads() implements Action`
@@ -18,10 +18,11 @@ Checked by: no test yet
 
 ### Requirement: Action classes: units, calls lists and cost
 An action class SHALL run and be confirmed `units` times (cost × units), SHALL take a calls list
-(`Calls.of(Squads.class, …)`), "up to" from `@UpTo` and priority from `@Importance`; one implementing `cost()` SHALL
-cost what it returns.
+(`Calls.of(Squads.class, …)`), "up to" from `@UpTo`, priority from `@Importance`, step by step from `@StepByStep`, and
+SHALL hold its likely cost while it runs with `@Reserved`; one implementing `cost()` SHALL cost what it returns.
+`steward.likely(job)` and `most(job)` SHALL say what a job of it is likely to cost and the most lately.
 
-Checked by: `TypedActionsTest`
+Checked by: `TypedActionsTest`, `ActionInfoTest`
 
 #### Scenario: Units
 - **WHEN** `@Spends("goal-api") @Cost(1) @UpTo record Squads()` is confirmed with `units` 40 and 900 remaining
@@ -31,12 +32,20 @@ Checked by: `TypedActionsTest`
 - **WHEN** `record LiveRefresh(int games, boolean commentary)` returns `games * (commentary ? 3 : 2)` and is run for 2 games with commentary
 - **THEN** its estimate is 6 calls
 
+#### Scenario: Held while it runs
+- **WHEN** `@Spends("odds-api") @StepByStep @Reserved @UpTo record FollowedGame()` is read
+- **THEN** it spends step by step, up to its units, and holds its likely cost while it runs; one without `@Reserved` holds nothing
+
+#### Scenario: Likely cost of a job
+- **WHEN** `@Spends("scores-api") @Cost(2) record Squads()` has no runs yet and `steward.likely(new Squads().times(3))` is asked
+- **THEN** it answers 6, and `most` 6
+
 ### Requirement: One mark for spending an allowance
 `@Spends("goal-api")` SHALL mark an action class (its runs spend that allowance) and an endpoint interface (its calls
 count against it); on a bean method `@Spends(value = "trains-api", cost = 2)` SHALL guard each call. `cost` or
 `priority` given on a type SHALL stop the start, naming the type.
 
-Checked by: no test yet
+Checked by: `ActionInfoTest`, `SpendsTest`, `AnnotatedCallsTest`
 
 #### Scenario: Three places, one mark
 - **WHEN** `@Spends("goal-api") @Cost(1) record Squads() implements Action`, `@Spends("goal-api") interface GoalEndpoints` and a bean method `@Spends(value = "trains-api", cost = 2)` are used
@@ -44,9 +53,34 @@ Checked by: no test yet
 
 #### Scenario: Cost on a type
 - **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements Action` is declared
-- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost"
+- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost (and @Importance for a priority)"
 
 ## MODIFIED Requirements
+
+### Requirement: Any method guarded
+A Spring bean's method marked `@Spends(value, cost)` (`@Spends("trains-api")` for a cost of 1) SHALL be checked before
+each call, at its own priority if it gives one (refused when the allowance can't take it, and paced) and counted after;
+a call that throws SHALL spend nothing.
+
+Checked by: `SpendsTest`
+
+#### Scenario: Three calls a day
+- **WHEN** a method costing 1 and one costing 2 have been called on an allowance of 3 calls a day
+- **THEN** the next call is refused before it runs: "1 call needed, 0 remaining until it resets"
+
+### Requirement: Reservations
+An action class marked `@Reserved` SHALL hold its likely cost while it runs; other work SHALL NOT be able to spend
+what's held, the run SHALL spend from its hold, and what's left of it SHALL be released when the run ends.
+
+Checked by: `HoldsTest`, `ActionInfoTest`
+
+#### Scenario: Two games, credits for one
+- **WHEN** 100 credits are available, game 1 (reserved, likely 100) is running, and game 2 asks for 100
+- **THEN** game 2 is offered What Fits or Not Now, and game 1 keeps its 100 until it ends
+
+#### Scenario: Released at the end
+- **WHEN** game 1 held 100 and spent 80
+- **THEN** 20 is available again once it ends
 
 ### Requirement: Actions as classes
 A class implementing `Action` SHALL be an action named after its class in kebab case; with `@Spends` and a cost

@@ -15,13 +15,12 @@ import io.github.clockworkcastle.steward.endpoint.ExpectedPages;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.clockworkcastle.steward.endpoint.Pages;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.Values;
 
 /** @Pages expect: the app says how many pages a call should take (a season saved: the newest page only). */
 class ExpectedPagesTest {
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     @Cost(1)
     interface Results {
         @ForEach(Leagues.class)

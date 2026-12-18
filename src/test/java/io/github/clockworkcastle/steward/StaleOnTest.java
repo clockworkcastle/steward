@@ -17,7 +17,6 @@ import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
 import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
 import io.github.clockworkcastle.steward.OnActionsApi.NewSeason;
 import io.github.clockworkcastle.steward.endpoint.StaleOn;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /** typed-actions: endpoints go stale on actions, matched by field name; now fetches; kept over a restart. */
 class StaleOnTest {
@@ -123,12 +122,12 @@ class StaleOnTest {
         assertThat(fetched(OnActionsApi::results, "PL")).isTrue();
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     interface Wrong {
         @StaleOn(OrderShipped.class)
         String fixtures(String league);
 
-        record OrderShipped(long orderId) implements StewardAction {
+        record OrderShipped(long orderId) implements Action {
         }
     }
 

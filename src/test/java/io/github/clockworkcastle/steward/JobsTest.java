@@ -19,11 +19,11 @@ import org.sqlite.SQLiteDataSource;
 class JobsTest {
 
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
-    static final Action FIXTURES = Action.of("scores-api", "fixtures", Cost.each(1));
-    static final Action LIVE_MATCH = Action.of("scores-api", "live match", Cost.each(2));
-    static final Action FEED = Action.of("scores-api", "live feed", Cost.each(3)).stepByStep();
-    static final Action DAILY_SYNC = Action.of("scores-api", "daily sync", Cost.fixed(3));
-    static final Action ODDS = Action.of("odds-api", "odds", Cost.each(1));
+    static final ActionInfo FIXTURES = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
+    static final ActionInfo LIVE_MATCH = ActionInfo.of("scores-api", "live match", Cost.each(2));
+    static final ActionInfo FEED = ActionInfo.of("scores-api", "live feed", Cost.each(3)).stepByStep();
+    static final ActionInfo DAILY_SYNC = ActionInfo.of("scores-api", "daily sync", Cost.fixed(3));
+    static final ActionInfo ODDS = ActionInfo.of("odds-api", "odds", Cost.each(1));
 
     @TempDir
     Path tmp;

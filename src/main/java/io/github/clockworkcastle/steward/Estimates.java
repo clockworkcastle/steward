@@ -19,7 +19,7 @@ final class Estimates {
         this.clock = clock;
     }
 
-    Steward.Estimate estimate(Action action, long units, String settings) {
+    Steward.Estimate estimate(ActionInfo action, long units, String settings) {
         synchronized (steward) {
             Steward.Balance n = steward.balance(action.resource());
             long can = steward.available(action.resource(), action.priority());
@@ -31,7 +31,7 @@ final class Estimates {
     }
 
     /** What work costs, as an estimate words it: "6 calls", "up to 75 calls", "about 132 calls" (learnt). */
-    String amount(Action action, long units, String settings) {
+    String amount(ActionInfo action, long units, String settings) {
         synchronized (steward) {
             String unit = steward.balance(action.resource()).unit();
             long cost = steward.planned(action, units, settings);
@@ -40,7 +40,7 @@ final class Estimates {
     }
 
     /** How many more runs of this action fit in what's available now at its priority (Long.MAX_VALUE: it costs nothing). */
-    long howMany(Action action, long units, String settings) {
+    long howMany(ActionInfo action, long units, String settings) {
         synchronized (steward) {
             long can = steward.available(action.resource(), action.priority());
             long each = steward.planned(action, units, settings);

@@ -11,10 +11,9 @@ import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
 import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.UpTo;
 
-/** typed-actions: an action class run, priced and confirmed like an Action; a free one published counts nothing. */
+/** typed-actions: an action class run, priced and confirmed like an ActionInfo; a free one published counts nothing. */
 class TypedActionsTest {
 
     Steward steward = new Steward(List.of(Fixtures.QUIET_SCORES), new MemoryAllowanceStore());
@@ -50,25 +49,25 @@ class TypedActionsTest {
 
     @Test
     void builtFromText() {
-        StewardAction a = TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL", "game", "5512", "team", "64,65"));
+        Action a = TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL", "game", "5512", "team", "64,65"));
         assertThat(a).isEqualTo(new GameFinished("PL", 5512, List.of(64L, 65L)));
         assertThatThrownBy(() -> TypedActions.build(GameFinished.class, java.util.Map.of("league", "PL")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("game-finished needs game");
     }
 
-    // ---- classes in place of Action.of
+    // ---- classes in place of ActionInfo.of
 
-    @StewardApi("scores-api") @Cost(1) @UpTo
-    record Squads() implements StewardAction {
+    @Spends("scores-api") @Cost(1) @UpTo
+    record Squads() implements Action {
     }
 
-    @StewardApi("scores-api")
-    record Refresh(int games, boolean commentary) implements StewardAction {
+    @Spends("scores-api")
+    record Refresh(int games, boolean commentary) implements Action {
         public long cost() { return games * (commentary ? 3L : 2L); }
     }
 
-    @StewardApi("scores-api") @Cost(1)
-    record Window(@CostEach List<String> markets) implements StewardAction {
+    @Spends("scores-api") @Cost(1)
+    record Window(@CostEach List<String> markets) implements Action {
     }
 
     @Test

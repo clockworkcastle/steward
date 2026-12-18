@@ -5,7 +5,7 @@
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance
   (`@ImportHttpServices`), and Steward knows every call: `@ForEach` (with `after`), `@With`, `@Pages`,
   `@Cost` (else learnt from the headers), `@StaleAfter`, `@Importance`, `@StepByStep`.
-- **Endpoints from any interface**: an interface marked `@StewardApi("scores-api")`, implemented by the app's own
+- **Endpoints from any interface**: an interface marked `@Spends("scores-api")`, implemented by the app's own
   class (calling a vendor SDK, or a wrapped Java HttpClient), has every endpoint feature, read from the same annotations
   as an HTTP interface: any number of parameters. A call through a guard is counted there, once; `@CountFrom` takes
   the API's count from an SDK's response. `stale-after` rules can name a method (`call: ScoresApi.fixtures`).
@@ -21,10 +21,19 @@
   `@CountFrom(UsageShown.class)`); `@Cost(1)` is a number, on a method or the whole interface, times each `@CostEach`
   parameter's items. An app's own class saves with the fetch through `Endpoints.save(…)`. Steward no longer needs
   `spring-expression` at all; `new Endpoints(steward, rules…)` replaces the map of beans.
-- **Actions as classes:** a record implementing `StewardAction`, with `@StewardApi` and `@Cost` when it spends calls;
+- **Actions are classes:** a record implementing `Action`, with `@Spends` and `@Cost` when it spends calls;
   `steward.run(action, work)` for those, `steward.publish(action)` (or a Spring event) for ones that cost nothing.
-  They do all `Action.of(…)` does: `times(units)`, `@UpTo`, `@Importance`, a calls list (`Calls.of(Squads.class, …)`),
-  and a cost from `@CostEach` fields or their own `cost()`. `Action.of(…)` still works.
+  On its own it is work done once; `times(units[, settings])`, `every(frequency).over(span)`, `@UpTo`, `@Importance`,
+  `@StepByStep`, `@Reserved` (holds its likely cost while it runs), a calls list (`Calls.of(Squads.class, …)`), and a
+  cost from `@CostEach` fields or its own `cost()`. `steward.likely(job)` and `most(job)` say what one is likely to
+  cost. This is the only way to declare work: the value record (`Action.of(…)`, `stepByStep()`, `at()`, `ranged()`,
+  `reserved()`) is gone, and what Steward knows about an action is now `ActionInfo`, handed out to read
+  (`job.action()`, `calls.action()`) but not made by apps. `Actions.of(steward, calls[, classes])`; Spring `Action`
+  beans are no longer read.
+- **Names:** what an app writes is named for what it is; only Steward and its Spring plumbing carry its name.
+  `StewardAction` → `Action`; `@StewardApi` → `@Spends`, one mark for "this spends that allowance" on action classes,
+  endpoint interfaces and bean methods (`@Spends(resource = …)` → `@Spends(value = …)`, or `@Spends("trains-api")`).
+  A `cost` or `priority` in `@Spends` on a type stops the start: types take `@Cost` and `@Importance`.
 - **`@StaleOn(GameFinished.class)`:** an endpoint's calls go stale when an action happens, matched by field name (a
   list matches each value); `now = true` fetches them straight away. Kept in the fetch log over a restart.
 - **Estimates count what an action sets off** straight away, so a free action that fetches has a cost.

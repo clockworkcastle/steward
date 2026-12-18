@@ -26,9 +26,9 @@ class ActionsTest {
     static final Instant TEN_AM = Instant.parse("2026-12-04T10:00:00Z");
 
 
-    static final Action REFRESH = Action.of("scores-api", "fixtures", Cost.each(1));
-    static final Action BACKFILL = Action.of("scores-api", "last season", Cost.each(1)).ranged();
-    static final Action FEED = Action.of("scores-api", "live match", Cost.each(3)).stepByStep();
+    static final ActionInfo REFRESH = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
+    static final ActionInfo BACKFILL = ActionInfo.of("scores-api", "last season", Cost.each(1)).ranged();
+    static final ActionInfo FEED = ActionInfo.of("scores-api", "live match", Cost.each(3)).stepByStep();
 
     @TempDir
     Path tmp;
@@ -151,11 +151,11 @@ class ActionsTest {
         Plan.Total tooMuch = steward.plan().add(new Job(BACKFILL, 950, null)).afterTheReset(new Job(BACKFILL, 120, null)).estimate();
         assertThat(tooMuch.text()).isEqualTo("950 calls · 48 short · 120 after the reset");
         assertThat(tooMuch.fits()).isFalse();
-        Action optional = Action.of("scores-api", "prefetch", Cost.each(1)).at(Priority.OPTIONAL);
+        ActionInfo optional = ActionInfo.of("scores-api", "prefetch", Cost.each(1)).at(Priority.OPTIONAL);
         Plan.Total withOptional = steward.plan().add(new Job(REFRESH, 6, null)).add(new Job(optional, 700, null)).estimate();   // optional: 652 at most
         assertThat(withOptional.text()).isEqualTo("706 calls · fits · 196 to spare · 700 of it optional, 652 remaining for optional work");
         assertThat(withOptional.fits()).isFalse();
-        assertThatThrownBy(() -> steward.plan().add(new Job(Action.of("other-api", "x", Cost.fixed(1)), 1, null)))
+        assertThatThrownBy(() -> steward.plan().add(new Job(ActionInfo.of("other-api", "x", Cost.fixed(1)), 1, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -173,7 +173,7 @@ class ActionsTest {
 
     @Test
     void theMostARunHasCostIsKeptBesideTheLikelyCost() {
-        Action match = Action.of("scores-api", "live match", Cost.each(2)).stepByStep();   // 2 per refresh
+        ActionInfo match = ActionInfo.of("scores-api", "live match", Cost.each(2)).stepByStep();   // 2 per refresh
         for (long cost : new long[] {129, 141, 126}) {
             steward.run(new Job(match, 60, "refresh 120 s"), () -> {
                 steward.spent("scores-api", cost);

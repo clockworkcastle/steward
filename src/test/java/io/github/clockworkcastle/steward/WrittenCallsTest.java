@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.Value;
 import io.github.clockworkcastle.steward.endpoint.Values;
 import io.github.clockworkcastle.steward.endpoint.With;
@@ -24,7 +23,7 @@ class WrittenCallsTest {
     record Game(String sport, String event) {
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     interface Odds {
         @ForEach(Games.class)
         @With(param = "markets", value = TwoMarkets.class)
@@ -76,7 +75,7 @@ class WrittenCallsTest {
                 .hasMessageContaining("Write one call of Odds");
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     interface Tables {
         @ForEach(Leagues.class)
         String table(String league);
@@ -106,8 +105,8 @@ class WrittenCallsTest {
         assertThat(steward.plan().add(calls).estimate().cost()).as("1 market").isEqualTo(1);
     }
 
-    @StewardApi("scores-api") @io.github.clockworkcastle.steward.endpoint.Importance(Priority.ESSENTIAL)
-    record BetWindow() implements StewardAction {
+    @Spends("scores-api") @io.github.clockworkcastle.steward.endpoint.Importance(Priority.ESSENTIAL)
+    record BetWindow() implements Action {
     }
 
     @Test

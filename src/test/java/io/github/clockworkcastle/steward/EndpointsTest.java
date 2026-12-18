@@ -291,7 +291,7 @@ class EndpointsTest {
 
     @Test
     void aRunOfOtherWorkIsRefused() {
-        assertThatThrownBy(() -> steward.plan().add(Action.of("scores-api", "fixtures", Cost.each(1)).times(5)).run())
+        assertThatThrownBy(() -> steward.plan().add(ActionInfo.of("scores-api", "fixtures", Cost.each(1)).times(5)).run())
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("endpoint calls only");
     }
 }

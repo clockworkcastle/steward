@@ -16,11 +16,10 @@ import java.util.function.Supplier;
 
 import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 
 /**
- * Action classes ({@link StewardAction}) as Steward reads them: the {@link Action} a costed one is (its @StewardApi,
- * @Cost, @Importance, @StepByStep), its name, its fields by name, and one built from text (the web API). Core: no Spring.
+ * ActionInfo classes ({@link Action}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
+ * @Cost, @Importance, @StepByStep, @Reserved), its name, its fields by name, and one built from text (the web API). Core: no Spring.
  */
 final class TypedActions {
 
@@ -34,31 +33,42 @@ final class TypedActions {
 
     /** Whether it spends calls: it names an allowance. */
     static boolean costed(Class<?> type) {
-        return type.isAnnotationPresent(StewardApi.class);
+        return spends(type) != null;
     }
 
-    /** The Action a costed class is, at its @Cost; IllegalArgumentException for one that costs nothing. */
-    static Action action(Class<?> type) {
+    /** A class's or interface's @Spends (null: none); a method's cost or priority on it stops the start, naming it. */
+    static Spends spends(Class<?> type) {
+        Spends s = type.getAnnotation(Spends.class);
+        if (s != null && (s.cost() != 1 || s.priority().length > 0)) {
+            throw new IllegalStateException(type.getSimpleName() + ": @Spends cost is for methods; use @Cost"
+                    + " (and @Importance for a priority)");
+        }
+        return s;
+    }
+
+    /** The ActionInfo a costed class is, at its @Cost; IllegalArgumentException for one that costs nothing. */
+    static ActionInfo action(Class<?> type) {
         io.github.clockworkcastle.steward.endpoint.Cost cost = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
         return action(type, cost == null ? 1 : cost.value());
     }
 
     /** The same at this cost a run. */
-    static Action action(Class<?> type, long each) {
-        StewardApi api = type.getAnnotation(StewardApi.class);
+    static ActionInfo action(Class<?> type, long each) {
+        Spends api = spends(type);
         if (api == null) {
             throw new IllegalArgumentException(type.getSimpleName()
-                    + " costs nothing (it has no @StewardApi): publish it, or mark it @StewardApi(\"…\") with its @Cost to run it");
+                    + " costs nothing (it has no @Spends): publish it, or mark it @Spends(\"…\") with its @Cost to run it");
         }
-        Action a = Action.of(api.value(), name(type), Cost.each(each));
+        ActionInfo a = ActionInfo.of(api.value(), name(type), Cost.each(each));
         Importance importance = type.getAnnotation(Importance.class);
         a = importance != null ? a.at(importance.value()) : a;
         a = type.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.UpTo.class) ? a.ranged() : a;
+        a = type.isAnnotationPresent(io.github.clockworkcastle.steward.endpoint.Reserved.class) ? a.reserved() : a;
         return type.isAnnotationPresent(StepByStep.class) ? a.stepByStep() : a;
     }
 
     /** One run's cost: @Cost (else 1) times the items of each @CostEach field. */
-    static long cost(StewardAction action) {
+    static long cost(Action action) {
         Class<?> type = action.getClass();
         io.github.clockworkcastle.steward.endpoint.Cost c = type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Cost.class);
         long cost = c == null ? 1 : c.value();
@@ -79,12 +89,12 @@ final class TypedActions {
     }
 
     /** One run of it, its learnt cost kept apart for these settings. */
-    static Job job(StewardAction action, String settings) {
+    static Job job(Action action, String settings) {
         return new Job(action(action.getClass(), action.cost()), 1, settings == null ? "" : settings);
     }
 
     /** Runs it; once it finishes, it has happened. */
-    static <T> Steward.Ran<T> run(Steward steward, StewardAction action, String settings, Supplier<T> work) {
+    static <T> Steward.Ran<T> run(Steward steward, Action action, String settings, Supplier<T> work) {
         Steward.Ran<T> ran = steward.run(job(action, settings), work);
         if (ran.stopped() == null) {
             steward.publish(action);
@@ -93,7 +103,7 @@ final class TypedActions {
     }
 
     /** Its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
-    static List<Work> work(Steward steward, StewardAction action) {
+    static List<Work> work(Steward steward, Action action) {
         List<Work> out = new ArrayList<>();
         if (costed(action.getClass())) {
             out.add(job(action, ""));
@@ -154,7 +164,7 @@ final class TypedActions {
     }
 
     /** A record built from text values by field name (the web API's query): numbers, true/false, names, comma lists. */
-    static StewardAction build(Class<? extends StewardAction> type, Map<String, String> text) {
+    static Action build(Class<? extends Action> type, Map<String, String> text) {
         if (!type.isRecord()) {
             throw new IllegalArgumentException(type.getSimpleName() + " isn't a record, so it can't be built from a request");
         }

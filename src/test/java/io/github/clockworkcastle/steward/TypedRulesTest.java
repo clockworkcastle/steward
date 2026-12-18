@@ -16,13 +16,12 @@ import io.github.clockworkcastle.steward.endpoint.ForEach;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Saver;
 import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StewardApi;
 import io.github.clockworkcastle.steward.endpoint.Values;
 
 /** typed-endpoint-rules: rules name classes, costs are numbers or per item, and the app's own class saves with the fetch. */
 class TypedRulesTest {
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     @Cost(1)                                             // every call, unless it says otherwise
     interface Api {
         @ForEach(Leagues.class)
@@ -107,7 +106,7 @@ class TypedRulesTest {
         public void save(String response, League args) { }
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     interface BadArgs {
         @SaveWith(WrongSaver.class)
         String fixtures(String league);
@@ -118,7 +117,7 @@ class TypedRulesTest {
         public Collection<?> values() { return List.of("PL"); }
     }
 
-    @StewardApi("scores-api")
+    @Spends("scores-api")
     interface Missing {
         @ForEach(Unmakeable.class)
         String fixtures(String league);

@@ -22,7 +22,7 @@ public final class EndpointCalls implements Calls, FetchWork {
     private final Collection<?> items;
     private final int times;
     private final Object[] written;      // a written call's values (null, 0, false: not given): fixed for every call
-    private final Class<? extends StewardAction> as;   // listed as this action (its name, priority, "up to")
+    private final Class<? extends Action> as;   // listed as this action (its name, priority, "up to")
 
     EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times) {
         this(endpoints, e, param, items, times, null, null);
@@ -33,7 +33,7 @@ public final class EndpointCalls implements Calls, FetchWork {
     }
 
     private EndpointCalls(Endpoints endpoints, Endpoint e, String param, Collection<?> items, int times, Object[] written,
-                          Class<? extends StewardAction> as) {
+                          Class<? extends Action> as) {
         this.endpoints = endpoints;
         this.e = e;
         this.param = param;
@@ -47,7 +47,7 @@ public final class EndpointCalls implements Calls, FetchWork {
      * Listed as an action class: its name ("extra-markets"), priority and "up to", each call still at its own cost
      * ({@code endpoints.calls(OddsEndpoints.class, o -> o.eventOdds(null, null, null, "skybet")).forEach(matches).as(ExtraMarkets.class)}).
      */
-    public EndpointCalls as(Class<? extends StewardAction> action) {
+    public EndpointCalls as(Class<? extends Action> action) {
         return new EndpointCalls(endpoints, e, param, items, times, written, action);
     }
 
@@ -76,7 +76,7 @@ public final class EndpointCalls implements Calls, FetchWork {
     }
 
     @Override
-    public Action action() {
+    public ActionInfo action() {
         List<Object[]> all = args();
         Object[] first = all.isEmpty() ? endpoints.withs(e) : all.get(0);
         if (as != null && all.isEmpty()) {
@@ -84,10 +84,10 @@ public final class EndpointCalls implements Calls, FetchWork {
         }
         long cost = endpoints.cost(e, first);
         if (as != null) {                                     // the action's name, priority and "up to"; the call's cost
-            Action named = TypedActions.action(as, cost);
+            ActionInfo named = TypedActions.action(as, cost);
             return all.isEmpty() && endpoints.atMost(e).isPresent() || e.stepByStep ? named.ranged() : named;
         }
-        Action a = Action.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
+        ActionInfo a = ActionInfo.of(e.resource, e.name, Cost.each(cost)).at(e.priority());
         boolean unknown = all.isEmpty() && endpoints.atMost(e).isPresent();
         boolean pagesGuessed = e.pages() && all.stream().anyMatch(x -> !endpoints.pagesLearnt(e, x));
         return unknown || pagesGuessed || e.stepByStep ? a.ranged() : a;
