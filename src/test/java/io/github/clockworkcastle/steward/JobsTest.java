@@ -59,11 +59,11 @@ class JobsTest {
 
     @Test
     void aPlanOfOneJobReadsAsThatJob() {
-        Plan.Total five = steward.plan().add(FIXTURES.times(5)).estimate();
+        Estimate five = steward.plan().add(FIXTURES.times(5)).estimate();
         assertThat(five.text()).isEqualTo("5 calls · 902 remaining · fits 180 times");
         assertThat(five.cost()).isEqualTo(5);
         assertThat(five.remaining()).isEqualTo(902);
-        assertThat(five.fits()).isTrue();
+        assertThat(five.affordable()).isTrue();
         assertThat(five.howMany()).isEqualTo(180);
         assertThat(steward.plan().add(DAILY_SYNC).estimate().text()).as("once").isEqualTo("3 calls · 902 remaining · fits 300 times");
         assertThat(steward.plan().add(FIXTURES.times(500)).estimate().text()).isEqualTo("500 calls · 902 remaining · fits once");
@@ -71,7 +71,7 @@ class JobsTest {
 
     @Test
     void aPlanOfSeveralJobs() {
-        Plan.Total day = steward.plan()
+        Estimate day = steward.plan()
                 .add(FIXTURES.times(5))
                 .add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
                 .estimate();
@@ -90,7 +90,7 @@ class JobsTest {
                 return null;
             });
         }
-        Plan.Total t = steward.plan().add(match).estimate();
+        Estimate t = steward.plan().add(match).estimate();
         assertThat(t.text()).isEqualTo("about 81 calls · 659 remaining · fits 8 times");
         assertThat(t.howMany()).isEqualTo(8);
         assertThat(steward.plan().add(FEED.every(Duration.ofSeconds(60)).over(Duration.ofMinutes(30))).estimate().text())
@@ -99,8 +99,8 @@ class JobsTest {
 
     @Test
     void doesntFit() {
-        Plan.Total t = steward.plan().add(FIXTURES.times(1000)).estimate();
-        assertThat(t.fits()).isFalse();
+        Estimate t = steward.plan().add(FIXTURES.times(1000)).estimate();
+        assertThat(t.affordable()).isFalse();
         assertThat(t.howMany()).isZero();
         assertThat(t.text()).isEqualTo("1000 calls needed, 902 remaining until it resets");
     }

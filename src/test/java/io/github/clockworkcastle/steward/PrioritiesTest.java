@@ -84,13 +84,13 @@ class PrioritiesTest {
     void aCacheRefreshIsAffordableWithPlentyAndAGoodIdeaJustBeforeTheReset() {
         Steward s = at(TEN_AM);
         s.said("scores-api", 900L, null, null);
-        Steward.Affordable now = s.affordable("scores-api", 20, Priority.OPTIONAL);
-        assertThat(now.yes()).isTrue();
+        Estimate now = Steward.at(Priority.OPTIONAL, () -> s.estimate("scores-api", 20));
+        assertThat(now.affordable()).isTrue();
         assertThat(now.useItOrLoseIt()).isFalse();                                   // 14 hours to go
         Steward late = at(Instant.parse("2026-12-04T22:30:00Z"));                    // 1.5 hours to the reset, 900 unused
-        assertThat(late.affordable("scores-api", 20, Priority.OPTIONAL).useItOrLoseIt()).isTrue();
+        assertThat(Steward.at(Priority.OPTIONAL, () -> late.estimate("scores-api", 20)).useItOrLoseIt()).isTrue();
         s.said("scores-api", 310L, null, null);
-        assertThat(s.affordable("scores-api", 20, Priority.OPTIONAL).yes()).isFalse();   // low: serve what's saved
+        assertThat(Steward.at(Priority.OPTIONAL, () -> s.estimate("scores-api", 20)).affordable()).isFalse();   // low: serve what's saved
     }
 
     @Test

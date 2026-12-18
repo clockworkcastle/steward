@@ -105,7 +105,7 @@ class WrittenCallsTest {
         assertThat(steward.plan().add(calls).estimate().cost()).as("1 market").isEqualTo(1);
     }
 
-    @Spends("scores-api") @io.github.clockworkcastle.steward.endpoint.Importance(Priority.ESSENTIAL)
+    @Spends("scores-api") @io.github.clockworkcastle.steward.endpoint.Priority(Priority.ESSENTIAL)
     record BetWindow() implements StewardAction {
     }
 

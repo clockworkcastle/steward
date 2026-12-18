@@ -149,7 +149,7 @@ class EndpointsTest {
     void anEndpointWithoutImportanceRunsAtItsCallersPriority() {
         steward.spent("scores-api", 702);                                    // 200 of 950 left: under the 30% floor
         assertThatThrownBy(() -> Steward.at(Priority.OPTIONAL, () -> api.odds("e1", List.of("h2h", "totals"))))
-                .as("odds has no @Importance: the caller's OPTIONAL, not NORMAL").isInstanceOf(Steward.Refused.class);
+                .as("odds has no @Priority: the caller's OPTIONAL, not NORMAL").isInstanceOf(Steward.Refused.class);
     }
 
     @Test

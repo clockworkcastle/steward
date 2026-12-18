@@ -30,44 +30,44 @@ class CallsListOffersTest {
                 Calls.of(ODDS, () -> IntStream.range(0, 6).mapToObj(i -> new Calls.Call("league " + i, null, null, true, null, 2L)).toList())));
     }
 
-    private static Confirmation.Choice all(Confirmation c) {
-        return c.choices().stream().filter(x -> x.kind().equals("ALL")).findFirst().orElseThrow();
+    private static Estimate.Choice all(Estimate c) {
+        return c.choices().stream().filter(x -> x.kind() == Estimate.Kind.ALL).findFirst().orElseThrow();
     }
 
     @Test
     void noUnitsMeansItsDueCalls() {
-        Confirmation.Choice a = all(actions.confirmationFor(List.of(new Confirmation.Ask("squads", null, null))));
+        Estimate.Choice a = all(actions.estimateFor(List.of(new StewardActions.Ask("squads", null, null))));
         assertThat(a.cost()).isEqualTo(30);
         assertThat(a.text()).startsWith("up to 30 calls");
     }
 
     @Test
     void allMeansEveryCall() {
-        Confirmation.Choice a = all(actions.confirmationFor(List.of(new Confirmation.Ask("squads", null, "all"))));
+        Estimate.Choice a = all(actions.estimateFor(List.of(new StewardActions.Ask("squads", null, "all"))));
         assertThat(a.cost()).isEqualTo(44);
         assertThat(a.text()).startsWith("up to 44 calls");
-        assertThat(all(actions.confirmation("squads", "all")).cost()).as("the action's own offer").isEqualTo(44);
+        assertThat(all(actions.estimate("squads", "all")).cost()).as("the action's own offer").isEqualTo(44);
     }
 
     @Test
     void callsOfTheirOwnCostArePricedEach() {
-        Confirmation.Choice a = all(actions.confirmation("odds", "due"));
+        Estimate.Choice a = all(actions.estimate("odds", "due"));
         assertThat(a.cost()).as("6 at 2 credits, not 6 at the action's 1").isEqualTo(12);
         assertThat(a.text()).startsWith("12 calls");   // (this test allowance counts in calls)
     }
 
     @Test
     void unitsWorkAsBefore() {
-        assertThat(all(actions.confirmationFor(List.of(new Confirmation.Ask("squads", 5L, null)))).cost()).isEqualTo(5);
-        assertThat(all(actions.confirmation(List.of(new Confirmation.Part("post-match", 2)))).cost()).isEqualTo(6);
+        assertThat(all(actions.estimateFor(List.of(new StewardActions.Ask("squads", 5L, null)))).cost()).isEqualTo(5);
+        assertThat(all(actions.estimate(List.of(new Estimate.Part("post-match", 2)))).cost()).isEqualTo(6);
     }
 
     @Test
     void nothingToCountIsRefused() {
-        assertThatThrownBy(() -> actions.confirmationFor(List.of(new Confirmation.Ask("post-match", null, null))))
+        assertThatThrownBy(() -> actions.estimateFor(List.of(new StewardActions.Ask("post-match", null, null))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("post-match");
-        assertThatThrownBy(() -> actions.confirmationFor(List.of(new Confirmation.Ask("squads", 3L, "all"))))
+        assertThatThrownBy(() -> actions.estimateFor(List.of(new StewardActions.Ask("squads", 3L, "all"))))
                 .hasMessageContaining("not both");
-        assertThatThrownBy(() -> actions.confirmation("squads", "some")).hasMessageContaining("\"due\" or \"all\"");
+        assertThatThrownBy(() -> actions.estimate("squads", "some")).hasMessageContaining("\"due\" or \"all\"");
     }
 }

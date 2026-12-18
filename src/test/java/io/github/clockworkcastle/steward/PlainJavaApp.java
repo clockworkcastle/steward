@@ -49,6 +49,6 @@ public final class PlainJavaApp {
         };
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
         StewardActions actions = StewardActions.ofDeclared(steward, List.of(ActionInfo.of("scores-api", "squads", Cost.each(1))), List.of());
-        return actions.confirmation("squads", 12, null).choices().get(0).text();
+        return actions.estimate("squads", 12, null).choices().get(0).text();
     }
 }

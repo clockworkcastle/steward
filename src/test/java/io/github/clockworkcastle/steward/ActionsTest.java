@@ -141,20 +141,20 @@ class ActionsTest {
             saved.recordRun("scores-api", "live match", "every 2 min", cost, TEN_AM);
         }
 
-        Plan.Total day = steward.plan()
+        Estimate day = steward.plan()
                 .add(new Job(REFRESH, 6, null)).add(new Job(REFRESH, 3, null))
                 .add(new Job(FEED, 30, "every 2 min")).add(new Job(FEED, 30, "every 2 min")).add(new Job(FEED, 30, "every 2 min"))
                 .estimate();
         assertThat(day.text()).isEqualTo("249 calls · fits · 653 to spare");
-        assertThat(day.fits()).isTrue();
+        assertThat(day.affordable()).isTrue();
 
-        Plan.Total tooMuch = steward.plan().add(new Job(BACKFILL, 950, null)).afterTheReset(new Job(BACKFILL, 120, null)).estimate();
+        Estimate tooMuch = steward.plan().add(new Job(BACKFILL, 950, null)).afterTheReset(new Job(BACKFILL, 120, null)).estimate();
         assertThat(tooMuch.text()).isEqualTo("950 calls · 48 short · 120 after the reset");
-        assertThat(tooMuch.fits()).isFalse();
+        assertThat(tooMuch.affordable()).isFalse();
         ActionInfo optional = ActionInfo.of("scores-api", "prefetch", Cost.each(1)).at(Priority.OPTIONAL);
-        Plan.Total withOptional = steward.plan().add(new Job(REFRESH, 6, null)).add(new Job(optional, 700, null)).estimate();   // optional: 652 at most
+        Estimate withOptional = steward.plan().add(new Job(REFRESH, 6, null)).add(new Job(optional, 700, null)).estimate();   // optional: 652 at most
         assertThat(withOptional.text()).isEqualTo("706 calls · fits · 196 to spare · 700 of it optional, 652 remaining for optional work");
-        assertThat(withOptional.fits()).isFalse();
+        assertThat(withOptional.affordable()).isFalse();
         assertThatThrownBy(() -> steward.plan().add(new Job(ActionInfo.of("other-api", "x", Cost.fixed(1)), 1, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }

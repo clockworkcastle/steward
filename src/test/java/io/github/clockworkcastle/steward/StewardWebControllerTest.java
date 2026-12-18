@@ -55,7 +55,7 @@ class StewardWebControllerTest {
 
     @Test
     void confirmations() throws Exception {
-        mvc().perform(get("/allowances/actions/squads/confirmation?units=12")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/actions/squads/estimate?units=12")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ask").value(false))
                 .andExpect(jsonPath("$.why").doesNotExist())                    // as the README's Web API example shows it
                 .andExpect(jsonPath("$.choices[0].kind").value("ALL"))
@@ -66,7 +66,7 @@ class StewardWebControllerTest {
                 .andExpect(jsonPath("$.usage.limit").value(1000))
                 .andExpect(jsonPath("$.usage.reserve").value(50))
                 .andExpect(jsonPath("$.usage.remaining").value(900));
-        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
+        mvc().perform(post("/allowances/estimate").contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"action\":\"fixtures\",\"units\":6},{\"action\":\"squads\",\"units\":10}]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ask").value(false));
@@ -75,14 +75,14 @@ class StewardWebControllerTest {
 
     @Test
     void confirmationsFromCallsLists() throws Exception {
-        mvc().perform(get("/allowances/actions/squads/confirmation?calls=all")).andExpect(status().isOk())
+        mvc().perform(get("/allowances/actions/squads/estimate?calls=all")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.choices[0].cost").value(1))
                 .andExpect(jsonPath("$.choices[0].text").value("up to 1 call · 850 remaining"));
-        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
+        mvc().perform(post("/allowances/estimate").contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"action\":\"fixtures\",\"units\":6},{\"action\":\"squads\"}]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.choices[0].cost").value(7));
-        mvc().perform(post("/allowances/confirmation").contentType(MediaType.APPLICATION_JSON)
+        mvc().perform(post("/allowances/estimate").contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"action\":\"highlights\"}]"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("\"highlights\" has no calls list: give its units"));
@@ -97,7 +97,7 @@ class StewardWebControllerTest {
 
     @Test
     void errorsAreProblemDetails() throws Exception {
-        mvc().perform(get("/allowances/actions/nothing/confirmation?units=1")).andExpect(status().isBadRequest())
+        mvc().perform(get("/allowances/actions/nothing/estimate?units=1")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("No action named \"nothing\" is declared"));
         mvc().perform(get("/allowances/nothing")).andExpect(status().isBadRequest());
         mvc().perform(get("/allowances/actions/highlights/calls")).andExpect(status().isNotFound())
@@ -141,9 +141,9 @@ class StewardWebControllerTest {
         StewardWebController web = new StewardWebController(steward, StewardActions.of(steward, List.of(), List.of(),
                 List.of(OnActionsApi.LiveRefresh.class, OnActionsApi.GameFinished.class)));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(web).setControllerAdvice(new StewardWebController.Errors()).build();
-        mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42&league=PL")).andExpect(status().isOk())
+        mvc.perform(get("/allowances/actions/live-refresh/estimate?game=42&league=PL")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.choices[0].text").value("3 calls · fits · 847 to spare"));     // 2 + the stats it sets off
-        mvc.perform(get("/allowances/actions/live-refresh/confirmation?game=42")).andExpect(status().isBadRequest())
+        mvc.perform(get("/allowances/actions/live-refresh/estimate?game=42")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("live-refresh needs league"));
     }
 

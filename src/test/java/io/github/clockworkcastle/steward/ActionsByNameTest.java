@@ -43,12 +43,12 @@ class ActionsByNameTest {
     @Test
     void oneActionThatFitsJustRuns() {
         steward.said("scores-api", 900L, 1000L, null);
-        Confirmation c = actions.confirmation("squads", 12, null);
+        Estimate c = actions.estimate("squads", 12, null);
         assertThat(c.ask()).isFalse();
         assertThat(c.choices()).singleElement().satisfies(choice -> {
-            assertThat(choice.kind()).isEqualTo("ALL");
+            assertThat(choice.kind()).isEqualTo(Estimate.Kind.ALL);
             assertThat(choice.cost()).isEqualTo(12);
-            assertThat(choice.fits()).isTrue();
+            assertThat(choice.affordable()).isTrue();
             assertThat(choice.text()).isEqualTo("up to 12 calls · 850 remaining");
         });
         assertThat(c.usage().remaining()).isEqualTo(900);
@@ -57,36 +57,36 @@ class ActionsByNameTest {
     @Test
     void aPlanThatDoesntFitOffersWhatFitsButNotAll() {
         steward.said("scores-api", 110L, 1000L, null);   // 60 above the 50 spare
-        Confirmation c = actions.confirmation(List.of(new Confirmation.Part("fixtures", 6),
-                new Confirmation.Part("results", 6), new Confirmation.Part("squads", 75)));
+        Estimate c = actions.estimate(List.of(new Estimate.Part("fixtures", 6),
+                new Estimate.Part("results", 6), new Estimate.Part("squads", 75)));
         assertThat(c.ask()).isTrue();
-        assertThat(c.choices()).extracting(Confirmation.Choice::kind).doesNotContain("ALL").contains("WHAT_FITS", "NOT_NOW");
-        Confirmation.Choice fits = c.choices().stream().filter(x -> x.kind().equals("WHAT_FITS")).findFirst().orElseThrow();
+        assertThat(c.choices()).extracting(Estimate.Choice::kind).doesNotContain(Estimate.Kind.ALL).contains(Estimate.Kind.WHAT_FITS, Estimate.Kind.NOT_NOW);
+        Estimate.Choice fits = c.choices().stream().filter(x -> x.kind() == Estimate.Kind.WHAT_FITS).findFirst().orElseThrow();
         assertThat(fits.cost()).isEqualTo(60);
         assertThat(fits.text()).isEqualTo("60 calls · squads 48 of the 75");
-        assertThat(fits.parts()).contains(new Confirmation.Part("squads", 48));
+        assertThat(fits.parts()).contains(new Estimate.Part("squads", 48));
     }
 
     @Test
     void onePlanIsForOneApi() {
-        assertThatThrownBy(() -> actions.confirmation(List.of(new Confirmation.Part("squads", 1), new Confirmation.Part("odds", 1))))
+        assertThatThrownBy(() -> actions.estimate(List.of(new Estimate.Part("squads", 1), new Estimate.Part("odds", 1))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("One plan is for one API: odds is odds-api, not scores-api");
     }
 
     @Test
     void anUnknownActionOrNegativeUnitsAreRefused() {
-        assertThatThrownBy(() -> actions.confirmation("nothing", 1, null)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> actions.estimate("nothing", 1, null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No action named \"nothing\" is declared");
-        assertThatThrownBy(() -> actions.confirmation("squads", -1, null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> actions.confirmation(List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> actions.estimate("squads", -1, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> actions.estimate(List.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void askingSpendsNothing() {
         steward.said("scores-api", 900L, 1000L, null);
-        actions.confirmation("squads", 75, null);
-        actions.confirmation(List.of(new Confirmation.Part("fixtures", 6)));
+        actions.estimate("squads", 75, null);
+        actions.estimate(List.of(new Estimate.Part("fixtures", 6)));
         assertThat(steward.balance("scores-api").remaining()).isEqualTo(900);
     }
 

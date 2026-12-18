@@ -111,8 +111,8 @@ class StewardTest {
     void costLinesAndUsageForAnswers() {
         Steward s = at(TEN_AM);
         s.said("scores-api", 538L, null, null);
-        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 remaining");
-        assertThat(s.estimate("scores-api", 600).fits()).isFalse();
+        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 remaining · fits 40 times");
+        assertThat(s.estimate("scores-api", 600).affordable()).isFalse();
         s.spent("scores-api", 2);
         assertThat(s.usage("scores-api", 2)).isEqualTo(new Steward.Usage(2, 536, Instant.parse("2026-12-05T00:00:00Z")));
     }

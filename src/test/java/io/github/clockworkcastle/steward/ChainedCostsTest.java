@@ -30,7 +30,7 @@ class ChainedCostsTest {
     @Test
     void theConfirmationShowsIt() {
         steward.said("scores-api", 900L, 1000L, null);
-        Confirmation c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
+        Estimate c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).estimate(new LiveRefresh(42, "PL"));
         assertThat(c.choices().get(0).text()).isEqualTo("3 calls · fits · 847 to spare");
     }
 }

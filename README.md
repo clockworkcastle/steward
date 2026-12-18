@@ -31,7 +31,7 @@ Steward doesn't replace a gateway or a rate limiter. It won't:
 - **[Endpoints](#endpoints)** – an API described once, as a Spring HTTP interface: every call known, estimates
   worked out, data refetched only when due.
 - **[Plans](#plans)** – what work will cost before it runs, whether it fits and how many times.
-- **[Confirmation](#confirmation)** – whether to check with the person before costly work, and a smaller job if the
+- **[Asking First](#asking-first)** – whether to check with the person before costly work, and a smaller job if the
   whole won't fit.
 - **[Priorities](#priorities)** – less important work stops first when a limit runs low.
 - **[Balance](#balance)** – what's spent and remaining, in sync with the provider's own count.
@@ -91,7 +91,7 @@ How Steward keeps its count right, and when it can drift, is in [How Calls Are C
 **Names.** What your app implements or injects carries Steward's name, so it can't clash with another library's
 `Action` or `Endpoints` (Java has no import aliases): `Steward`, `StewardAllowance`, `StewardAction`,
 `StewardEndpoints`, `StewardActions`, as Spring's own `JdbcTemplate` and `RestClient` do. What Steward hands back
-(`Plan`, `Job`, `Calls`, `Level`, `Balance`, `Confirmation`, `ActionInfo`) and the annotations (`@Spends`, `@Cost`…)
+(`Plan`, `Job`, `Calls`, `Estimate`, `Level`, `Balance`, `ActionInfo`) and the annotations (`@Spends`, `@Cost`…)
 are named for what they are; so are `Calls` and `ExpectedPages`, which an app may implement but no other library has.
 
 ### Example
@@ -123,13 +123,13 @@ Not yet: Steward isn't on Maven Central. Once it is, this will be all you need:
 <dependency>
   <groupId>io.github.clockworkcastle</groupId>
   <artifactId>steward</artifactId>
-  <version>0.12.0</version>
+  <version>0.13.0</version>
 </dependency>
 ```
 
 ### From Source
 
-1. **Clone** – this repo, and check out the `v0.12.0` tag.
+1. **Clone** – this repo, and check out the `v0.13.0` tag.
 2. **Build** – into your local Maven repository:
 
    ```
@@ -152,7 +152,7 @@ After [installing](#install), tell Steward about each API your app calls, such a
 
 Define each endpoint of the API you're using. Every call your app makes to it goes through Steward, which [stops](#when-a-call-is-refused) any call
 that would go over your [allowance](#allowances) and saves the last of it for [important](#priorities) calls. You can
-then [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [confirm](#confirmation)
+then [estimate](#estimate) how many calls a task will use, see its [breakdown](#breakdown), [ask first](#asking-first)
 with the user before spending, and [run](#plans) only the calls whose data is stale and needs fetching again.
 
 Define them in one of three ways:
@@ -186,7 +186,7 @@ public interface ScoresApi {
 
     @GetExchange("/results/{league}")
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Importance(Priority.OPTIONAL)                      // only while plenty is left
+    @Priority(OPTIONAL)                      // only while plenty is left
     @StaleAfter("forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
 
@@ -222,7 +222,7 @@ public interface ScoresApi {
 | `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
 | `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
 | `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
-| `@Importance(Priority.OPTIONAL)` | Steward | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `@Priority(OPTIONAL)` | Steward | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | Steward | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@PathVariable` | Spring | this parameter fills `{league}` in the path | – |
 | `@RequestBody` | Spring | this parameter is sent as the request's body | – |
@@ -322,7 +322,7 @@ public interface ScoresApi {
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Importance(Priority.OPTIONAL)
+    @Priority(OPTIONAL)
     @StaleAfter("forever")
     Results results(String league, int page);
 
@@ -349,7 +349,7 @@ public interface ScoresApi {
 |---|---|---|
 | `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
 | `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
-| `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
@@ -498,7 +498,7 @@ public interface ScoresApi {
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Importance(Priority.OPTIONAL)
+    @Priority(OPTIONAL)
     @StaleAfter("forever")
     Results results(String league, int page);
 
@@ -527,7 +527,7 @@ public interface ScoresApi {
 | `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
 | `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
 | `@CountFrom(UsageShown.class)` | your class reads the API's remaining count from a response, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
-| `@Importance(Priority.OPTIONAL)` | how important its calls are: the [priority](#priorities) they run at | `Priority.NORMAL` |
+| `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@StaleAfter("6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@StaleOn(GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
@@ -654,7 +654,7 @@ steward:
 
 | In `application.yaml` | What it sets | Required | Default |
 |---|---|---|---|
-| `ask-above` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `ask-above` | [check with the person](#asking-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 | `fetch` (`path`, `stale-after`) | overrides endpoints' [`@StaleAfter`](#when-its-due) by path, without a rebuild; first match wins: a duration or `forever` | no | none: each endpoint's `@StaleAfter` |
 | `headers` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
@@ -701,7 +701,7 @@ class ScoresAllowance implements StewardAllowance {
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
-| `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `askAbove()` | [check with the person](#asking-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
@@ -752,7 +752,7 @@ Steward steward = new Steward(List.of(new ScoresAllowance()), store);
 
 | Method | What it sets | Required | Default |
 |---|---|---|---|
-| `askAbove()` | [check with the person](#confirmation) before work costing more than this share of what's remaining | no | 0.1 (10%) |
+| `askAbove()` | [check with the person](#asking-first) before work costing more than this share of what's remaining | no | 0.1 (10%) |
 | `charges()` | [which responses cost](#which-responses-cost), when its headers don't say: `always`, `not-for-errors`, `not-for-empty`, `only-with-data` | no | `always` |
 | `headers()` | the [usage headers](#usage-headers) its responses say what's remaining in: `x-ratelimit`, `ietf`, `ietf-structured` | no | none: Steward counts |
 | `Headers.remaining(...)` | the API's [own header names](#its-own-header-names) | no | none |
@@ -1421,28 +1421,30 @@ Background work that only needs to run when the calls are there (refreshing data
 can ask whether now is a good time:
 
 ```java
-Steward.Affordable a = steward.affordable("scores-api", 40, Priority.OPTIONAL);
-if (a.yes()) loadLastSeason("PL");                // plenty remaining: go ahead
-if (a.useItOrLoseIt()) refreshSquads();           // lots unused, and the reset is near
+Estimate e = steward.estimate(new LastSeason().times(40));   // a @Priority(OPTIONAL) action
+if (e.affordable()) loadLastSeason("PL");                    // plenty remaining: go ahead
+if (e.useItOrLoseIt()) refreshSquads();                      // lots unused, and the reset is near
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-- **`yes()`** – there's plenty remaining at that priority.
+- **`affordable()`** – there's enough remaining at its priority.
 - **`useItOrLoseIt()`** – lots is unused and the reset is near: it would go to waste anyway.
 
 #### Usage Level
 
 To show a person how heavy their settings are on an allowance ("High Usage"), give Steward what one run costs and your
-own bands, in runs per period. Steward answers the level and a line; the words and colours are yours.
+own bands, in runs per period, to its [estimate](#estimate). Steward answers the level and a line; the words and colours
+are yours.
 
 ```java
-Level l = steward.level("scores-api", 132, Level.Bands.of(10, 5));   // a live match: about 132 calls
+Level l = steward.estimate(new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
+        .level(Level.Bands.of(10, 5));   // a live match: about 132 calls, at a run's likely cost
 l.kind();    // MEDIUM (10 or more a day is LOW, 5 or more MEDIUM, fewer HIGH)
 l.howMany(); // 7
 l.text();    // "about 7 a day at 132 calls each"
 
-steward.level(new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2)), Level.Bands.of(10, 5));   // at a run's likely cost
+steward.estimate("scores-api", 132).level(Level.Bands.of(10, 5));   // the same for a cost you know
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -1524,7 +1526,7 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
 <sub>Example: [Football Scores API](#example)</sub>
 
 - **A ceiling, not a ration** – a person can never use more than the pool can give: what's available inside `as` (and
-  so every check, confirmation, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
+  so every check, estimate, What Fits and breakdown) is the smaller of what's remaining of their limit and what the pool can
   give.
 - **Refusals say which** – "Your share: 50 of 50 calls used today, resets 00:00 UTC", or the pool's usual line.
 - **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
@@ -1633,8 +1635,7 @@ plan.estimate();
 | `afterTheReset` | a [job](#jobs), an action on its own (once), or [calls](#calls) | adds work to do after the allowance starts again |
 | `all` | – | counts every listed call, not only the due ones |
 | `breakdown` | – | reads it piece by piece, and every call, due or not ([Breakdown](#breakdown)) |
-| `confirmation` | – | the choices to put to the person ([Confirmation](#confirmation)) |
-| `estimate` | – | what it costs, whether it fits, and how many times ([Estimate](#estimate)) |
+| `estimate` | – | whether it's affordable, what it costs, how many times it fits, and the choices to put to the person ([Estimate](#estimate), [Asking First](#asking-first)) |
 
 <!-- /code-tabs -->
 
@@ -1663,19 +1664,25 @@ steward.plan().add(new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.
 
 | Method | What it gives |
 |---|---|
-| `afterTheReset()` | what it costs after the reset |
-| `cost()` | what it costs now |
-| `fits()` | whether all of it fits, the next period's part and the optional part too |
-| `howMany()` | how many times it fits in what's remaining (0: it doesn't) |
-| `optional()` | how much of it is optional work |
-| `remaining()` | what's remaining to it now, at its priority |
+| `affordable()` | whether all of it fits now, the next period's part and the optional part too |
 | `text()` | its line: one job's, such as "about 132 calls · 902 remaining · fits 6 times", or several jobs' together, such as "309 calls · fits · 593 to spare" |
+| `cost()` | what it costs now (all-or-nothing work at its most, step-by-step work at its likely cost) |
+| `likely()`, `most()` | what it's likely to cost, and the most lately ([actual cost](#actual-cost)) |
+| `upTo()` | whether its count is a most ("up to") |
+| `howMany()` | how many times it fits in what's remaining (0: it doesn't) |
+| `remaining()` | what's remaining to it now, at its priority |
+| `afterTheReset()`, `optional()` | what it costs after the reset, and how much of it is optional |
+| `ask()`, `why()`, `choices()` | whether to check with the person first, why, and their choices ([Asking First](#asking-first)) |
+| `useItOrLoseIt()` | lots is unused and the reset is near ([Spare Capacity](#spare-capacity)) |
+| `level(bands)` | how heavy one run is ([Usage Level](#usage-level)) |
+| `usage()` | the allowance now |
 
 <!-- /code-tabs -->
 
 - **"About"** – the [actual cost](#actual-cost) of recent runs. **"Up to"** – a ranged action, at its most.
 - **Fits N times** – how many more times it fits in what's remaining at its priority, also `estimate().howMany()`.
-- **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", `fits()` is `false` and `howMany()` 0.
+- **One job** – `steward.estimate(work)` is `steward.plan().add(work).estimate()`; `steward.estimate("scores-api", 12)` for a cost with no action behind it.
+- **Doesn't fit** – it reads "1000 calls needed, 902 remaining until it resets", `affordable()` is `false` and `howMany()` 0.
 
 ##### A Day's Work
 
@@ -1703,8 +1710,7 @@ steward.plan()
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-Every job in a plan must be on the same allowance; read the same plan with [`confirmation()`](#confirmation) to ask
-the person first.
+Every job in a plan must be on the same allowance; the same estimate says whether to [ask the person first](#asking-first).
 
 #### Breakdown
 
@@ -1750,19 +1756,17 @@ Its calls then read "Premier League · results", grouped under Premier League, a
 - **Your own groups** – `CallNames.group(param, value)` names the group a value falls under, such as a team's next
   kick-off ("Playing Sat 20 Dec"); without it, the group is the value's name.
 
-#### Confirmation
+#### Asking First
 
 Before costly work, whether it should be confirmed first, why, and the choices, including something smaller if the
-whole job won't fit. Build the [plan](#plans) as for an estimate, then read it with `confirmation()`:
+whole job won't fit: the same [estimate](#estimate), read for the person.
 
 ```java
-Offer offer = steward.plan()
-        .add(new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
-        .confirmation();
-offer.ask();       // true
-offer.why();       // "about 132 calls is 15% of the 902 remaining"
-offer.choices();   // "about 132 calls · 902 remaining"
-                   // "Not now: starts again at 00:00 UTC"
+Estimate e = steward.estimate(new LiveMatch().every(Duration.ofSeconds(120)).over(Duration.ofHours(2)));
+e.ask();       // true
+e.why();       // "about 132 calls is 15% of the 902 remaining"
+e.choices();   // "about 132 calls · 902 remaining"
+               // "Not now: starts again at 00:00 UTC"
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -1782,15 +1786,15 @@ Otherwise `ask()` is false, and the one choice is all of it. The choices:
   137 calls".
 - **`NOT_NOW`** – always: "Not now: starts again at 00:00 UTC".
 
-Each choice has its `units()` (or several jobs' `items()`) to run. Confirming holds nothing: whatever is picked is
+Each choice has its `units()` (or several jobs' `parts()`) to run, and whether it's `affordable()`. Asking holds nothing: whatever is picked is
 checked again when it runs, so if other work spent the calls meanwhile, the run is refused with its reason.
 
 In a web app, that's two requests: one for the choices, one to run the one picked.
 
 ```java
-@GetMapping("/api/matches/{id}/follow/confirmation")   // the pop-up: why, and the choices
-Offer confirmation(@PathVariable long id) {
-    return steward.plan().add(new LiveMatch().every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2))).confirmation();
+@GetMapping("/api/matches/{id}/follow/estimate")       // the pop-up: why, and the choices
+Estimate estimate(@PathVariable long id) {
+    return steward.estimate(new LiveMatch().every(Duration.ofSeconds(seconds)).over(Duration.ofHours(2)));
 }
 
 @PostMapping("/api/matches/{id}/follow")               // the person chose: run it
@@ -1852,11 +1856,11 @@ what one costs; one that costs nothing needs nothing more.
 @Spends("scores-api") @Cost(1)                                           // 1 per competition
 public record Fixtures() implements StewardAction {}
 
-@Spends("scores-api") @Cost(1) @UpTo                                     // 1 per page, up to that many
-@Importance(Priority.OPTIONAL)
+@Spends("scores-api") @Cost(1) @AtMost                                     // 1 per page, up to that many
+@Priority(OPTIONAL)
 public record LastSeason() implements StewardAction {}
 
-@Spends("scores-api") @Cost(2) @StepByStep @Reserved                     // 2 per refresh: /live, /stats
+@Spends("scores-api") @Cost(2) @StepByStep @Held                     // 2 per refresh: /live, /stats
 public record LiveMatch() implements StewardAction {}
 
 @Spends("scores-api") @Cost(2)
@@ -1873,14 +1877,14 @@ public record GameFinished(String league, long game, List<Long> team) implements
 |---|---|---|---|
 | `@Spends("scores-api")` | which allowance it spends: without it, it costs nothing | for one that spends | costs nothing |
 | `@Cost(2)` | your estimated cost of one; runs then learn the [actual cost](#actual-cost). Or `@CostEach` on a field, or your own `cost()` | no | 1 |
-| `@Importance(Priority.OPTIONAL)` | the [priority](#priorities) it runs at | no | `Priority.NORMAL` |
+| `@Priority(OPTIONAL)` | the [priority](#priorities) it runs at (the level by static import) | no | `NORMAL` |
 | `@StepByStep` | each call checked; it stops when the next won't fit | no | all-or-nothing |
-| `@UpTo` | its units are a most, not an exact count ("up to 40 calls") | no | exact |
-| `@Reserved` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
+| `@AtMost` | its units are a most, not an exact count ("up to 40 calls") | no | exact |
+| `@Held` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
 
 <!-- /code-tabs -->
 
-Its name is the class's in kebab case (`live-refresh`), shown in estimates, confirmations, breakdowns and the
+Its name is the class's in kebab case (`live-refresh`), shown in estimates, breakdowns and the
 [web API](#web-api). On a class, `@Spends` takes only the allowance: a cost there stops the start ("Fixtures: @Spends
 cost is for methods; use @Cost").
 
@@ -1891,15 +1895,15 @@ cost is for methods; use @Cost").
 - **A cost of its own** – one that depends on its fields: `@CostEach` on a field (`@CostEach List<String> markets`),
   or a `cost()` method (`return commentary ? 3 : 2;`).
 - **A calls list** – `Calls.of(LastSeason.class, () -> ...)` lists the calls it would make.
-- **What it's likely to cost** – `steward.likely(new LiveRefresh(42, "PL").times(1, settings))`, and `most(...)` for
-  the highest lately.
+- **What it's likely to cost** – `steward.estimate(new LiveRefresh(42, "PL").times(1, settings)).likely()`, and
+  `most()` for the highest lately.
 
 What Steward knows about an action (its allowance, name, cost of one, priority, "up to") is an `ActionInfo`, which it
 hands out to read (`job.action()`, `calls.action()`); your app declares actions as classes, never as one of these.
 
 You choose what one is: an item, a page, a refresh. Without step by step, an action is all-or-nothing: refused before
 it starts unless its most fits. Either way, say how many times as a [job](#jobs) wherever that work comes up:
-[Plans](#plans), [Confirmation](#confirmation), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
+[Plans](#plans), [Asking First](#asking-first), [Runs](#runs) (which learn the [actual cost](#actual-cost)),
 [Usage Level](#usage-level) and [Calls](#calls). The calls inside are counted either way.
 
 ##### Run Or Publish
@@ -2010,7 +2014,7 @@ Squad squad(@PathVariable long id);
 @GetExchange("/results/{league}")
 @ForEach(Leagues.class)                                               // one call per ticked league
 @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-@Importance(Priority.OPTIONAL)
+@Priority(OPTIONAL)
 Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/odds/{event}")
@@ -2127,7 +2131,7 @@ Only runs that finish are learnt from.
 Work that mustn't stop half way can hold its likely cost while it runs, so other work can't take it:
 
 ```java
-@Spends("scores-api") @Cost(2) @StepByStep @Reserved
+@Spends("scores-api") @Cost(2) @StepByStep @Held
 public record LiveMatch() implements StewardAction {}
 
 steward.run(match, () -> followMatch(id));   // holds about 132 calls; what's unspent is released at the end
@@ -2159,7 +2163,7 @@ public interface ScoresApi {
     @GetExchange("/results/{league}")
     @ForEach(Leagues.class)
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Importance(Priority.OPTIONAL)                                        // only while plenty is left
+    @Priority(OPTIONAL)                                        // only while plenty is left
     @StaleAfter("forever")                                                // last season never changes
     @SaveWith(ResultSaver.class)
     Results results(@PathVariable String league, @RequestParam int page);
@@ -2443,23 +2447,26 @@ A Spring Boot web app (Spring MVC) gets it with nothing to write. It's served un
 | `GET /allowances` | Every allowance's [balance](#balance) |
 | `GET /allowances/{resource}` | One allowance's balance |
 | `GET /allowances/{resource}/level?each=&low=&medium=` | How heavy a run costing `each` is: None, Low, Medium or High, how many a period covers and how many more fit now (`left`) |
-| `GET /allowances/actions/{action}/confirmation?units=&settings=` | Whether to ask before one action runs, and the choices |
-| `GET /allowances/actions/{class}/confirmation?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
-| `GET /allowances/actions/{action}/confirmation?calls=due` | The same, priced from the action's own [calls list](#calls): the due calls, each at its own cost (`calls=all`: every call, as from fresh) |
-| `POST /allowances/confirmation` | The same for several actions as one [plan](#plans), from `[{action, units}]`; a part with no units (`{action}`, or `{action, calls: "all"}`) is priced from its calls list |
+| `GET /allowances/actions/{action}/estimate?units=&settings=` | Whether to ask before one action runs, and the choices |
+| `GET /allowances/actions/{class}/estimate?{fields}` | The same for an [action class](#actions), such as `live-refresh?game=42&league=PL`, with what it sets off |
+| `GET /allowances/actions/{action}/estimate?calls=due` | The same, priced from the action's own [calls list](#calls): the due calls, each at its own cost (`calls=all`: every call, as from fresh) |
+| `POST /allowances/estimate` | The same for several actions as one [plan](#plans), from `[{action, units}]`; a part with no units (`{action}`, or `{action, calls: "all"}`) is priced from its calls list |
 | `GET /allowances/actions/{action}/calls` | The calls an action would make, from its [`Calls`](#calls) bean |
 | `GET /allowances/actions/{action}/price?units=&{fields}` | What an action costs, worded ("2 credits"): an [action class](#actions) from its fields, such as `extra-markets?markets=btts,totals`; no calls |
 
 Actions are found by name: action classes in your app's packages by their kebab-case name, and your `Calls` beans, so each needs its own name; two with one name stop the start. A missing field is a 400 naming it. An unknown action or API answers 400, and an action with no `Calls` bean 404, as a Problem Detail.
 
-Asking before 12 squads with 900 remaining and 50 kept spare (`usage` shortened here):
+An estimate for 12 squads with 900 remaining and 50 kept spare (shortened here: it has every field the Java `Estimate` has):
 
 ```json
 {
+  "affordable": true,
+  "cost": 12,
+  "text": "up to 12 calls · 850 remaining · fits 70 times",
   "ask": false,
   "why": null,
   "choices": [
-    { "kind": "ALL", "units": 12, "cost": 12, "fits": true, "text": "up to 12 calls · 850 remaining", "parts": [] }
+    { "kind": "ALL", "units": 12, "cost": 12, "affordable": true, "text": "up to 12 calls · 850 remaining", "parts": [] }
   ],
   "usage": { "resource": "scores-api", "limit": 1000, "remaining": 900, "reserve": 50 }
 }
@@ -2501,7 +2508,7 @@ its answers with whatever web server your app uses:
 
 ```java
 StewardActions actions = StewardActions.of(steward, List.of(squadsCalls), List.of(Fixtures.class, Squads.class));
-Confirmation c = actions.confirmation("squads", 75, null);   // ask first? c.ask(), c.why(), c.choices()
+Estimate e = actions.estimate("squads", 75, null);   // affordable? ask first? e.ask(), e.why(), e.choices()
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2510,8 +2517,8 @@ Confirmation c = actions.confirmation("squads", 75, null);   // ask first? c.ask
 
 | Method | Answers |
 |---|---|
-| `confirmation(action, units, settings)` | Whether to ask before one action runs; `settings` is what its learnt cost depends on, or `null` |
-| `confirmation(parts)` | The same for several actions as one plan, all on one API |
+| `estimate(action, units, settings)` | The estimate for one action; `settings` is what its learnt cost depends on, or `null` |
+| `estimate(parts)` | The same for several actions as one plan, all on one API |
 | `calls(action)` | The calls the action would make |
 | `action(name)` | The declared action |
 

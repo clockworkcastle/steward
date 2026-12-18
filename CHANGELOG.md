@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (unreleased)
+
+- **One estimate.** `steward.estimate(work)` (an action, `action.times(n)`, `action.every(..).over(..)`, a calls list),
+  `steward.estimate(resource, cost)` and `plan.estimate()` all answer one `Estimate`: `affordable()`, `cost()`,
+  `likely()`, `most()`, `upTo()`, `remaining()`, `howMany()`, `text()`, `ask()` / `why()` / `choices()`,
+  `useItOrLoseIt()`, `afterTheReset()`, `optional()`, `usage()` and `level(bands)`. The numbers and words are unchanged.
+- **Removed, with what replaces each:** `plan.confirmation()` and `Offer` → `plan.estimate()` (its `ask()`, `why()`,
+  `choices()`); `Plan.Total` → `Estimate`; the old `Steward.Estimate` → `Estimate`; `steward.affordable(r, cost, p)`
+  and `Steward.Affordable` → `Steward.at(p, () -> steward.estimate(r, cost))` (`affordable()`, `useItOrLoseIt()`);
+  `steward.level(work, bands)` and `level(resource, each, bands)` → `steward.estimate(...).level(bands)`;
+  `steward.likely(job)` / `most(job)` → `steward.estimate(job).likely()` / `most()`; `Confirmation` →
+  `Estimate` (`Confirmation.Part` → `Estimate.Part`, `Confirmation.Ask` → `StewardActions.Ask`);
+  `StewardActions.confirmation(...)` / `confirmationFor(...)` → `estimate(...)` / `estimateFor(...)`.
+- **`fits` is `affordable`**, in `Estimate`, each choice, and the web API's JSON.
+- **The web API says estimate:** `GET {base}/actions/{action}/estimate` and `POST {base}/estimate` (were
+  `.../confirmation`), answering the `Estimate` shape.
+- **Renamed annotations:** `@Importance(Priority.OPTIONAL)` → `@Priority(OPTIONAL)` (the level by static import: the
+  enum is also `Priority`); `@UpTo` → `@AtMost`; `@Reserved` → `@Held` (`ActionInfo.holds()` → `held()`).
+- **`PublicApiTest`** lists Steward's public API (`src/test/resources/public-api.txt`), so it only grows on purpose.
+
 ## 0.12.0 (18 December 2026)
 
 - **Endpoints:** describe an API once, as a Spring HTTP service interface in a group named like its allowance

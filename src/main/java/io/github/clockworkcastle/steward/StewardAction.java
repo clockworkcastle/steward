@@ -25,7 +25,7 @@ public non-sealed interface StewardAction extends Work {
         return TypedActions.cost(this);
     }
 
-    /** This many runs (up to that many with {@code @UpTo}): {@code steward.run(new Squads().times(40), work)}. */
+    /** This many runs (up to that many with {@code @AtMost}): {@code steward.run(new Squads().times(40), work)}. */
     default Job times(long units) {
         return times(units, "");
     }

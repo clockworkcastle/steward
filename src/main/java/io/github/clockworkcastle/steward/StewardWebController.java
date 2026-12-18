@@ -22,7 +22,7 @@ import org.springframework.web.context.request.WebRequest;
 
 /**
  * Steward's web API (Spring Boot), under {@code steward.web.base-path} (default {@code /allowances}): balances, usage level,
- * confirmations and calls lists, for an app's pages. Reads and plans only: nothing here calls an API, spends or holds.
+ * estimates and calls lists, for an app's pages. Reads and plans only: nothing here calls an API, spends or holds.
  * Off with {@code steward.web.enabled: false}; an app wanting its own format turns it off and calls {@link StewardActions}.
  */
 @RestController
@@ -49,28 +49,28 @@ public class StewardWebController {
     }
 
     /** An action and units (declared, or a class run that many times), or an action class from its fields as query parameters. */
-    @GetMapping("/actions/{action}/confirmation")
-    public Confirmation confirmation(@PathVariable String action, @RequestParam(required = false) Long units,
-                                     @RequestParam(required = false) String settings,
-                                     @RequestParam(required = false) String calls,
-                                     WebRequest request) {
+    @GetMapping("/actions/{action}/estimate")
+    public Estimate estimate(@PathVariable String action, @RequestParam(required = false) Long units,
+                             @RequestParam(required = false) String settings,
+                             @RequestParam(required = false) String calls,
+                             WebRequest request) {
         if (calls != null) {                                // its own calls list (calls=due or calls=all), each at its cost
             if (units != null) {
                 throw new IllegalArgumentException(action + ": give its units or its calls, not both");
             }
-            return actions.confirmation(action, calls);
+            return actions.estimate(action, calls);
         }
         if (units == null && actions.isClass(action)) {     // its fields as query parameters (game=42&league=PL)
             Map<String, String> fields = new HashMap<>();
             request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
             fields.remove("units");
             fields.remove("settings");
-            return actions.confirmation(action, fields);
+            return actions.estimate(action, fields);
         }
         if (units == null) {
             throw new IllegalArgumentException(action + " needs units");
         }
-        return actions.confirmation(action, units, settings);
+        return actions.estimate(action, units, settings);
     }
 
     /** What an action costs, worded: an action class from its fields as query parameters, times units (default 1). */
@@ -83,8 +83,8 @@ public class StewardWebController {
         return actions.price(action, units, fields);
     }
 
-    @PostMapping("/confirmation")
-    public Confirmation confirmation(@RequestBody List<Confirmation.Ask> parts) { return actions.confirmationFor(parts); }
+    @PostMapping("/estimate")
+    public Estimate estimate(@RequestBody List<StewardActions.Ask> parts) { return actions.estimateFor(parts); }
 
     @GetMapping("/actions/{action}/calls")
     public Calls.Answer calls(@PathVariable String action) { return actions.calls(action); }

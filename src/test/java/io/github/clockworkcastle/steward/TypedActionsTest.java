@@ -11,7 +11,7 @@ import io.github.clockworkcastle.steward.OnActionsApi.GameFinished;
 import io.github.clockworkcastle.steward.OnActionsApi.LiveRefresh;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
-import io.github.clockworkcastle.steward.endpoint.UpTo;
+import io.github.clockworkcastle.steward.endpoint.AtMost;
 
 /** typed-actions: an action class run, priced and confirmed like an ActionInfo; a free one published counts nothing. */
 class TypedActionsTest {
@@ -35,7 +35,7 @@ class TypedActionsTest {
     void itsPlanIsPricedAtItsCost() {
         steward.said("scores-api", 900L, 1000L, null);
         assertThat(steward.plan().add(new LiveRefresh(42, "PL")).estimate().cost()).isEqualTo(2);
-        Confirmation c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).confirmation(new LiveRefresh(42, "PL"));
+        Estimate c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).estimate(new LiveRefresh(42, "PL"));
         assertThat(c.choices().get(0).text()).isEqualTo("2 calls · 850 remaining");
     }
 
@@ -57,7 +57,7 @@ class TypedActionsTest {
 
     // ---- classes in place of ActionInfo.of
 
-    @Spends("scores-api") @Cost(1) @UpTo
+    @Spends("scores-api") @Cost(1) @AtMost
     record Squads() implements StewardAction {
     }
 
@@ -74,7 +74,7 @@ class TypedActionsTest {
     void aClassRunsAndIsConfirmedUnitsTimes() {
         steward.said("scores-api", 900L, 1000L, null);
         StewardActions actions = StewardActions.of(steward, List.of(), List.of(), List.of(Squads.class));
-        assertThat(actions.confirmation("squads", 40, null).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
+        assertThat(actions.estimate("squads", 40, null).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
         assertThat(steward.run(new Squads().times(3), () -> "ok").finished()).isTrue();
     }
 

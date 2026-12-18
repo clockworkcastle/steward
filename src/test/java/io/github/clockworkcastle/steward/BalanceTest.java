@@ -48,7 +48,7 @@ class BalanceTest {
     void aCostLineSaysRemaining() {
         Steward s = steward(Fixtures.QUIET_SCORES);
         s.spent("scores-api", 462);                       // 538 remaining, 488 to spend above the reserve
-        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 remaining");
+        assertThat(s.estimate("scores-api", 12).text()).isEqualTo("12 calls · 488 remaining · fits 40 times");
     }
 
     @Test

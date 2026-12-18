@@ -17,7 +17,6 @@ import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
 import io.github.clockworkcastle.steward.endpoint.Describe;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
-import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.LastPage;
 import io.github.clockworkcastle.steward.endpoint.Pages;
 import io.github.clockworkcastle.steward.endpoint.Remaining;
@@ -51,7 +50,7 @@ final class Endpoint {
     final String name;               // "ScoresApi.fixtures"
     final String path;               // "/fixtures/{league}"
     final String[] params;
-    final Priority priority;         // @Importance (null: the caller's)
+    final Priority priority;         // @Priority (null: the caller's)
     final boolean stepByStep;
     final String after;
     final Long fixedCost;            // @Cost on the method, else on the interface (null: learnt)
@@ -83,7 +82,8 @@ final class Endpoint {
         for (int i = 0; i < ps.length; i++) {
             params[i] = paramName(ps[i]);
         }
-        Importance importance = method.getAnnotation(Importance.class);
+        io.github.clockworkcastle.steward.endpoint.Priority importance =
+                method.getAnnotation(io.github.clockworkcastle.steward.endpoint.Priority.class);
         this.priority = importance != null ? importance.value() : null;
         this.stepByStep = method.isAnnotationPresent(StepByStep.class);
         for (With w : method.getAnnotationsByType(With.class)) {
@@ -146,7 +146,7 @@ final class Endpoint {
         return false;
     }
 
-    /** The priority its calls run at: its @Importance, else the caller's (Steward.at), else NORMAL. */
+    /** The priority its calls run at: its @Priority, else the caller's (Steward.at), else NORMAL. */
     Priority priority() {
         return priority != null ? priority : Steward.priority();
     }

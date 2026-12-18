@@ -6,13 +6,13 @@ import java.util.function.ToLongFunction;
 
 /**
  * The work an app is about to do, job by job, read before it runs: what it costs and how many more times it fits
- * ({@link #estimate}), or the choices to put to the person ({@link #confirmation}).
+ * and the choices to put to the person, in one {@link Estimate}.
  * <pre>
  * steward.plan()
  *        .add(FIXTURES.times(5))
  *        .add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2)))
  *        .afterTheReset(BACKFILL.times(40))
- *        .estimate();          // "125 calls · fits · 777 to spare · 40 after the reset"
+ *        .estimate().text();   // "125 calls · fits · 777 to spare · 40 after the reset"
  * </pre>
  * All-or-nothing actions count at their most, step-by-step ones at their likely cost (learnt once there are runs);
  * optional actions must also fit what optional work may spend; jobs after the reset count against the next period.
@@ -27,7 +27,7 @@ public final class Plan {
      * @param available what can be spent now at the plan's priority (the same as remaining())
      * @param howMany   how many times the plan fits in that (0: it doesn't; Long.MAX_VALUE: it costs nothing)
      */
-    public record Total(long cost, long available, boolean fits, long afterTheReset, long optional, long howMany, String text) {
+    record Total(long cost, long available, boolean fits, long afterTheReset, long optional, long howMany, String text) {
 
         /** What can be spent now at the plan's priority, as Balance says remaining. */
         public long remaining() {
@@ -97,7 +97,7 @@ public final class Plan {
                 ActionInfo a = c.action();
                 long each = a.estimatedCost().total(1);
                 ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
-                return entry(new ActionInfo(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.holds()),
+                return entry(new ActionInfo(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.held()),
                         calls.stream().filter(Calls.Call::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
                         "", afterTheReset, List.copyOf(calls));
             }
@@ -135,7 +135,7 @@ public final class Plan {
         if (other != null) {
             throw new IllegalStateException("run() makes endpoint calls only; " + other + " isn't one (run it with steward.run)");
         }
-        Total t = estimate();
+        Total t = sum();
         boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(FetchWork::stepByStep);
         if (!t.fits() && !cut) {
             return new Steward.Ran<>(0, 0, "Not run: " + t.text());
@@ -170,24 +170,43 @@ public final class Plan {
         return entries.stream().map(e -> new Item(e.action(), all ? e.all() : e.due(), e.settings(), e.afterTheReset())).toList();
     }
 
-    /** Whether to ask the person before running the plan, why, and their choices (Offer). It holds nothing. */
-    public Offer confirmation() {
+    /**
+     * Whether the plan is affordable now, what it costs (against what's remaining less the reserve, and the next period
+     * for work after the reset), how many more times it fits, its line, and whether to ask the person and their choices.
+     * A plan of one job reads as that job: "6 calls · 902 remaining", "up to 75 calls · …", "about 81 calls · 707
+     * remaining · fits 8 times", "1000 calls needed, 902 remaining until it resets". Spends nothing; holds nothing.
+     */
+    public Estimate estimate() {
         Item one = one();
-        return one != null ? Offer.of(steward, one.action(), one.units(), one.settings()) : Offer.of(steward, this, resource());
+        String resource = resource();
+        synchronized (steward) {
+            Total t = sum();
+            Offer o = one != null ? Offer.of(steward, one.action(), one.units(), one.settings()) : Offer.of(steward, this, resource);
+            long likely = 0, most = 0;
+            boolean upTo = false;
+            for (Item i : items()) {
+                if (!i.afterTheReset()) {
+                    likely += steward.likely(i.action(), i.units(), i.settings());
+                    most += steward.most(i.action(), i.units(), i.settings());
+                    upTo |= i.action().upTo() || i.action().mode() == ActionInfo.Mode.STEP_BY_STEP;
+                }
+            }
+            List<Estimate.Choice> choices = o.choices().stream().map(c -> new Estimate.Choice(c.kind(), c.units(), c.cost(),
+                    c.fits(), c.text(), c.items().stream().map(i -> new Estimate.Part(i.action().name(), i.units())).toList())).toList();
+            return new Estimate(t.fits(), t.cost(), upTo, likely, most, t.available(), t.howMany(), t.text(), o.ask(), o.why(),
+                    choices, t.fits() && estimates.useItOrLoseIt(resource), t.afterTheReset(), t.optional(),
+                    steward.balance(resource), steward.levelBasis(resource, one != null ? likely : t.cost()));
+        }
     }
 
-    /**
-     * What the plan costs against what's remaining now less the reserve (and the next period, for jobs after the
-     * reset), whether it fits and how many times. A plan of one job reads as that job: "6 calls · 902 remaining",
-     * "up to 75 calls · …", "about 81 calls · 707 remaining · fits 8 times", "1000 calls needed, 902 remaining until it resets".
-     */
-    public Total estimate() {
+    /** What estimate() reads its numbers from: the plan of one job as that job, else every piece added up. */
+    Total sum() {
         Item one = one();
         if (one == null) {
             return total();
         }
         synchronized (steward) {
-            Steward.Estimate e = estimates.estimate(one.action(), one.units(), one.settings());
+            Estimates.Fit e = estimates.estimate(one.action(), one.units(), one.settings());
             long howMany = e.fits() ? estimates.howMany(one.action(), one.units(), one.settings()) : 0;
             String text = e.text() + (!e.fits() || howMany == Long.MAX_VALUE ? "" : howMany == 1 ? " · fits once" : " · fits " + howMany + " times");
             return new Total(e.cost(), e.remaining(), e.fits(), 0, one.action().priority() == Priority.OPTIONAL ? e.cost() : 0,

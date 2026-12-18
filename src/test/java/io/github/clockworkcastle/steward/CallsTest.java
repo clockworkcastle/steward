@@ -89,16 +89,16 @@ class CallsTest {
         assertThat(s.plan().add(fixtures(true, true, false)).estimate().text()).isEqualTo("2 calls · 902 remaining · fits 451 times");
         assertThat(s.plan().add(fixtures(true, true, false)).all().estimate().text()).isEqualTo("3 calls · 902 remaining · fits 300 times");
         assertThat(s.plan().add(FIXTURES.times(5)).all().estimate().text()).as("a job: the same").isEqualTo("5 calls · 902 remaining · fits 180 times");
-        Plan.Total none = s.plan().add(fixtures(false, false)).estimate();
+        Estimate none = s.plan().add(fixtures(false, false)).estimate();
         assertThat(none.cost()).isZero();
-        assertThat(none.fits()).isTrue();
+        assertThat(none.affordable()).isTrue();
     }
 
     @Test
     void callsAreRunAndConfirmedAsTheirDueCount() {
         Steward s = scores902();
         Calls two = fixtures(true, false, true);
-        assertThat(s.plan().add(two).confirmation().choices().get(0).cost()).isEqualTo(2);
+        assertThat(s.plan().add(two).estimate().choices().get(0).cost()).isEqualTo(2);
         assertThat(s.run(two, () -> "ran").result()).isEqualTo("ran");
         assertThat(two.job()).isEqualTo(FIXTURES.times(2));
     }

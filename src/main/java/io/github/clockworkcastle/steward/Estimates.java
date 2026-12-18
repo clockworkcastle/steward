@@ -9,6 +9,11 @@ import java.time.Duration;
  */
 final class Estimates {
 
+    /** Whether work costing this fits now at its priority, what can be spent, and its line (the core of an Estimate). */
+    record Fit(boolean fits, long cost, long remaining, String text) {
+    }
+
+
     private final Steward steward;
     private final Learnt learnt;
     private final Clock clock;
@@ -19,14 +24,14 @@ final class Estimates {
         this.clock = clock;
     }
 
-    Steward.Estimate estimate(ActionInfo action, long units, String settings) {
+    Fit estimate(ActionInfo action, long units, String settings) {
         synchronized (steward) {
             Steward.Balance n = steward.balance(action.resource());
             long can = steward.available(action.resource(), action.priority());
             long cost = steward.planned(action, units, settings);
             String amount = amount(action, units, settings);
             boolean fits = cost <= can;
-            return new Steward.Estimate(fits, cost, can, line(amount, fits, can));
+            return new Fit(fits, cost, can, line(amount, fits, can));
         }
     }
 
@@ -48,27 +53,23 @@ final class Estimates {
         }
     }
 
-    Steward.Estimate estimate(String resource, long cost) {
+    Fit estimate(String resource, long cost) {
         synchronized (steward) {
             Steward.Balance n = steward.balance(resource);
             long can = steward.available(resource, Steward.priority());
             boolean fits = cost <= can;
-            return new Steward.Estimate(fits, cost, can, line(Units.of(cost, n.unit()), fits, can));
+            return new Fit(fits, cost, can, line(Units.of(cost, n.unit()), fits, can));
         }
     }
 
-    Steward.Affordable affordable(String resource, long cost, Priority priority) {
+    /** Lots unused (half or more) and the reset within a tenth of the period: spend it or lose it. */
+    boolean useItOrLoseIt(String resource) {
         synchronized (steward) {
             Steward.Balance n = steward.balance(resource);
-            long can = steward.available(resource, priority);
             StewardAllowance a = steward.allowance(resource);
             boolean near = n.resetsAt() != null
                     && Duration.between(clock.instant(), n.resetsAt()).compareTo(a.period().length().dividedBy(10)) <= 0;
-            boolean plenty = n.remaining() >= n.limit() / 2;
-            if (cost > can) {
-                return new Steward.Affordable(false, Units.of(cost, n.unit()) + " needed, " + can + " remaining at this priority", false);
-            }
-            return new Steward.Affordable(true, Units.of(cost, n.unit()) + " · " + can + " remaining", near && plenty);
+            return near && n.remaining() >= n.limit() / 2;
         }
     }
 

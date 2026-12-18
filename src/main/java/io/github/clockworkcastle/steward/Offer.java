@@ -8,30 +8,19 @@ import java.util.List;
 
 /**
  * Before work that costs: whether to ask the person first, why, and their choices, each with its cost and whether it
- * fits. Made by a plan's confirmation(). Drawing the question is the app's job; an offer
+ * fits: the pop-up's part of an Estimate (Plan makes both). Drawing the question is the app's job; an offer
  * holds nothing, so the chosen work is checked again when it runs.
- * <pre>
- * Offer offer = steward.plan().add(LIVE_MATCH.every(Duration.ofSeconds(120)).over(Duration.ofHours(2))).confirmation();
- * offer.ask();       // true
- * offer.why();       // "about 132 calls is 15% of the 902 left"
- * offer.choices();   // "about 132 calls · 902 left", "Not now: starts again at 00:00 UTC"
- * </pre>
  * It asks when the work doesn't fit at its priority, when it would cross a priority's line (spend the reserve, or take
  * what's left below where optional work stops), or when it costs more than the allowance's askAbove() share of what's
  * left. Otherwise ask() is false and the one choice is all of it.
  */
-public record Offer(boolean ask, String why, List<Choice> choices) {
-
-    /** All of it; what fits (an "up to" or step-by-step action); only the important parts (a plan); not now. */
-    public enum Kind {
-        ALL, WHAT_FITS, IMPORTANT_ONLY, NOT_NOW
-    }
+record Offer(boolean ask, String why, List<Choice> choices) {
 
     /**
      * One choice: how many units (an action's) or which items (a plan's) to run, what that costs, whether it fits now,
      * and its line, number first.
      */
-    public record Choice(Kind kind, long units, long cost, boolean fits, String text, List<Plan.Item> items) {
+    record Choice(Estimate.Kind kind, long units, long cost, boolean fits, String text, List<Plan.Item> items) {
     }
 
     public Offer {
@@ -39,7 +28,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
     }
 
     /** The choice of this kind, or null if it isn't offered. */
-    public Choice choice(Kind kind) {
+    Choice choice(Estimate.Kind kind) {
         return choices.stream().filter(c -> c.kind() == kind).findFirst().orElse(null);
     }
 
@@ -48,16 +37,16 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         steward.recheckIfOld(resource);
         synchronized (steward) {
             Steward.Balance n = steward.balance(resource);
-            Steward.Estimate all = steward.estimates.estimate(action, units, settings);
+            Estimates.Fit all = steward.estimates.estimate(action, units, settings);
             String amount = prefix(all.text()) + Units.of(all.cost(), n.unit());
             List<Choice> choices = new ArrayList<>();
             if (all.fits()) {
-                choices.add(new Choice(Kind.ALL, units, all.cost(), true, all.text(), List.of()));
+                choices.add(new Choice(Estimate.Kind.ALL, units, all.cost(), true, all.text(), List.of()));
             } else if (action.upTo() || action.mode() == ActionInfo.Mode.STEP_BY_STEP) {
                 long fit = mostThatFit(steward, action, units, settings, all.remaining());
                 if (fit > 0) {
                     long cost = steward.planned(action, fit, settings);
-                    choices.add(new Choice(Kind.WHAT_FITS, fit, cost, true,
+                    choices.add(new Choice(Estimate.Kind.WHAT_FITS, fit, cost, true,
                             fit + " of the " + units + " · " + Units.of(cost, n.unit()), List.of()));
                 }
             }
@@ -74,11 +63,11 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
             Plan.Total total = plan.total();
             List<Choice> choices = new ArrayList<>();
             if (total.fits()) {
-                choices.add(new Choice(Kind.ALL, 0, total.cost(), true, total.text(), plan.items()));
+                choices.add(new Choice(Estimate.Kind.ALL, 0, total.cost(), true, total.text(), plan.items()));
             } else if (total.optional() > 0 && total.cost() - total.optional() <= total.available()) {
                 long cost = total.cost() - total.optional();
                 List<Plan.Item> important = plan.items().stream().filter(i -> i.action().priority() != Priority.OPTIONAL).toList();
-                choices.add(new Choice(Kind.IMPORTANT_ONLY, 0, cost, true,
+                choices.add(new Choice(Estimate.Kind.IMPORTANT_ONLY, 0, cost, true,
                         "Only the important parts: " + Units.of(cost, n.unit()), important));
             }
             if (!total.fits()) {
@@ -166,7 +155,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         if (taken.isEmpty()) {
             return null;
         }
-        return new Choice(Kind.WHAT_FITS, 0, spent, true,
+        return new Choice(Estimate.Kind.WHAT_FITS, 0, spent, true,
                 Units.of(spent, n.unit()) + (cut.isEmpty() ? "" : " · " + String.join(", ", cut)), taken);
     }
 
@@ -175,7 +164,7 @@ public record Offer(boolean ask, String why, List<Choice> choices) {
         Instant reset = n.resetsAt();
         String when = reset == null ? null
                 : DateTimeFormatter.ofPattern(period == StewardAllowance.Period.DAY ? "HH:mm" : "d MMM HH:mm").withZone(ZoneOffset.UTC).format(reset) + " UTC";
-        return new Choice(Kind.NOT_NOW, 0, 0, true, when == null ? "Not now" : "Not now: starts again at " + when, List.of());
+        return new Choice(Estimate.Kind.NOT_NOW, 0, 0, true, when == null ? "Not now" : "Not now: starts again at " + when, List.of());
     }
 
     /** "about " or "up to " from an estimate's line, or nothing. */

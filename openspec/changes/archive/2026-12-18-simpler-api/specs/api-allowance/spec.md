@@ -14,11 +14,11 @@ Checked by: `EstimateTest`
 
 #### Scenario: Likely and most
 - **WHEN** a live refresh's last runs cost 2, 3 and 3 calls under "every 2 min"
-- **THEN** its estimate's `likely()` is 3 and `most()` 3, the numbers `likely(job)` and `most(job)` gave
+- **THEN** its estimate's `likely()` and `most()` are what Steward has learnt for those settings, `most()` 3
 
 #### Scenario: Not affordable
-- **WHEN** `new Backfill().times(1000)` is estimated with 902 to spend
-- **THEN** `affordable()` is false, `howMany()` 0, and `choices()` offer What Fits and Not Now
+- **WHEN** `@AtMost record Backfill()` (1 call each) is estimated for 1000 with 950 to spend
+- **THEN** `affordable()` is false, `howMany()` 0, `upTo()` true, and `choices()` offer What Fits and Not Now
 
 ### Requirement: The public API is listed
 Steward's public types and their public methods SHALL be listed in a test, which SHALL fail when one is added or
@@ -39,8 +39,8 @@ whether planned work is affordable, in one `Estimate`, for the pop-up that start
 Checked by: `StewardTest`, `EstimateTest`
 
 #### Scenario: A pop-up's cost line
-- **WHEN** an action would need 12 calls and 488 are left
-- **THEN** the estimate reads "12 calls · 488 remaining"
+- **WHEN** `steward.estimate("scores-api", 12)` is asked with 488 left
+- **THEN** it reads "12 calls · 488 remaining · fits 40 times"
 
 ### Requirement: Affordable now
 An estimate SHALL say whether work is affordable at its priority (`affordable()`), and that it's a good time

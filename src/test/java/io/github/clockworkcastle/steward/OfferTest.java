@@ -40,13 +40,13 @@ class OfferTest {
         return s;
     }
 
-    static List<String> texts(Offer offer) {
-        return offer.choices().stream().map(Offer.Choice::text).toList();
+    static List<String> texts(Estimate offer) {
+        return offer.choices().stream().map(Estimate.Choice::text).toList();
     }
 
     @Test
     void smallWorkJustRuns() {
-        Offer offer = steward.plan().add(new Job(FIXTURES, 5, null)).confirmation();
+        Estimate offer = steward.plan().add(new Job(FIXTURES, 5, null)).estimate();
 
         assertThat(offer.ask()).isFalse();
         assertThat(offer.why()).isNull();
@@ -55,12 +55,12 @@ class OfferTest {
 
     @Test
     void bigWorkAsks() {
-        Offer offer = steward.plan().add(new Job(LIVE_MATCH, 60, SETTINGS)).confirmation();
+        Estimate offer = steward.plan().add(new Job(LIVE_MATCH, 60, SETTINGS)).estimate();
 
         assertThat(offer.ask()).isTrue();
         assertThat(offer.why()).isEqualTo("about 132 calls is 15% of the 902 remaining");
         assertThat(texts(offer)).containsExactly("about 132 calls · 902 remaining", "Not now: starts again at 00:00 UTC");
-        assertThat(offer.choice(Offer.Kind.ALL).units()).isEqualTo(60);
+        assertThat(offer.choice(Estimate.Kind.ALL).units()).isEqualTo(60);
     }
 
     @Test
@@ -73,7 +73,7 @@ class OfferTest {
             public double askAbove() { return 0; }
         });
 
-        Offer offer = asking.plan().add(new Job(FIXTURES, 5, null)).confirmation();
+        Estimate offer = asking.plan().add(new Job(FIXTURES, 5, null)).estimate();
 
         assertThat(offer.ask()).isTrue();
         assertThat(offer.why()).isEqualTo("5 calls is 1% of the 902 remaining");
@@ -84,26 +84,26 @@ class OfferTest {
     void whatFits() {
         steward.said("scores-api", 320L, 1000L, null);              // 20 left for optional work
 
-        Offer offer = steward.plan().add(new Job(LAST_SEASON, 40, null)).confirmation();
+        Estimate offer = steward.plan().add(new Job(LAST_SEASON, 40, null)).estimate();
 
         assertThat(offer.ask()).isTrue();
         assertThat(offer.why()).isEqualTo("up to 40 calls needed, 20 remaining for optional work");
         assertThat(texts(offer)).containsExactly("20 of the 40 · 20 calls", "Not now: starts again at 00:00 UTC");
-        assertThat(offer.choice(Offer.Kind.ALL)).isNull();
-        assertThat(offer.choice(Offer.Kind.WHAT_FITS).units()).isEqualTo(20);
+        assertThat(offer.choice(Estimate.Kind.ALL)).isNull();
+        assertThat(offer.choice(Estimate.Kind.WHAT_FITS).units()).isEqualTo(20);
     }
 
     @Test
     void onlyTheImportantPartsOfAPlan() {
         steward.said("scores-api", 320L, 1000L, null);
 
-        Offer offer = steward.plan()
+        Estimate offer = steward.plan()
                 .add(new Job(FIXTURES, 5, null)).add(new Job(LIVE_MATCH, 60, SETTINGS)).add(new Job(LAST_SEASON, 40, null))
-                .confirmation();
+                .estimate();
 
         assertThat(offer.ask()).isTrue();
         assertThat(texts(offer)).containsExactly("Only the important parts: 137 calls", "Not now: starts again at 00:00 UTC");
-        assertThat(offer.choice(Offer.Kind.IMPORTANT_ONLY).items()).extracting(i -> i.action().name())
+        assertThat(offer.choice(Estimate.Kind.IMPORTANT_ONLY).parts()).extracting(Estimate.Part::action)
                 .containsExactly("fixtures", "live match");
     }
 
@@ -111,24 +111,24 @@ class OfferTest {
     void asMuchOfAPlanAsFitsCuttingDownThePartThatCanBe() {
         // 902 left for normal work: 600 for the fixtures, then as many of the 500 squads as the 302 left allow
         ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged();
-        Offer offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null)).add(new Job(squads, 500, null)).confirmation();
+        Estimate offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null)).add(new Job(squads, 500, null)).estimate();
 
         assertThat(offer.ask()).isTrue();
         assertThat(texts(offer)).containsExactly("902 calls · squads 302 of the 500", "Not now: starts again at 00:00 UTC");
-        assertThat(offer.choice(Offer.Kind.WHAT_FITS).items()).extracting(i -> i.action().name() + " " + i.units())
+        assertThat(offer.choice(Estimate.Kind.WHAT_FITS).parts()).extracting(i -> i.action() + " " + i.units())
                 .containsExactly("fixtures 600", "squads 302");
-        assertThat(offer.choice(Offer.Kind.ALL)).isNull();
+        assertThat(offer.choice(Estimate.Kind.ALL)).isNull();
     }
 
     @Test
     void whatFitsLeavesOutAnAllOrNothingPartAndKeepsOptionalWorkAboveItsLine() {
         // 902 for normal work, 652 down to where optional work stops (300 left): 600 fixtures; the whole match (all or
         // nothing, 400) doesn't fit, so it's left out; last season (optional) gets the 52 above the optional line
-        Offer offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null))
-                .add(new Job(WHOLE_MATCH, 200, null)).add(new Job(LAST_SEASON, 100, null)).confirmation();
+        Estimate offer = steward.plan().add(new Job(ActionInfo.of("scores-api", "fixtures", Cost.each(1)), 600, null))
+                .add(new Job(WHOLE_MATCH, 200, null)).add(new Job(LAST_SEASON, 100, null)).estimate();
 
-        Offer.Choice fits = offer.choice(Offer.Kind.WHAT_FITS);
-        assertThat(fits.items()).extracting(i -> i.action().name() + " " + i.units()).containsExactly("fixtures 600", "last season 52");
+        Estimate.Choice fits = offer.choice(Estimate.Kind.WHAT_FITS);
+        assertThat(fits.parts()).extracting(i -> i.action() + " " + i.units()).containsExactly("fixtures 600", "last season 52");
         assertThat(fits.cost()).isEqualTo(652);
         assertThat(fits.text()).isEqualTo("652 calls · last season 52 of the 100");
     }
@@ -136,19 +136,19 @@ class OfferTest {
     @Test
     void nothingFitsMeansNoWhatFits() {
         steward.said("scores-api", 50L, 1000L, null);   // only the 50 kept spare
-        Offer offer = steward.plan().add(new Job(FIXTURES, 5, null)).confirmation();
-        assertThat(offer.choice(Offer.Kind.WHAT_FITS)).isNull();
+        Estimate offer = steward.plan().add(new Job(FIXTURES, 5, null)).estimate();
+        assertThat(offer.choice(Estimate.Kind.WHAT_FITS)).isNull();
         assertThat(texts(offer)).containsExactly("Not now: starts again at 00:00 UTC");
     }
 
     @Test
     void anOfferHoldsNothing() {
-        Offer offer = steward.plan().add(new Job(WHOLE_MATCH, 66, null)).confirmation();           // 132 calls: fits
-        assertThat(offer.choice(Offer.Kind.ALL).fits()).isTrue();
+        Estimate offer = steward.plan().add(new Job(WHOLE_MATCH, 66, null)).estimate();           // 132 calls: fits
+        assertThat(offer.choice(Estimate.Kind.ALL).affordable()).isTrue();
 
         steward.said("scores-api", 150L, 1000L, null);               // other work spent: 100 left for normal work
 
-        assertThatThrownBy(() -> steward.run(new Job(WHOLE_MATCH, offer.choice(Offer.Kind.ALL).units(), null), () -> "followed"))
+        assertThatThrownBy(() -> steward.run(new Job(WHOLE_MATCH, offer.choice(Estimate.Kind.ALL).units(), null), () -> "followed"))
                 .isInstanceOf(Steward.Refused.class)
                 .hasMessageStartingWith("132 calls needed, 100 remaining");
     }

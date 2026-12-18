@@ -20,7 +20,7 @@ class ActionInfoTest {
     record Squads() implements StewardAction {}
 
     @Spends("odds-api") @io.github.clockworkcastle.steward.endpoint.StepByStep
-    @io.github.clockworkcastle.steward.endpoint.Reserved @io.github.clockworkcastle.steward.endpoint.UpTo
+    @io.github.clockworkcastle.steward.endpoint.Held @io.github.clockworkcastle.steward.endpoint.AtMost
     record FollowedGame() implements StewardAction {}
 
     @Spends(value = "scores-api", cost = 2)
@@ -34,7 +34,7 @@ class ActionInfoTest {
         assertThat(Arrays.stream(ActionInfo.class.getDeclaredMethods())
                 .filter(m -> made.contains(m.getName()) && Modifier.isPublic(m.getModifiers())))
                 .as("its makers are Steward's own").isEmpty();
-        assertThat(List.of("resource", "name", "estimatedCost", "mode", "priority", "upTo", "holds", "job"))
+        assertThat(List.of("resource", "name", "estimatedCost", "mode", "priority", "upTo", "held", "job"))
                 .allSatisfy(n -> assertThat(Modifier.isPublic(ActionInfo.class.getMethod(n).getModifiers())).isTrue());
     }
 
@@ -53,15 +53,15 @@ class ActionInfoTest {
     void aClassSaysHowItSpends() {
         ActionInfo game = new FollowedGame().job().action();
         assertThat(game.mode()).isEqualTo(ActionInfo.Mode.STEP_BY_STEP);
-        assertThat(game.holds()).as("@Reserved: holds its likely cost while it runs").isTrue();
+        assertThat(game.held()).as("@Held: holds its likely cost while it runs").isTrue();
         assertThat(game.upTo()).isTrue();
-        assertThat(new Squads().job().action().holds()).isFalse();
+        assertThat(new Squads().job().action().held()).isFalse();
     }
 
     @Test
     void aCostOnATypesSpendsStopsTheStart() {
         assertThatThrownBy(() -> new Priced().job()).isInstanceOf(IllegalStateException.class)
-                .hasMessage("Priced: @Spends cost is for methods; use @Cost (and @Importance for a priority)");
+                .hasMessage("Priced: @Spends cost is for methods; use @Cost (and @Priority for a priority)");
     }
 
     @Test
@@ -72,7 +72,7 @@ class ActionInfoTest {
             public Period period() { return Period.DAY; }
         };
         Steward steward = new Steward(List.of(scores), new MemoryAllowanceStore());
-        assertThat(steward.likely(new Squads().times(3))).isEqualTo(6);
-        assertThat(steward.most(new Squads().times(3))).isEqualTo(6);
+        assertThat(steward.estimate(new Squads().times(3)).likely()).isEqualTo(6);
+        assertThat(steward.estimate(new Squads().times(3)).most()).isEqualTo(6);
     }
 }

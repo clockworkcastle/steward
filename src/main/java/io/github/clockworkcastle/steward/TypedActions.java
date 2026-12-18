@@ -14,17 +14,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import io.github.clockworkcastle.steward.endpoint.Importance;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import java.util.Collections;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import java.lang.reflect.Method;
-import io.github.clockworkcastle.steward.endpoint.Reserved;
-import io.github.clockworkcastle.steward.endpoint.UpTo;
+import io.github.clockworkcastle.steward.endpoint.Held;
+import io.github.clockworkcastle.steward.endpoint.AtMost;
 
 /**
  * ActionInfo classes ({@link StewardAction}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
- * @Cost, @Importance, @StepByStep, @Reserved), its name, its fields by name, and one built from text (the web API). Core: no Spring.
+ * @Cost, @Priority, @StepByStep, @Held), its name, its fields by name, and one built from text (the web API). Core: no Spring.
  */
 final class TypedActions {
 
@@ -46,7 +45,7 @@ final class TypedActions {
         Spends s = type.getAnnotation(Spends.class);
         if (s != null && (s.cost() != 1 || s.priority().length > 0)) {
             throw new IllegalStateException(type.getSimpleName() + ": @Spends cost is for methods; use @Cost"
-                    + " (and @Importance for a priority)");
+                    + " (and @Priority for a priority)");
         }
         return s;
     }
@@ -65,10 +64,11 @@ final class TypedActions {
                     + " costs nothing (it has no @Spends): publish it, or mark it @Spends(\"…\") with its @Cost to run it");
         }
         ActionInfo a = ActionInfo.of(api.value(), name(type), Cost.each(each));
-        Importance importance = type.getAnnotation(Importance.class);
+        io.github.clockworkcastle.steward.endpoint.Priority importance =
+                type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Priority.class);
         a = importance != null ? a.at(importance.value()) : a;
-        a = type.isAnnotationPresent(UpTo.class) ? a.ranged() : a;
-        a = type.isAnnotationPresent(Reserved.class) ? a.reserved() : a;
+        a = type.isAnnotationPresent(AtMost.class) ? a.ranged() : a;
+        a = type.isAnnotationPresent(Held.class) ? a.holding() : a;
         return type.isAnnotationPresent(StepByStep.class) ? a.stepByStep() : a;
     }
 

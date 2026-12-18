@@ -22,18 +22,16 @@ final class Levels {
 
     /** How many runs costing {@code each} the period's allowance covers (inside Steward.as: the person's limit). */
     Level level(String resource, long each, Level.Bands bands) {
+        return Level.of(basis(resource, each), bands);
+    }
+
+    /** What a level for a run costing {@code each} is worked out from, now. */
+    Level.Basis basis(String resource, long each) {
         StewardAllowance a = steward.allowance(resource);
         boolean person = Steward.user() != null && Shares.limited(a);
         long allowance = person ? a.perUser().limit() : steward.balance(resource).limit();
         StewardAllowance.Period period = person ? a.perUser().period() : a.period();
-        if (each <= 0) {
-            return new Level(Level.Kind.NONE, Long.MAX_VALUE, 0, "costs nothing", Long.MAX_VALUE);
-        }
-        long times = allowance / each;
-        Level.Kind kind = times >= bands.lowAtLeast() ? Level.Kind.LOW : times >= bands.mediumAtLeast() ? Level.Kind.MEDIUM
-                : Level.Kind.HIGH;
-        return new Level(kind, times, each, "about " + times + (period == StewardAllowance.Period.DAY ? " a day" : " a month")
-                + " at " + Units.of(each, a.unit()) + " each", Math.max(0, steward.available(resource, Priority.NORMAL)) / each);
+        return new Level.Basis(each, allowance, period, a.unit(), steward.available(resource, Priority.NORMAL));
     }
 
     /** When the period started, from its reset. */

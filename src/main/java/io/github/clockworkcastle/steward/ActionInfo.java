@@ -61,7 +61,7 @@ public final class ActionInfo implements Work {
      * A run holds its likely cost while it runs (Steward.run): other work can't spend what it's counting on, it spends
      * from its hold, and what's left of the hold is released when it ends. For work that must not stop half way.
      */
-    ActionInfo reserved() {
+    ActionInfo holding() {
         return new ActionInfo(resource, name, estimatedCost, mode, priority, upTo, true);
     }
 
@@ -100,7 +100,7 @@ public final class ActionInfo implements Work {
     public boolean upTo() { return upTo; }
 
     /** A run holds its likely cost while it runs. */
-    public boolean holds() { return holds; }
+    public boolean held() { return holds; }
 
     @Override
     public boolean equals(Object o) {

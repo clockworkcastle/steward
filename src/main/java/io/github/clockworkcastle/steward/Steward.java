@@ -47,10 +47,6 @@ public class Steward {
     }
 
     /** Whether a planned action fits, and its cost line, e.g. "12 calls · 488 remaining". */
-    public record Estimate(boolean fits, long cost, long remaining, String text) {
-
-    }
-
     /** What a run of an action spent, and why it stopped early (null: it finished). */
     public record Ran<T>(T result, long spent, String stopped) {
 
@@ -82,9 +78,6 @@ public class Steward {
     }
 
     /** Whether optional work is worth doing now, why, and whether it's a good time to (lots unused, the reset near). */
-    public record Affordable(boolean yes, String why, boolean useItOrLoseIt) {
-    }
-
     private static final ScopedValue<Priority> PRIORITY = ScopedValue.newInstance();
     private static final ScopedValue<Run> RUN = ScopedValue.newInstance();
     private static final ScopedValue<String> USER = ScopedValue.newInstance();
@@ -325,7 +318,7 @@ public class Steward {
         if (action.mode() == ActionInfo.Mode.ALL_OR_NOTHING) {
             check(action.resource(), action.estimatedCost().total(units), action.priority());
         }
-        if (action.holds()) {
+        if (action.held()) {
             holds.hold(run, action.resource(), likely(action, units, settings), run.spent()::get);   // released below
         }
         try {
@@ -346,26 +339,13 @@ public class Steward {
         }
     }
 
-    /**
-     * What a job is likely to cost: the average of its last 10 runs under its settings once there are 3, else declared
-     * ({@code steward.likely(new LiveRefresh(true).times(1, "every 2 min"))}).
-     */
-    public long likely(Job job) {
-        return likely(job.action(), job.count(), job.key());
-    }
-
-    /** The most a job has cost lately (the highest of its last 10 runs once there are 3, else declared): "does a busy one fit?" */
-    public long most(Job job) {
-        return most(job.action(), job.count(), job.key());
-    }
-
-    /** What a run is likely to cost (likely(job), from its parts). */
+    /** What a run is likely to cost: the average of its last 10 runs under these settings once there are 3, else declared. */
     synchronized long likely(ActionInfo action, long units, String settings) {
         allowance(action.resource());
         return learnt.likely(action, units, settings);
     }
 
-    /** The most a run has cost lately (most(job), from its parts). */
+    /** The most a run has cost lately: the highest of its last 10 once there are 3, else declared. */
     synchronized long most(ActionInfo action, long units, String settings) {
         allowance(action.resource());
         return learnt.most(action, units, settings);
@@ -375,14 +355,13 @@ public class Steward {
      * How heavy work costing {@code each} is on this allowance: how many runs a period covers, against the app's bands
      * (inside Steward.as on a pooled allowance with a per-user limit: the person's limit).
      */
-    public synchronized Level level(String resource, long each, Level.Bands bands) {
-        return levels.level(resource, each, bands);
+    /** What a level for a run costing {@code each} is worked out from, now (an Estimate's perRun). */
+    synchronized Level.Basis levelBasis(String resource, long each) {
+        return levels.basis(resource, each);
     }
 
-    /** The same for a job's run, at its likely cost. */
-    public synchronized Level level(Work job, Level.Bands bands) {
-        Job j = job.job();
-        return levels.level(j.action().resource(), likely(j.action(), j.count(), j.key()), bands);
+    synchronized Level level(String resource, long each, Level.Bands bands) {
+        return levels.level(resource, each, bands);
     }
 
     /** At the rate spent so far this period: when it would run out (null: it lasts, or too early to tell). */
@@ -493,19 +472,23 @@ public class Steward {
         return estimates.usage(resource, spent);
     }
 
-    /** Whether an action costing this fits now at the current priority, and its cost line (number first). */
-    public Estimate estimate(String resource, long cost) {
-        recheckIfOld(resource);
-        return estimates.estimate(resource, cost);
+    /**
+     * Whether work is affordable now, what it costs, how many more fit, its line, and the choices to put to the person:
+     * one Estimate, for an action, {@code action.times(n)}, {@code action.every(..).over(..)} or a calls list. Spends nothing.
+     */
+    public Estimate estimate(Work work) {
+        return plan().add(work).estimate();
     }
 
-    /**
-     * Whether optional work (e.g. refreshing a cache) is worth doing now: yes while the allowance can take it at this
-     * priority; and a hint to do it now when lots is unused and the reset is near (it would be lost anyway).
-     */
-    public Affordable affordable(String resource, long cost, Priority priority) {
+    /** The same for an action class (with what it sets off straight away). */
+    public Estimate estimate(StewardAction action) {
+        return plan().add(action).estimate();
+    }
+
+    /** The same for a cost with no action behind it, at the current priority (Steward.at). */
+    public Estimate estimate(String resource, long cost) {
         recheckIfOld(resource);
-        return estimates.affordable(resource, cost, priority);
+        return plan().add(new Job(ActionInfo.of(resource, "work", Cost.each(1)).at(priority()), cost, "")).estimate();
     }
 
     StewardAllowance allowance(String resource) {

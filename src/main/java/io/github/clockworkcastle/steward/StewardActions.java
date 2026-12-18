@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
- * An app's declared actions and their calls lists, by name, and what a page asks about them: a confirmation for one
- * action, a confirmation for several as one plan, and an action's calls. Plain Java; Steward's web API (Spring Boot) and
+ * An app's declared actions and their calls lists, by name, and what a page asks about them: an estimate for one
+ * action, an estimate for several as one plan, and an action's calls. Plain Java; Steward's web API (Spring Boot) and
  * Actuator endpoint answer from it. Asking spends and holds nothing: the work is checked again when it runs.
  */
 public final class StewardActions {
@@ -78,22 +78,29 @@ public final class StewardActions {
         return classes.containsKey(name);
     }
 
+    /**
+     * A part of a plan as asked for: an action and either its units, or its own calls list priced call by call
+     * ({@code calls} "due": the calls due now, the default when no units are given; "all": every call, as from fresh).
+     */
+    public record Ask(String action, Long units, String calls) {
+    }
+
     /** Whether to ask before an action class runs or is published: its own cost and what it sets off straight away. */
-    public Confirmation confirmation(StewardAction action) {
+    public Estimate estimate(StewardAction action) {
         Plan plan = steward.plan().add(action);
         if (plan.api() == null) {
             throw new IllegalArgumentException(TypedActions.name(action.getClass()) + " costs nothing and sets nothing off");
         }
-        return Confirmation.of(plan.confirmation(), steward.balance(plan.api()));
+        return plan.estimate();
     }
 
     /** The same for an action class by name, built from its fields as text (the web API's query). */
-    public Confirmation confirmation(String action, Map<String, String> fields) {
+    public Estimate estimate(String action, Map<String, String> fields) {
         Class<? extends StewardAction> c = classes.get(action);
         if (c == null) {
             throw new IllegalArgumentException("No action class named \"" + action + "\"");
         }
-        return confirmation(TypedActions.build(c, fields));
+        return estimate(TypedActions.build(c, fields));
     }
 
     /**
@@ -135,27 +142,27 @@ public final class StewardActions {
     }
 
     /** Whether to ask before this action runs for this many units (settings: what its learnt cost depends on, or null). */
-    public Confirmation confirmation(String action, long units, String settings) {
+    public Estimate estimate(String action, long units, String settings) {
         ActionInfo a = action(action);
-        return Confirmation.of(steward.plan().add(new Job(a, checked(units), settings)).confirmation(), steward.balance(a.resource()));
+        return steward.plan().add(new Job(a, checked(units), settings)).estimate();
     }
 
     /** Whether to ask before these run, as one plan; every part must be on the same API. */
-    public Confirmation confirmation(List<Confirmation.Part> parts) {
-        return confirmationFor(parts == null ? null : parts.stream().map(p -> new Confirmation.Ask(p.action(), p.units(), null)).toList());
+    public Estimate estimate(List<Estimate.Part> parts) {
+        return estimateFor(parts == null ? null : parts.stream().map(p -> new Ask(p.action(), p.units(), null)).toList());
     }
 
     /**
      * The same, each part given its units or priced from its own calls list (no units: its due calls; calls "all":
      * every call). The app says which calls (its lists); Steward counts and prices them.
      */
-    public Confirmation confirmationFor(List<Confirmation.Ask> parts) {
+    public Estimate estimateFor(List<Ask> parts) {
         if (parts == null || parts.isEmpty()) {
             throw new IllegalArgumentException("A plan needs at least one part");
         }
         String resource = action(parts.get(0).action()).resource();
         Plan plan = steward.plan();
-        for (Confirmation.Ask p : parts) {
+        for (Ask p : parts) {
             ActionInfo a = action(p.action());
             if (!a.resource().equals(resource)) {
                 throw new IllegalArgumentException("One plan is for one API: " + p.action() + " is " + a.resource() + ", not " + resource);
@@ -165,12 +172,12 @@ public final class StewardActions {
             }
             plan.add(p.units() != null ? a.times(checked(p.units())) : listed(p.action(), p.calls()));
         }
-        return Confirmation.of(plan.confirmation(), steward.balance(resource));
+        return plan.estimate();
     }
 
     /** Whether to ask before an action's calls run: its due calls, or every call ("all"), each at its own cost. */
-    public Confirmation confirmation(String action, String calls) {
-        return confirmationFor(List.of(new Confirmation.Ask(action, null, calls == null ? "due" : calls)));
+    public Estimate estimate(String action, String calls) {
+        return estimateFor(List.of(new Ask(action, null, calls == null ? "due" : calls)));
     }
 
     /** An action's calls list as work: its due calls ("due" or null), or all of them ("all", as if every one were due). */

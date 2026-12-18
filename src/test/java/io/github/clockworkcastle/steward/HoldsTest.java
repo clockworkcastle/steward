@@ -19,7 +19,7 @@ class HoldsTest {
     };
 
     /** A followed game: up to 100 credits, a credit at a time; held while it runs. */
-    static final ActionInfo GAME = ActionInfo.of("odds-api", "followed game", Cost.each(1)).stepByStep().reserved();
+    static final ActionInfo GAME = ActionInfo.of("odds-api", "followed game", Cost.each(1)).stepByStep().holding();
 
     final Steward steward = new Steward(List.of(ODDS), new MemoryAllowanceStore());
 
@@ -34,12 +34,12 @@ class HoldsTest {
     @Test
     void twoGamesCreditsForOne() {
         AtomicReference<Long> available = new AtomicReference<>();
-        AtomicReference<Offer> second = new AtomicReference<>();
+        AtomicReference<Estimate> second = new AtomicReference<>();
         steward.run(new Job(GAME, 100, null), () -> {
             steward.call("odds-api").cost(20).run(() -> "HT");
             try {
                 available.set(meanwhile(() -> steward.available("odds-api", Priority.NORMAL)));
-                second.set(meanwhile(() -> steward.plan().add(new Job(GAME, 100, null)).confirmation()));
+                second.set(meanwhile(() -> steward.plan().add(new Job(GAME, 100, null)).estimate()));
             } catch (InterruptedException e) {
                 throw new IllegalStateException(e);
             }
@@ -48,7 +48,7 @@ class HoldsTest {
             return null;
         });
         assertThat(available.get()).as("game 1 holds its 80 still to come").isZero();
-        assertThat(second.get().choices()).extracting(Offer.Choice::kind).doesNotContain(Offer.Kind.ALL);
+        assertThat(second.get().choices()).extracting(Estimate.Choice::kind).doesNotContain(Estimate.Kind.ALL);
         assertThat(steward.available("odds-api", Priority.NORMAL)).as("spent 80: the other 20 released").isEqualTo(20);
     }
 
