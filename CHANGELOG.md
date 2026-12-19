@@ -25,6 +25,8 @@ for a version first. 0.14's deprecated names are removed.
 - `public-api.txt`: 707 entries (0.14: 725).
 - Fixed: a call an adapter counts itself through `hooks().spent(...)` or `hooks().answered(...)` inside an endpoint
   call or `spend(...).run(...)` is no longer counted a second time by the call around it.
+- Fixed: an endpoint call inside an action's run now counts towards that run too, so what the action really costs is
+  learnt with its endpoint calls in it; and a held action's hold no longer stops the calls inside it.
 
 ## 0.14.0 (unreleased)
 

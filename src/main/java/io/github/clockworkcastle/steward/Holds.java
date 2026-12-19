@@ -1,5 +1,6 @@
 package io.github.clockworkcastle.steward;
 
+import java.util.function.Predicate;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
@@ -28,9 +29,9 @@ final class Holds {
         holds.remove(run);
     }
 
-    /** What other runs on this API still hold (the run asking, if any, doesn't count against itself). */
-    long heldByOthers(String resource, Object asking) {
-        return holds.entrySet().stream().filter(e -> e.getValue().resource().equals(resource) && e.getKey() != asking)
+    /** What other runs on this API still hold (the run asking, and any run it's inside, don't count against it). */
+    long heldByOthers(String resource, Predicate<Object> asking) {
+        return holds.entrySet().stream().filter(e -> e.getValue().resource().equals(resource) && !asking.test(e.getKey()))
                 .mapToLong(e -> e.getValue().remaining()).sum();
     }
 }

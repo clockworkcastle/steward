@@ -96,8 +96,19 @@ public class Steward {
     private static final ScopedValue<Run> RUN = ScopedValue.newInstance();
     private static final ScopedValue<String> USER = ScopedValue.newInstance();
     
-    /** An action running now, on an API: what it's spent so far (guarded calls and spends inside it add to it). */
-    private record Run(String resource, AtomicLong spent) {
+    /**
+     * An action running now, on an API: what it's spent so far (guarded calls and spends inside it add to it), and the
+     * run it's inside, if any (an endpoint call inside an action): what it spends counts towards that run too.
+     */
+    private record Run(String resource, AtomicLong spent, Run outer) {
+        boolean within(Object other) {
+            for (Run r = this; r != null; r = r.outer()) {
+                if (r == other) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     private final Map<String, StewardAllowance> allowances = new LinkedHashMap<>();
@@ -209,7 +220,7 @@ public class Steward {
             case OPTIONAL -> unsure.contains(resource) ? n.remaining()
                     : Math.max(n.reserve(), (long) Math.ceil(n.limit() * allowance(resource).optionalFloor()));
         };
-        long pool = Math.max(0, n.remaining() - floor - holds.heldByOthers(resource, RUN.isBound() ? RUN.get() : null));
+        long pool = Math.max(0, n.remaining() - floor - holds.heldByOthers(resource, held -> RUN.isBound() && RUN.get().within(held)));
         StewardAllowance a = allowance(resource);
         return user() != null && Shares.limited(a) ? Math.min(pool, shares.left(a, user())) : pool;
     }
@@ -351,7 +362,7 @@ public class Steward {
         ActionInfo action = j.action();
         long units = j.count();
         String settings = j.key();
-        Run run = new Run(action.resource(), new AtomicLong());
+        Run run = new Run(action.resource(), new AtomicLong(), RUN.isBound() ? RUN.get() : null);
         if (action.mode() == ActionInfo.Mode.ALL_OR_NOTHING) {
             check(action.resource(), action.estimatedCost().total(units), action.priority());
         }
@@ -419,8 +430,10 @@ public class Steward {
 
     /** Adds a spend to the action running now, if it's on this API, and to the person it's for (Steward.as). */
     void counted(String resource, long cost) {
-        if (RUN.isBound() && RUN.get().resource().equals(resource)) {
-            RUN.get().spent().addAndGet(cost);
+        for (Run r = RUN.isBound() ? RUN.get() : null; r != null; r = r.outer()) {   // and every run it's inside
+            if (r.resource().equals(resource)) {
+                r.spent().addAndGet(cost);
+            }
         }
         StewardAllowance a = allowance(resource);
         if (user() != null && Shares.limited(a)) {

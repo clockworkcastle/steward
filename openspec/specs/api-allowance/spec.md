@@ -244,6 +244,20 @@ Checked by: `ActionsTest`, `JobsTest`
 - **WHEN** 3 runs of "live match" every 120 s cost 129, 141 and 126 calls
 - **THEN** its likely cost is 132 and its most 141 every 120 s, and both are the declared cost (120) every 60 s
 
+### Requirement: Runs inside runs
+A run inside another (an endpoint call inside an action) SHALL count towards both, and a held run's hold SHALL NOT stop
+the calls inside it.
+
+Checked by: `NestedRunsTest`
+
+#### Scenario: Endpoint calls inside an action
+- **WHEN** a "refresh" action makes 2 endpoint calls of 1 call each
+- **THEN** the refresh's run records 2 calls, each endpoint's run records 1, and 2 calls are counted in all
+
+#### Scenario: A held action
+- **WHEN** a held action holding all 3 remaining calls makes 1 endpoint call
+- **THEN** the call is made, and 2 remain
+
 ### Requirement: Plans
 Steward SHALL add up a plan of actions against what's left less the reserve: all-or-nothing actions at their most,
 step-by-step ones at their likely cost, items after the reset against the next period.
