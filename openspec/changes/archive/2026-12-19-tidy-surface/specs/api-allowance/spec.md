@@ -11,14 +11,15 @@ Checked by: `HooksTest`, `PublicApiTest`
 - **THEN** `steward.balance("scores-api").remaining()` is 52, and `Steward.said` isn't in the public API
 
 ### Requirement: Due calls as handles
-`endpoints.calls(m).due()` SHALL return a handle (`EndpointCall`) for each call due now, whose `args()` gives its values
-by name. `EndpointCalls` SHALL have no public `fetch`, `dueArgs`, `waitsFor` or `stepByStep`.
+`endpoints.calls(m).due()` and `plan.due()` SHALL return a handle (`EndpointCall`) for each call due now, whose
+`args()` gives its values by name; a handle's `fetch()` SHALL fetch it whatever its age. `EndpointCalls` SHALL have no
+public `fetch`, `dueArgs`, `waitsFor` or `stepByStep`.
 
 Checked by: `CallHandleTest`, `PublicApiTest`
 
 #### Scenario: Two due
 - **WHEN** PL, ELC and FAC are ticked, FAC's fixtures were fetched an hour ago and the rule says 6h
-- **THEN** `calls(ScoresApi::fixtures).due()` has two handles, `args().text("league")` "PL" and "ELC", and `fetchIfDue()` on each makes 2 calls
+- **THEN** `calls(ScoresApi::fixtures).due()` has two handles, `args().text("league")` "PL" and "ELC", and `fetchIfDue()` on each makes 2 calls; `call(ScoresApi::fixtures, "FAC").fetch()` calls again
 
 ### Requirement: Pricing by name
 `StewardActions` SHALL price work by name with `estimate(Ask)` and `estimate(List<Ask>)` only, an `Ask` holding the
@@ -41,8 +42,8 @@ Checked by: `AnswersJsonTest`, `PublicApiTest`
 - **THEN** it answers `"affordable": true`, `"cost": 12`, `"text": "up to 12 calls · 850 remaining"` and the other 0.14 fields
 
 ### Requirement: A store from get and put
-`AllowanceStore.of(KeyValueStore)` SHALL keep Steward's count, runs, periods, shares and fetch log through a
-`KeyValueStore`'s `get`, `put` and `remove` alone, across restarts.
+`AllowanceStore.of(AllowanceStore.KeyValue)` SHALL keep Steward's count, runs, periods, shares and fetch log through
+the `KeyValue`'s `get`, `put` and `remove` alone, across restarts.
 
 Checked by: `KeyValueStoreTest`
 

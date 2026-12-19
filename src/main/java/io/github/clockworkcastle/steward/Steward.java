@@ -32,7 +32,7 @@ import java.util.function.Supplier;
  *   <tr><td>A question: can I afford this?</td><td>{@link #estimate}</td></tr>
  *   <tr><td>Data you keep a copy of</td><td>{@link StewardEndpoints}: {@code endpoints.call(ScoresApi::fixtures, "PL").read(...)}</td></tr>
  * </table>
- * Tests: {@link #forTests(StewardAllowance...)}.
+ * Tests: {@link #forTests(StewardAllowance...)}. Writing an adapter for another HTTP client: {@link #hooks()}.
  */
 public class Steward {
 
@@ -104,7 +104,7 @@ public class Steward {
     final AllowanceStore saved;
     final Clock clock;
     final Watching watching = new Watching();
-    volatile ActionRules rules;                                    // endpoints' @StaleOn, once there are endpoints
+    volatile ActionRules rules;                                    // endpoints' @Stale(on), once there are endpoints
     /** APIs whose spending isn't known since the start (kept in memory): optional work waits for the API's count. */
     final Set<String> unsure = ConcurrentHashMap.newKeySet();
     /** Calls refused per API since the start (for metrics). */
@@ -118,6 +118,7 @@ public class Steward {
     private final Holds holds = new Holds();
     private final Levels levels = new Levels(this);
     private final History history;
+    private final Hooks hooks = new Hooks(this);
 
     /** These allowances, kept here (the app's StewardAllowance beans, through StewardAutoConfiguration). */
     public Steward(List<StewardAllowance> allowances, AllowanceStore saved) {
@@ -233,11 +234,11 @@ public class Steward {
     }
 
     /** Refuses (Steward.Refused: a 503 saying why) a call the allowance can't take now, at the current priority. */
-    public void check(String resource, long cost) {
+    void check(String resource, long cost) {
         check(resource, cost, priority());
     }
 
-    public void check(String resource, long cost, Priority priority) {
+    void check(String resource, long cost, Priority priority) {
         recheckIfOld(resource);
         checkNow(resource, cost, priority);
     }
@@ -261,20 +262,23 @@ public class Steward {
         }
     }
 
+    /**
+     * What a client adapter or a test tells Steward (a response's headers, what the API said, a call to check first):
+     * for writing an adapter of your own, or setting the count in a test. Apps don't need it otherwise.
+     */
+    public Hooks hooks() {
+        return hooks;
+    }
+
     /** Spending on a call you make yourself (no interface): {@code steward.spend("scores-api").cost(2).run(() -> sdk.odds("ev-1"))}. */
     public Spend spend(String resource) {
         allowance(resource);
         return new Spend(this, resource, 1, null, null);
     }
 
-    /** @deprecated {@link #spend(String)}: "call" is an endpoint's call; removed in 0.15. */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public Spend call(String resource) {
-        return spend(resource);
-    }
 
     /** Records what a call spent (for calls whose cost is known only once they've answered). */
-    public synchronized void spent(String resource, long cost) {
+    synchronized void spent(String resource, long cost) {
         StewardAllowance a = allowance(resource);
         charge(a, current(a), cost);
         watching.of(resource).countedSince += cost;
@@ -285,7 +289,7 @@ public class Steward {
      * What the API itself said (null: it didn't say that): its count wins over ours. An answer that says nothing
      * changes nothing.
      */
-    public synchronized void said(String resource, Long remaining, Long limit, Instant resetsAt) {
+    synchronized void said(String resource, Long remaining, Long limit, Instant resetsAt) {
         Answers.said(this, allowance(resource), remaining, limit, resetsAt);
     }
 
@@ -295,7 +299,7 @@ public class Steward {
      * less after, else the declared cost) and what's left, and notes anything that doesn't add up. The guard calls this
      * for every answer, errors included.
      */
-    public void answered(String resource, Function<String, String> header, long declared) {
+    void answered(String resource, Function<String, String> header, long declared) {
         Answers.answered(this, allowance(resource), header, declared);
     }
 
@@ -303,7 +307,7 @@ public class Steward {
      * Keeps an API's pace (StewardAllowance.pace), if it has one: returns once a call may go, waiting for a free slot, or
      * refuses (Refused) one that would wait longer than the pace allows. The guard and spend call it.
      */
-    public void pace(String resource) {
+    void pace(String resource) {
         try {
             pacer.keep(resource, allowance(resource).pace());
         } catch (Refused tooFast) {
@@ -313,7 +317,7 @@ public class Steward {
     }
 
     /** Calls refused on an API since the app started (the allowance couldn't take them, or too fast). */
-    public long refusals(String resource) {
+    long refusals(String resource) {
         AtomicLong n = refusalCounts.get(resource);
         return n == null ? 0 : n.get();
     }
@@ -331,7 +335,7 @@ public class Steward {
         pacer.waiting = w;
     }
 
-    /** Says an action happened (free, or noticed): endpoints @StaleOn it go stale, or are fetched now. */
+    /** Says an action happened (free, or noticed): endpoints @Stale(on) it go stale, or are fetched now. */
     public void publish(StewardAction action) { ActionRules r = rules; if (r != null) { r.happened(action); } }
     /** Runs an action class (its @Spends and @Cost); once it finishes, it has happened (publish). */
     public <T> Ran<T> run(StewardAction action, Supplier<T> work) { return TypedActions.run(this, action, "", work); }
@@ -434,7 +438,7 @@ public class Steward {
      * headers if it has them, else from the usage check if there is one, else by sending nothing until the Retry-After
      * or the reset. Not synchronised: the usage check may call the API.
      */
-    public void refusedByApi(String resource, Function<String, String> header, Long retryAfterSeconds) {
+    void refusedByApi(String resource, Function<String, String> header, Long retryAfterSeconds) {
         rechecks.refusedByApi(allowance(resource), header, retryAfterSeconds);
     }
 
@@ -486,22 +490,22 @@ public class Steward {
      * The API refused a call as too fast (429 Too Many Requests): nothing was spent, but what its headers say is still
      * taken (some APIs answer 429 when the allowance itself has run out).
      */
-    public synchronized void rateLimited(String resource, Function<String, String> header) {
+    synchronized void rateLimited(String resource, Function<String, String> header) {
         Answers.rateLimited(this, allowance(resource), header);
     }
 
     /** Asks the API's usage check now (StewardAllowance.usage), if it has one. A failure is logged and warned, never thrown. */
-    public void catchUp(String resource) {
+    void catchUp(String resource) {
         rechecks.askNow(allowance(resource));     // a failure is logged and warned, as for any re-check
     }
 
     /** Catches up every API whose spending isn't known (StewardAutoConfiguration calls this at start-up). */
-    public void catchUp() {
+    void catchUp() {
         List.copyOf(unsure).forEach(this::catchUp);
     }
 
     /** An answer's usage: what it spent and the allowance now. */
-    public Usage usage(String resource, long spent) {
+    Usage usage(String resource, long spent) {
         return estimates.usage(resource, spent);
     }
 

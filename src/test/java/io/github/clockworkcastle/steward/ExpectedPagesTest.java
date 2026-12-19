@@ -56,9 +56,9 @@ class ExpectedPagesTest {
     void theAppsExpectationComesBeforeUpToAtMost() {
         SAVED.clear();
         SAVED.add("PL");
-        List<Calls.Call> calls = endpoints.calls(Results::results).calls();
-        assertThat(calls).extracting(Calls.Call::label).filteredOn(l -> l.contains("PL")).hasSize(1);
-        assertThat(calls).extracting(Calls.Call::label).filteredOn(l -> l.contains("ELC")).hasSize(5);
+        List<Calls.Entry> calls = endpoints.calls(Results::results).calls();
+        assertThat(calls).extracting(Calls.Entry::label).filteredOn(l -> l.contains("PL")).hasSize(1);
+        assertThat(calls).extracting(Calls.Entry::label).filteredOn(l -> l.contains("ELC")).hasSize(5);
         Calls.Answer a = endpoints.calls(Results::results).answer(steward);
         assertThat(a.amount()).isEqualTo(6);
         assertThat(a.cost()).as("ELC not known yet: still up to").isEqualTo("up to 6 calls");

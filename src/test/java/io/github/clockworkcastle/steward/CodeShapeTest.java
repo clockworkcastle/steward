@@ -43,8 +43,7 @@ class CodeShapeTest {
             for (String l : Files.readAllLines(f)) {
                 String code = l.trim();
                 if (code.startsWith("import ") || code.startsWith("package ") || code.startsWith("*") || code.startsWith("/**")
-                        || code.contains("steward.endpoint.Cost") || code.contains("steward.endpoint.Priority")
-                        || code.contains("steward.Priority value()")) {   // @Cost / @Priority beside the Cost value and Priority enum: one must be in full
+                        || code.contains("steward.endpoint.Cost")) {   // @Cost beside the Cost value: one must be in full
                     continue;
                 }
                 if (INLINE.matcher(code).find()) {

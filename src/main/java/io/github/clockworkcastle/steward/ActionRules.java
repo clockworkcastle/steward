@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * StewardEndpoints' {@code @StaleOn}: when an action happens, which of their calls go stale (matched by field name, kept in
+ * StewardEndpoints' {@code @Stale(on)}: when an action happens, which of their calls go stale (matched by field name, kept in
  * the fetch log as "on:" rows, so it lasts over a restart), which are fetched straight away, and what an action would
  * set off, for estimates. StewardEndpoints' own; core, no Spring.
  */

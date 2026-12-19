@@ -48,7 +48,7 @@ class HttpClientCallsTest {
         assertThat(steward.balance("scores-api").fromApi()).isTrue();
         assertThat(store.saved).as("saved").containsKey("PL");
         assertThat(steward.plan().add(endpoints.calls(ScoresCalls::fixtures)).due()).as("noted: PL isn't due")
-                .extracting(c -> c.arg("league")).containsExactly("ELC", "FAC");
+                .extracting(c -> c.args().arg("league")).containsExactly("ELC", "FAC");
     }
 
     @Test

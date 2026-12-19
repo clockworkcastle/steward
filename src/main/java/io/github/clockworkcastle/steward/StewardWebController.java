@@ -50,7 +50,7 @@ class StewardWebController {
 
     /** An action and units (declared, or a class run that many times), or an action class from its fields as query parameters. */
     @GetMapping("/actions/{action}/estimate")
-    public Estimate estimate(@PathVariable String action, @RequestParam(required = false) Long units,
+    public AnswersJson.Estimate estimate(@PathVariable String action, @RequestParam(required = false) Long units,
                              @RequestParam(required = false) String settings,
                              @RequestParam(required = false) String calls,
                              WebRequest request) {
@@ -58,19 +58,19 @@ class StewardWebController {
             if (units != null) {
                 throw new IllegalArgumentException(action + ": give its units or its calls, not both");
             }
-            return actions.estimate(action, calls);
+            return actions.estimate(StewardActions.Ask.of(action).calls(calls)).json();
         }
         if (units == null && actions.isClass(action)) {     // its fields as query parameters (game=42&league=PL)
             Map<String, String> fields = new HashMap<>();
             request.getParameterMap().forEach((name, values) -> fields.put(name, values[0]));
             fields.remove("units");
             fields.remove("settings");
-            return actions.estimate(action, fields);
+            return actions.estimate(StewardActions.Ask.of(action).fields(fields)).json();
         }
         if (units == null) {
             throw new IllegalArgumentException(action + " needs units");
         }
-        return actions.estimate(action, units, settings);
+        return actions.estimate(StewardActions.Ask.of(action).units(units).settings(settings)).json();
     }
 
     /** What an action costs, worded: an action class from its fields as query parameters, times units (default 1). */
@@ -84,10 +84,10 @@ class StewardWebController {
     }
 
     @PostMapping("/estimate")
-    public Estimate estimate(@RequestBody List<StewardActions.Ask> parts) { return actions.estimateFor(parts); }
+    public AnswersJson.Estimate estimate(@RequestBody List<StewardActions.Ask> parts) { return actions.estimate(parts).json(); }
 
     @GetMapping("/actions/{action}/calls")
-    public Calls.Answer calls(@PathVariable String action) { return actions.calls(action); }
+    public AnswersJson.Answer calls(@PathVariable String action) { return AnswersJson.Answer.of(actions.calls(action)); }
 
     /** The web API's errors as Problem Details: only for this controller (first for it), so the app's own handling is unchanged. */
     @RestControllerAdvice(assignableTypes = StewardWebController.class)

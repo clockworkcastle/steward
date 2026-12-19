@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 
+import io.github.clockworkcastle.steward.endpoint.RunsAt;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.CountFrom;
@@ -23,8 +24,6 @@ import io.github.clockworkcastle.steward.endpoint.Remaining;
 import io.github.clockworkcastle.steward.endpoint.SaveWith;
 import io.github.clockworkcastle.steward.endpoint.Saver;
 import io.github.clockworkcastle.steward.endpoint.Stale;
-import io.github.clockworkcastle.steward.endpoint.StaleAfter;
-import io.github.clockworkcastle.steward.endpoint.StaleOn;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import io.github.clockworkcastle.steward.endpoint.Value;
 import io.github.clockworkcastle.steward.endpoint.Values;
@@ -51,7 +50,7 @@ final class Endpoint {
     final String name;               // "ScoresApi.fixtures"
     final String path;               // "/fixtures/{league}"
     final String[] params;
-    final Priority priority;         // @Priority (null: the caller's)
+    final Priority priority;         // @RunsAt (null: the caller's)
     final boolean stepByStep;
     final String after;
     final Long fixedCost;            // @Cost on the method, else on the interface (null: learnt)
@@ -83,8 +82,7 @@ final class Endpoint {
         for (int i = 0; i < ps.length; i++) {
             params[i] = paramName(ps[i]);
         }
-        io.github.clockworkcastle.steward.endpoint.Priority importance =
-                method.getAnnotation(io.github.clockworkcastle.steward.endpoint.Priority.class);
+        RunsAt importance = method.getAnnotation(RunsAt.class);
         this.priority = importance != null ? importance.value() : null;
         this.stepByStep = method.isAnnotationPresent(StepByStep.class);
         for (With w : method.getAnnotationsByType(With.class)) {
@@ -106,14 +104,7 @@ final class Endpoint {
         this.costEach = IntStream.range(0, ps.length).filter(i -> ps[i].isAnnotationPresent(CostEach.class)).toArray();
         this.fixedCost = c != null ? Long.valueOf(c.value()) : costEach.length > 0 ? Long.valueOf(1) : null;
         Stale stale = method.getAnnotation(Stale.class);
-        StaleAfter f = method.getAnnotation(StaleAfter.class);
-        StaleOn on = method.getAnnotation(StaleOn.class);
-        if (stale != null && (f != null || on != null)) {
-            throw new IllegalStateException(name + ": has @Stale and " + (f != null ? "@StaleAfter" : "@StaleOn")
-                    + ": keep @Stale only (@Stale(after = ..., on = ...))");
-        }
-        this.staleAfter = stale != null && !stale.after().isBlank() ? duration(stale.after(), "@Stale(after)")
-                : f != null ? duration(f.value(), "@StaleAfter") : null;
+        this.staleAfter = stale != null && !stale.after().isBlank() ? duration(stale.after()) : null;
         SaveWith s = method.getAnnotation(SaveWith.class);
         this.save = s != null ? s.value() : null;
         CountFrom cf = method.getAnnotation(CountFrom.class);
@@ -121,10 +112,6 @@ final class Endpoint {
         if (stale != null) {
             for (Class<? extends StewardAction> a : stale.on()) {
                 listens.add(new Listen(a, stale.now()));
-            }
-        } else if (on != null) {
-            for (Class<? extends StewardAction> a : on.value()) {
-                listens.add(new Listen(a, on.now()));
             }
         }
         Describe d = method.getAnnotation(Describe.class);
@@ -158,7 +145,7 @@ final class Endpoint {
         return false;
     }
 
-    /** The priority its calls run at: its @Priority, else the caller's (Steward.at), else NORMAL. */
+    /** The priority its calls run at: its @RunsAt, else the caller's (Steward.at), else NORMAL. */
     Priority priority() {
         return priority != null ? priority : Steward.priority();
     }
@@ -196,7 +183,7 @@ final class Endpoint {
 
     /**
      * When this endpoint's data goes stale: the first of the allowance's stale-after rules whose path pattern matches
-     * its path (configuration overrides code), else its @StaleAfter (null: neither).
+     * its path (configuration overrides code), else its @Stale(after) (null: neither).
      */
     Duration staleAfter(StewardAllowance a) {
         if (path == null) {                                         // one the app implements: its rule by name
@@ -216,7 +203,7 @@ final class Endpoint {
      * Our own, as Spring's DurationFormatterUtils needs spring-context, which endpoints don't otherwise (switch to it if
      * they ever do).
      */
-    private Duration duration(String text, String mark) {
+    private Duration duration(String text) {
         String t = text.trim().toLowerCase(Locale.ROOT);
         try {
             if (t.equals("forever")) {
@@ -239,7 +226,7 @@ final class Endpoint {
         } catch (RuntimeException ignored) {
             // falls through to the message below
         }
-        throw new IllegalStateException(name + ": " + mark + " is a duration (6h, 30m, 1d) or forever, not " + text);
+        throw new IllegalStateException(name + ": @Stale(after) is a duration (6h, 30m, 1d) or forever, not " + text);
     }
 
     /** A parameter's index by name, or the start stops. */

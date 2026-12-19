@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.clockworkcastle.steward.endpoint.RunsAt;
 import io.github.clockworkcastle.steward.endpoint.Cost;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
 import io.github.clockworkcastle.steward.endpoint.ForEach;
@@ -55,7 +56,7 @@ class WrittenCallsTest {
     @Test
     void anyNumberOfParametersByWritingTheCall() {
         EndpointCalls calls = endpoints.calls(Odds.class, o -> o.eventOdds(null, null, null, null));
-        assertThat(calls.calls()).extracting(Calls.Call::label)
+        assertThat(calls.calls()).extracting(Calls.Entry::label)
                 .containsExactly("Odds.eventOdds(soccer_epl, e1, h2h,totals, skybet)", "Odds.eventOdds(soccer_efl_champ, e2, h2h,totals, skybet)");
         assertThat(steward.plan().add(calls).estimate().cost()).as("2 games, 2 markets each").isEqualTo(4);
 
@@ -88,7 +89,7 @@ class WrittenCallsTest {
     @Test
     void plainValuesFillTheOneParameterLeft() {
         endpoints.register(Tables.class, league -> "[]");
-        assertThat(endpoints.calls(Tables::table).calls()).extracting(Calls.Call::label)
+        assertThat(endpoints.calls(Tables::table).calls()).extracting(Calls.Entry::label)
                 .containsExactly("Tables.table(PL)", "Tables.table(ELC)");
     }
 
@@ -99,13 +100,13 @@ class WrittenCallsTest {
     void aWrittenCallKeepsTheValuesWrittenAndListsRecords() {
         EndpointCalls calls = endpoints.calls(Odds.class, o -> o.eventOdds(null, null, "btts", "betway"))
                 .forEach(List.of(new Event("soccer_epl", "e9")));
-        assertThat(calls.due()).singleElement().satisfies(c -> assertThat(c.args())
+        assertThat(calls.due()).singleElement().satisfies(c -> assertThat(c.args().values())
                 .containsEntry("sport", "soccer_epl").containsEntry("event", "e9")
                 .containsEntry("markets", "btts").containsEntry("bookmaker", "betway"));   // written, over @With
         assertThat(steward.plan().add(calls).estimate().cost()).as("1 market").isEqualTo(1);
     }
 
-    @Spends("scores-api") @io.github.clockworkcastle.steward.endpoint.Priority(Priority.ESSENTIAL)
+    @Spends("scores-api") @RunsAt(Priority.ESSENTIAL)
     record BetWindow() implements StewardAction {
     }
 

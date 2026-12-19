@@ -28,7 +28,7 @@ class StewardWebControllerTest {
         steward = new Steward(List.of(ActionsByNameTest.SCORES, ActionsByNameTest.ODDS), new MemoryAllowanceStore());
         StewardActions actions = StewardActions.ofDeclared(steward, List.of(ActionsByNameTest.FIXTURES, ActionsByNameTest.SQUADS,
                 ActionsByNameTest.HIGHLIGHTS), List.of(Calls.of(ActionsByNameTest.SQUADS,
-                () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
+                () -> List.of(new Calls.Entry("Oxford United · squad", null, null, true)))));
         controller = new StewardWebController(steward, actions);
         steward.said("scores-api", 900L, 1000L, null);
     }

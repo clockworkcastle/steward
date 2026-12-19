@@ -26,12 +26,22 @@ public final class EndpointCall {
 
     private final StewardEndpoints endpoints;
     private final Endpoint endpoint;
-    private final Object[] given;
+    private final Object[] args;       // all its arguments, as Steward makes the call
 
+    /** The call these arguments make (all of them, as Steward lists them), as a handle. */
+    static EndpointCall of(StewardEndpoints endpoints, Endpoint endpoint, Object[] args) {
+        return new EndpointCall(endpoints, endpoint, args, true);
+    }
+
+    /** The call with these values given (the rest filled as Steward's own calls are). */
     EndpointCall(StewardEndpoints endpoints, Endpoint endpoint, Object[] given) {
+        this(endpoints, endpoint, endpoints.full(endpoint, given), true);
+    }
+
+    private EndpointCall(StewardEndpoints endpoints, Endpoint endpoint, Object[] args, boolean all) {
         this.endpoints = endpoints;
         this.endpoint = endpoint;
-        this.given = given;
+        this.args = args;
     }
 
     /**
@@ -39,7 +49,6 @@ public final class EndpointCall {
      * false, with no call. Due but the allowance can't take it: {@link Steward.Refused}.
      */
     public boolean fetchIfDue() {
-        Object[] args = endpoints.full(endpoint, given);
         if (Fetches.SAVED_ONLY.isBound() || !endpoints.state(endpoint, args, null).due()) {
             return false;
         }
@@ -47,30 +56,40 @@ public final class EndpointCall {
         return true;
     }
 
+    /** Fetches, saves and logs the call now, whatever its age: a Refresh button for one call. */
+    public void fetch() {
+        endpoints.fetch(endpoint, args);
+    }
+
     /** Your data, after fetching the call first if it's due: {@code read(() -> fixtures.findByLeague("PL"))}. */
     public <T> T read(Supplier<T> reader) {
-        return endpoints.readNow(endpoint, given, null, reader).value();
+        return endpoints.readNow(endpoint, args, null, reader).value();
     }
 
     /** The same, stale after this long this time (a match day: 10 minutes). */
     public <T> T read(Duration staleAfter, Supplier<T> reader) {
-        return endpoints.readNow(endpoint, given, staleAfter, reader).value();
+        return endpoints.readNow(endpoint, args, staleAfter, reader).value();
     }
 
     /** The same, with how old it is and whether it fetched or is stale: "updated 2 hours ago". */
     public <T> StewardEndpoints.Read<T> readWithInfo(Supplier<T> reader) {
-        return endpoints.readNow(endpoint, given, null, reader);
+        return endpoints.readNow(endpoint, args, null, reader);
     }
 
     /** Whether it's due now, and why ("never fetched", "fetched 8 days ago", "GameFinished since it was fetched"). */
     public Due due() {
-        StewardEndpoints.State s = endpoints.state(endpoint, endpoints.full(endpoint, given), null);
+        StewardEndpoints.State s = endpoints.state(endpoint, args, null);
         return new Due(s.due(), s.age(), s.why());
+    }
+
+    /** Its values by parameter name: {@code args().text("league")}. */
+    public StewardEndpoints.Args args() {
+        return new StewardEndpoints.Args(endpoint.name, endpoint.argMap(args));
     }
 
     /** Due now: the next read or plan fetches it (you know the data changed). */
     public void evict() {
-        endpoints.evict(endpoint, given);
+        endpoints.evict(endpoint, args);
     }
 
     /**
@@ -78,11 +97,11 @@ public final class EndpointCall {
      * yet, so moving an app onto endpoints doesn't fetch everything again. Makes no call.
      */
     public void fetchedBefore(Instant at) {
-        endpoints.fetchedBefore(endpoint, given, at);
+        endpoints.fetchedBefore(endpoint, args, at);
     }
 
     @Override
     public String toString() {
-        return endpoint.name + endpoint.argMap(endpoints.full(endpoint, given));
+        return endpoint.name + endpoint.argMap(args);
     }
 }

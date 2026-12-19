@@ -49,10 +49,10 @@ class PageRulesTest {
     }
 
     /** Takes the call itself: no record copying the method's parameters. */
-    static final class ByName implements LastPage<List<String>, StewardEndpoints.Call> {
+    static final class ByName implements LastPage<List<String>, StewardEndpoints.Args> {
         static final List<String> SEEN = Collections.synchronizedList(new ArrayList<>());
 
-        public boolean last(List<String> page, StewardEndpoints.Call call) {
+        public boolean last(List<String> page, StewardEndpoints.Args call) {
             SEEN.add(call.text("league"));
             return true;
         }

@@ -13,7 +13,7 @@ import java.time.Duration;
  * One that spends calls says which allowance ({@code @Spends}) and what it costs ({@code @Cost}, else learnt);
  * Steward prices, confirms and runs it ({@code steward.run(action, work)}). One that costs nothing is published
  * ({@code steward.publish(action)}, or as a Spring event). Either way, once it has happened, endpoints marked
- * {@code @StaleOn} it go stale, matched by field name. Its name is the class's in kebab case ("live-refresh").
+ * {@code @Stale(on)} it go stale, matched by field name. Its name is the class's in kebab case ("live-refresh").
  */
 public non-sealed interface StewardAction extends Work {
 

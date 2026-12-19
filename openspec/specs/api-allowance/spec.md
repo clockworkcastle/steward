@@ -828,8 +828,7 @@ Checked by: `TypedActionsTest`
 ### Requirement: Stale on an action
 An endpoint with `@Stale(on = A.class)` SHALL become due for the calls whose parameters match an action of class `A`
 that happened (published, or run to the end) after they were fetched, matched by name; a field holding several values
-SHALL match each; an action with no fields SHALL match every call. It SHALL stay due across a restart. `@StaleOn(A.class)`
-SHALL mean the same in 0.14, deprecated.
+SHALL match each; an action with no fields SHALL match every call. It SHALL stay due across a restart.
 
 Checked by: `StaleOnTest`
 
@@ -846,13 +845,13 @@ Checked by: `StaleOnTest`
 - **THEN** it is fetched
 
 ### Requirement: Fetched straight away
-An endpoint with `@StaleOn(value = A.class, now = true)` SHALL have its matching calls fetched when `A` happens, each
+An endpoint with `@Stale(on = A.class, now = true)` SHALL have its matching calls fetched when `A` happens, each
 checked like any call; what's refused SHALL stay due, with a warning.
 
 Checked by: `StaleOnTest`
 
 #### Scenario: Now
-- **WHEN** `stats(game)` has `@StaleOn(value = LiveRefresh.class, now = true)` and `LiveRefresh(42, "PL")` is run with 900 remaining
+- **WHEN** `stats(game)` has `@Stale(on = LiveRefresh.class, now = true)` and `LiveRefresh(42, "PL")` is run with 900 remaining
 - **THEN** `stats(42)` is fetched once and 899 remain
 
 #### Scenario: Left for later
@@ -874,13 +873,13 @@ Checked by: `ChainedCostsTest`
 - **THEN** the estimate of `LiveRefresh(42, "PL")` is 3 calls
 
 ### Requirement: Actions checked at start
-An action class named by `@StaleOn` whose fields fill none of the endpoint's parameters SHALL fail the start, naming
+An action class named by `@Stale(on)` whose fields fill none of the endpoint's parameters SHALL fail the start, naming
 the endpoint and the class.
 
 Checked by: `StaleOnTest`
 
 #### Scenario: Wrong fields
-- **WHEN** `fixtures(league)` has `@StaleOn(OrderShipped.class)` and `OrderShipped` has only `orderId`
+- **WHEN** `fixtures(league)` has `@Stale(on = OrderShipped.class)` and `OrderShipped` has only `orderId`
 - **THEN** start fails with "Wrong.fixtures: OrderShipped has no field named like its parameters (league)"
 
 ### Requirement: Spring events
@@ -900,11 +899,11 @@ due SHALL say why: `notDue` if given, else Steward's reason.
 Checked by: `DescribeTest`
 
 #### Scenario: Results
-- **WHEN** `results(league)` has `@Describe(what = "results", why = "scores for form and the model", group = "league")`, `CallNames` gives "Premier League" for PL, and `@StaleOn(GameFinished.class)` with nothing published since its fetch
+- **WHEN** `results(league)` has `@Describe(what = "results", why = "scores for form and the model", group = "league")`, `CallNames` gives "Premier League" for PL, and `@Stale(on = GameFinished.class)` with nothing published since its fetch
 - **THEN** its call reads "Premier League · results", why "scores for form and the model", group "Premier League", not due: "waiting for GameFinished"
 
 #### Scenario: By age
-- **WHEN** `table(league)` has `@StaleAfter("6h")` and was fetched 2 hours ago
+- **WHEN** `table(league)` has `@Stale(after = "6h")` and was fetched 2 hours ago
 - **THEN** it isn't due: "fetched 2 h ago"
 
 #### Scenario: The app's groups and words
@@ -927,8 +926,7 @@ Checked by: `StewardWebControllerTest`
 
 ### Requirement: The app's own last fetch carried over
 `endpoints.call(method, values...).fetchedBefore(at)` SHALL note a call as fetched at that time only if Steward has no
-fetch for it yet, so an app moving onto endpoints doesn't fetch everything again; it SHALL make no call. The 0.13 name
-`endpoints.fetched(method, values, at)` SHALL do the same, deprecated.
+fetch for it yet, so an app moving onto endpoints doesn't fetch everything again; it SHALL make no call.
 
 Checked by: `StaleOnTest`
 
@@ -963,7 +961,7 @@ Checked by: `WrittenCallsTest`
 ### Requirement: Endpoints from any annotated interface
 An interface marked as spending an allowance (`@Spends`), implemented by the app's own class, SHALL be wrapped as an
 HTTP interface's client is: each method an endpoint, with any number of parameters, its annotations read the same way
-(`@Cost`, `@CostEach`, `@Priority`, `@StaleAfter`, `@SaveWith`, `@Pages`, `@ForEach`, `@With`, `@StepByStep`), its
+(`@Cost`, `@CostEach`, `@RunsAt`, `@Stale(after)`, `@SaveWith`, `@Pages`, `@ForEach`, `@With`, `@StepByStep`), its
 calls checked, counted, saved and noted, read and planned.
 
 Checked by: `AnnotatedCallsTest`
@@ -973,7 +971,7 @@ Checked by: `AnnotatedCallsTest`
 - **THEN** the app's class is called once, 900 are left, and the fetch log notes `ScoresCalls.odds(ev-1, h2h+totals, uk)`
 
 #### Scenario: Another market
-- **WHEN** it's read again within its `@StaleAfter` with the markets [h2h]
+- **WHEN** it's read again within its `@Stale(after)` with the markets [h2h]
 - **THEN** it's due, as a different call
 
 #### Scenario: A plan
@@ -1031,16 +1029,15 @@ A `stale-after` rule SHALL match an endpoint with no path by its name (`call: Sc
 Checked by: `AnnotatedCallsTest`
 
 #### Scenario: Overridden in configuration
-- **WHEN** `fixtures` has `@StaleAfter("1h")`, a rule says `call: ScoresCalls.fixtures` is stale after 6h, and PL was fetched at 10:00
+- **WHEN** `fixtures` has `@Stale(after = "1h")`, a rule says `call: ScoresCalls.fixtures` is stale after 6h, and PL was fetched at 10:00
 - **THEN** at 12:00 a read of PL doesn't call
 
 ### Requirement: A one-off call
 A call that isn't defined SHALL be checked before it runs and counted after, at its cost and priority (`.priority(p)`, else the caller's); one whose cost
 is known only from its response SHALL be checked at its most and counted at what the response says. One that throws
-SHALL spend nothing. It SHALL be made with `steward.spend(resource)`; `steward.call(resource)` SHALL do the same in
-0.14, deprecated.
+SHALL spend nothing. It SHALL be made with `steward.spend(resource)`.
 
-Checked by: `HandCallsTest`, `DeprecatedNamesTest`
+Checked by: `HandCallsTest`
 
 #### Scenario: Plain
 - **WHEN** `steward.spend("scores-api").run(() -> sdk.fixtures("PL"))` runs with 902 left
@@ -1172,8 +1169,7 @@ Checked by: `FetchLogTest`
 ### Requirement: When a call goes stale
 When a call goes stale SHALL be, in order: a read's own staleness, a `StalenessPolicy`, the allowance's `fetch`
 rule for its path (configuration overrides code), the method's `@Stale(after)`; with none, it SHALL always be due. An
-`after` that isn't a duration or `forever` SHALL stop the start. `@StaleAfter` SHALL mean `@Stale(after)` in 0.14,
-deprecated, and a method with both SHALL stop the start.
+`after` that isn't a duration or `forever` SHALL stop the start.
 
 Checked by: `EndpointsTest`
 
@@ -1190,12 +1186,12 @@ Checked by: `EndpointsTest`
 - **THEN** the start stops: "BadStaleness.fixtures: @Stale(after) is a duration (6h, 30m, 1d) or forever, not often"
 
 ### Requirement: How important a call is
-An endpoint's calls SHALL run at its `@Priority`; without one, at its caller's (`Steward.at`), else NORMAL.
+An endpoint's calls SHALL run at its `@RunsAt`; without one, at its caller's (`Steward.at`), else NORMAL.
 
 Checked by: `EndpointsTest`
 
 #### Scenario: The caller's priority
-- **WHEN** 200 of 950 are left (under the 30% floor) and `odds`, which has no `@Priority`, is called inside
+- **WHEN** 200 of 950 are left (under the 30% floor) and `odds`, which has no `@RunsAt`, is called inside
   `Steward.at(Priority.OPTIONAL, ...)`
 - **THEN** the call is refused before it's sent
 
@@ -1219,7 +1215,7 @@ Checked by: `FetchLogTest`
 - **THEN** it's saved and logged as in a plan
 
 ### Requirement: Reads
-`endpoints.read(method, args, reader)` SHALL fetch first only when the call is due and affordable, then run the reader;
+`endpoints.call(method, args).read(reader)` SHALL fetch first only when the call is due and affordable, then run the reader;
 when it's due but only the reserve is left, it SHALL run the reader on the saved data within `stale-if-low`, else refuse.
 
 Checked by: `ReadsTest`
@@ -1290,7 +1286,7 @@ Checked by: `EndpointPlansTest`
 ### Requirement: Checked at start-up
 Steward SHALL check every endpoint at start-up and stop the start, naming the method and what's wrong, for a SpEL
 expression that doesn't parse, an `after` that isn't a method or makes a loop, or two overloads with the same number
-of parameters; it SHALL warn about a `@SaveWith` method with no `@StaleAfter` or `stale-after` rule.
+of parameters; it SHALL warn about a `@SaveWith` method with no `@Stale(after)` or `stale-after` rule.
 
 Checked by: `EndpointsTest`
 
@@ -1429,7 +1425,7 @@ Checked by: `ActionInfoTest`, `TypedActionsTest`
 
 ### Requirement: Action classes: units, calls lists and cost
 An action class SHALL run and be confirmed `units` times (cost × units), SHALL take a calls list
-(`Calls.of(Squads.class, …)`), "up to" from `@AtMost`, priority from `@Priority`, step by step from `@StepByStep`, and
+(`Calls.of(Squads.class, …)`), "up to" from `@AtMost`, priority from `@RunsAt`, step by step from `@StepByStep`, and
 SHALL hold its likely cost while it runs with `@Held`; one implementing `cost()` SHALL cost what it returns.
 `steward.likely(job)` and `most(job)` SHALL say what a job of it is likely to cost and the most lately.
 
@@ -1464,7 +1460,7 @@ Checked by: `ActionInfoTest`, `SpendsTest`, `AnnotatedCallsTest`
 
 #### Scenario: Cost on a type
 - **WHEN** `@Spends(value = "goal-api", cost = 2) record Squads() implements StewardAction` is declared
-- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost (and @Priority for a priority)"
+- **THEN** the start fails: "Squads: @Spends cost is for methods; use @Cost (and @RunsAt for a priority)"
 
 ### Requirement: One estimate
 `steward.estimate(work)`, `steward.estimate(resource, cost)` and `plan.estimate()` SHALL answer one `Estimate`:
@@ -1512,17 +1508,17 @@ Checked by: `CallHandleTest`
 - **THEN** `call(ScoresApi::squad, 65).due()` is due, "never fetched"
 
 ### Requirement: The handle's other verbs
-The handle's `read`, `readWithInfo`, `evict` and `fetchedBefore` SHALL do what the endpoint-wide `read`,
-`readWithInfo`, `evict` and `fetched` do; those SHALL still work in 0.14, deprecated.
+Reading, evicting and carrying over one call SHALL go through its handle only (`read`, `readWithInfo`, `evict`,
+`fetchedBefore`); `StewardEndpoints` SHALL have no `read`, `readWithInfo`, `evict` or `fetched` of its own.
 
-Checked by: `CallHandleTest`, `DeprecatedNamesTest`
+Checked by: `CallHandleTest`, `PublicApiTest`
 
 #### Scenario: Same answer either way
-- **WHEN** PL isn't due and `call(ScoresApi::fixtures, "PL").read(reader)` and the deprecated `read(ScoresApi::fixtures, "PL", reader)` both run
-- **THEN** both return the reader's result and neither makes a call
+- **WHEN** PL isn't due and `call(ScoresApi::fixtures, "PL").read(reader)` runs
+- **THEN** it returns the reader's result with no call, and `StewardEndpoints.read` isn't in the public API
 
 ### Requirement: Rules given the call
-A rule class (`LastPage`, `ExpectedPages`, `Saver`) SHALL be able to take the call (`StewardEndpoints.Call`)
+A rule class (`LastPage`, `ExpectedPages`, `Saver`) SHALL be able to take the call (`StewardEndpoints.Args`)
 in place of an arguments record, its values read by parameter name; a record SHALL still work. Steward SHALL provide
 `LastPage.WhenEmpty` (the page has no items) and `LastPage.WhenShort` (fewer items than a full page, the size from
 `@Pages(size)`), finding the items as the response itself when it's a list, else its first list field.
@@ -1530,7 +1526,7 @@ in place of an arguments record, its values read by parameter name; a record SHA
 Checked by: `PageRulesTest`
 
 #### Scenario: By name
-- **WHEN** `results(league, page)`'s `until` rule is `boolean last(Results r, Call call)` reading `call.arg("league")`, and PL is called
+- **WHEN** `results(league, page)`'s `until` rule is `boolean last(Results r, Args args)` reading `args.arg("league")`, and PL is called
 - **THEN** the rule sees "PL", with no record declared
 
 #### Scenario: A short page
@@ -1556,3 +1552,64 @@ Checked by: `NoSpringTest`
 #### Scenario: A vendor SDK
 - **WHEN** a plain Java app registers an SDK interface with `@Stale(after = "6h")` and reads `call(Sdk::fixtures, "PL")` twice
 - **THEN** the SDK is called once, with no Spring jar loaded
+
+### Requirement: Hooks for adapters
+What a client adapter or a test tells Steward SHALL be on `steward.hooks()`: `check`, `spent`, `said`, `answered`,
+`refusedByApi`, `rateLimited`, `pace`, `usage`, `catchUp` and `refusals`. `Steward` itself SHALL have none of them.
+
+Checked by: `HooksTest`, `PublicApiTest`
+
+#### Scenario: The API said
+- **WHEN** `steward.hooks().said("scores-api", 52L, 1000L, null)` runs on a 1,000-a-day allowance
+- **THEN** `steward.balance("scores-api").remaining()` is 52, and `Steward.said` isn't in the public API
+
+### Requirement: Due calls as handles
+`endpoints.calls(m).due()` and `plan.due()` SHALL return a handle (`EndpointCall`) for each call due now, whose
+`args()` gives its values by name; a handle's `fetch()` SHALL fetch it whatever its age. `EndpointCalls` SHALL have no
+public `fetch`, `dueArgs`, `waitsFor` or `stepByStep`.
+
+Checked by: `CallHandleTest`, `PublicApiTest`
+
+#### Scenario: Two due
+- **WHEN** PL, ELC and FAC are ticked, FAC's fixtures were fetched an hour ago and the rule says 6h
+- **THEN** `calls(ScoresApi::fixtures).due()` has two handles, `args().text("league")` "PL" and "ELC", and `fetchIfDue()` on each makes 2 calls; `call(ScoresApi::fixtures, "FAC").fetch()` calls again
+
+### Requirement: Pricing by name
+`StewardActions` SHALL price work by name with `estimate(Ask)` and `estimate(List<Ask>)` only, an `Ask` holding the
+action's name, units, and optionally its fields, settings or calls list.
+
+Checked by: `ActionsByNameTest`, `StewardWebControllerTest`
+
+#### Scenario: One ask
+- **WHEN** `estimate(Ask.of("squads").units(12))` runs with 900 of 1,000 remaining and 50 spare
+- **THEN** the one choice reads "up to 12 calls · 850 remaining", affordable
+
+### Requirement: Answers without public constructors
+`Estimate`, `Calls.Answer` and `Calls.Line` SHALL have no public constructor; Steward's web API and Actuator endpoint
+SHALL answer them with the same JSON fields as in 0.14.
+
+Checked by: `AnswersJsonTest`, `PublicApiTest`
+
+#### Scenario: Same JSON
+- **WHEN** `GET {base}/actions/squads/estimate?units=12` is asked with 900 of 1,000 remaining
+- **THEN** it answers `"affordable": true`, `"cost": 12`, `"text": "up to 12 calls · 850 remaining"` and the other 0.14 fields
+
+### Requirement: A store from get and put
+`AllowanceStore.of(AllowanceStore.KeyValue)` SHALL keep Steward's count, runs, periods, shares and fetch log through
+the `KeyValue`'s `get`, `put` and `remove` alone, across restarts.
+
+Checked by: `KeyValueStoreTest`
+
+#### Scenario: Over a map
+- **WHEN** 3 calls are spent and PL's fixtures fetched over a map, then a new Steward starts over the same map
+- **THEN** it has 996 of 1,000 remaining, and PL's fixtures aren't due
+
+### Requirement: A store that keeps no fetch log
+Registering endpoints over a store of the app's own that doesn't keep a fetch log SHALL log a warning naming the
+store and the API.
+
+Checked by: `KeyValueStoreTest`
+
+#### Scenario: Warned
+- **WHEN** `ScoresApi` is registered over a store that implements only `read`, `write`, `recordRun` and `recentRuns`
+- **THEN** a warning reads "MyStore keeps no fetch log: every call of scores-api's endpoints is always due"

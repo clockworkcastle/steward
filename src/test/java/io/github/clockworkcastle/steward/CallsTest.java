@@ -23,9 +23,9 @@ class CallsTest {
     void theDueCallsAreNumberedInOrderAndPricedAsTheActionIs() {
         ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged();
         Calls b = Calls.of(squads, () -> List.of(
-                new Calls.Call("Brentford · squad", "players and their season stats", "Tue 8 Dec", false, "saved after their last game"),
-                new Calls.Call("Peterborough United · squad", "players and their season stats", "Tue 8 Dec", true),
-                new Calls.Call("Oxford United · squad", "players and their season stats", "Wed 9 Dec", true)));
+                new Calls.Entry("Brentford · squad", "players and their season stats", "Tue 8 Dec", false, "saved after their last game"),
+                new Calls.Entry("Peterborough United · squad", "players and their season stats", "Tue 8 Dec", true),
+                new Calls.Entry("Oxford United · squad", "players and their season stats", "Wed 9 Dec", true)));
         Calls.Answer a = b.answer(steward);
         assertThat(a.api()).isEqualTo("scores-api");
         assertThat(a.action()).isEqualTo("squads");
@@ -43,9 +43,9 @@ class CallsTest {
     void creditsAndAnEssentialAction() {
         ActionInfo window = ActionInfo.of("odds-api", "bet window", Cost.each(1)).at(Priority.ESSENTIAL);
         Calls.Answer a = Calls.of(window, () -> List.of(
-                new Calls.Call("Match result", null, null, true), new Calls.Call("Both teams to score", null, null, true),
-                new Calls.Call("Total goals", null, null, true), new Calls.Call("Corners", null, null, true),
-                new Calls.Call("Cards", null, null, true))).answer(steward);
+                new Calls.Entry("Match result", null, null, true), new Calls.Entry("Both teams to score", null, null, true),
+                new Calls.Entry("Total goals", null, null, true), new Calls.Entry("Corners", null, null, true),
+                new Calls.Entry("Cards", null, null, true))).answer(steward);
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
         assertThat(a.unit()).isEqualTo("credits");
         assertThat(a.due()).isEqualTo(5);
@@ -55,7 +55,7 @@ class CallsTest {
     @Test
     void nothingDueIsNothingSpentAndNothingAsked() {
         ActionInfo fixtures = ActionInfo.of("scores-api", "fixtures", Cost.each(1));
-        Calls.Answer a = Calls.of(fixtures, () -> List.of(new Calls.Call("Premier League · fixtures", null, null, false))).answer(steward);
+        Calls.Answer a = Calls.of(fixtures, () -> List.of(new Calls.Entry("Premier League · fixtures", null, null, false))).answer(steward);
         assertThat(a.cost()).isEqualTo("0 calls");
         assertThat(steward.balance("scores-api").spent()).isZero();
     }
@@ -64,7 +64,7 @@ class CallsTest {
     void theEndpointAnswersADeclaredBreakdownAndNothingForAnOtherAction() {
         ActionInfo squads = ActionInfo.of("scores-api", "squads", Cost.each(1));
         StewardActuatorEndpoint endpoint = new StewardActuatorEndpoint(steward,
-                List.of(Calls.of(squads, () -> List.of(new Calls.Call("Oxford United · squad", null, null, true)))));
+                List.of(Calls.of(squads, () -> List.of(new Calls.Entry("Oxford United · squad", null, null, true)))));
         assertThat(endpoint.breakdown("scores-api", "squads").due()).isEqualTo(1);
         assertThat(endpoint.breakdown("scores-api", "highlights")).as("404").isNull();
         assertThatThrownBy(() -> new StewardActuatorEndpoint(steward, List.of(Calls.of(squads, List::of), Calls.of(squads, List::of))))
@@ -75,9 +75,9 @@ class CallsTest {
 
     static Calls fixtures(boolean... due) {
         return Calls.of(FIXTURES, () -> {
-            List<Calls.Call> calls = new java.util.ArrayList<>();
+            List<Calls.Entry> calls = new java.util.ArrayList<>();
             for (int i = 0; i < due.length; i++) {
-                calls.add(new Calls.Call("Competition " + (i + 1) + " · fixtures", null, null, due[i]));
+                calls.add(new Calls.Entry("Competition " + (i + 1) + " · fixtures", null, null, due[i]));
             }
             return calls;
         });
@@ -119,13 +119,13 @@ class CallsTest {
         assertThat(b).extracting(Calls.Answer::action, Calls.Answer::due, Calls.Answer::total, Calls.Answer::cost)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("fixtures", 2, 3, "2 calls"),
                         org.assertj.core.groups.Tuple.tuple("live match", 60, 60, "120 calls"));
-        assertThat(b.get(0).calls()).extracting(Calls.Item::order).containsExactly(1, null, 2);
+        assertThat(b.get(0).calls()).extracting(Calls.Line::order).containsExactly(1, null, 2);
         assertThat(b.get(1).calls()).isEmpty();
 
         List<Calls.Answer> all = plan.all().breakdown();
         assertThat(all.get(0).due()).isEqualTo(3);
         assertThat(all.get(0).cost()).isEqualTo("3 calls");
-        assertThat(all.get(0).calls()).extracting(Calls.Item::order).containsExactly(1, 2, 3);
+        assertThat(all.get(0).calls()).extracting(Calls.Line::order).containsExactly(1, 2, 3);
 
         assertThat(s.plan().afterTheReset(FIXTURES.times(40)).breakdown().get(0).cost()).isEqualTo("40 calls after the reset");
     }

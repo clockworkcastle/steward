@@ -102,7 +102,7 @@ final class EndpointRules {
 
     /** Start-up: each field of an arguments record names a parameter. */
     static void checkArgs(Endpoint e, Class<?> record, String where) {
-        if (!record.isRecord() || record == StewardEndpoints.Call.class) {
+        if (!record.isRecord() || record == StewardEndpoints.Args.class) {
             return;
         }
         for (RecordComponent rc : record.getRecordComponents()) {
@@ -115,8 +115,8 @@ final class EndpointRules {
 
     /** The arguments record a rule takes, filled from the call's arguments by name (null for Void). */
     static Object args(Endpoint e, Class<?> record, Object[] args) {
-        if (record == StewardEndpoints.Call.class) {
-            return new StewardEndpoints.Call(e.name, e.argMap(args));
+        if (record == StewardEndpoints.Args.class) {
+            return new StewardEndpoints.Args(e.name, e.argMap(args));
         }
         if (!record.isRecord()) {
             return null;

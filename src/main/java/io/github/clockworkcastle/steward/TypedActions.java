@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import io.github.clockworkcastle.steward.endpoint.RunsAt;
 import io.github.clockworkcastle.steward.endpoint.StepByStep;
 import java.util.Collections;
 import io.github.clockworkcastle.steward.endpoint.CostEach;
@@ -23,7 +24,7 @@ import io.github.clockworkcastle.steward.endpoint.AtMost;
 
 /**
  * ActionInfo classes ({@link StewardAction}) as Steward reads them: the {@link ActionInfo} a costed one is (its @Spends,
- * @Cost, @Priority, @StepByStep, @Held), its name, its fields by name, and one built from text (the web API). Core: no Spring.
+ * @Cost, @RunsAt, @StepByStep, @Held), its name, its fields by name, and one built from text (the web API). Core: no Spring.
  */
 final class TypedActions {
 
@@ -45,7 +46,7 @@ final class TypedActions {
         Spends s = type.getAnnotation(Spends.class);
         if (s != null && (s.cost() != 1 || s.priority().length > 0)) {
             throw new IllegalStateException(type.getSimpleName() + ": @Spends cost is for methods; use @Cost"
-                    + " (and @Priority for a priority)");
+                    + " (and @RunsAt for a priority)");
         }
         return s;
     }
@@ -64,8 +65,7 @@ final class TypedActions {
                     + " costs nothing (it has no @Spends): publish it, or mark it @Spends(\"…\") with its @Cost to run it");
         }
         ActionInfo a = ActionInfo.of(api.value(), name(type), Cost.each(each));
-        io.github.clockworkcastle.steward.endpoint.Priority importance =
-                type.getAnnotation(io.github.clockworkcastle.steward.endpoint.Priority.class);
+        RunsAt importance = type.getAnnotation(RunsAt.class);
         a = importance != null ? a.at(importance.value()) : a;
         a = type.isAnnotationPresent(AtMost.class) ? a.ranged() : a;
         a = type.isAnnotationPresent(Held.class) ? a.holding() : a;
@@ -107,7 +107,7 @@ final class TypedActions {
         return ran;
     }
 
-    /** Its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
+    /** Its own cost (if it has one) and the calls it sets off straight away (@Stale(on, now)). */
     static List<Work> work(Steward steward, StewardAction action) {
         List<Work> out = new ArrayList<>();
         if (costed(action.getClass())) {

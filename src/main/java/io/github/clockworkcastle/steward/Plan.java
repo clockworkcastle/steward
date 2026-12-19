@@ -42,11 +42,11 @@ public final class Plan {
     private final Steward steward;
     private final Estimates estimates;
     /** What was added: for a list of calls, its due and total counts, read when it was added. */
-    private record Entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
+    private record Entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Entry> calls) {
     }
 
     private final List<Entry> entries = new ArrayList<>();
-    private final List<FetchWork> endpointWork = new ArrayList<>();       // what run() makes: endpoints' or calls defined by hand
+    private final List<EndpointCalls> endpointWork = new ArrayList<>();       // what run() makes: endpoints' or calls defined by hand
     private String other;                                                 // a piece of work run() can't make (null: none)
     private String resource;
     private boolean all;
@@ -61,7 +61,7 @@ public final class Plan {
         return put(work, false);
     }
 
-    /** An action class: its own cost (if it has one) and the calls it sets off straight away (@StaleOn now). */
+    /** An action class: its own cost (if it has one) and the calls it sets off straight away (@Stale(on, now)). */
     public Plan add(StewardAction action) {
         TypedActions.work(steward, action).forEach(this::add);
         return this;
@@ -84,31 +84,31 @@ public final class Plan {
     }
 
     private Plan put(Work work, boolean afterTheReset) {
-        if (work instanceof FetchWork fw && !afterTheReset) {
+        if (work instanceof EndpointCalls fw && !afterTheReset) {
             endpointWork.add(fw);
         } else if (other == null) {
             other = work instanceof Calls c ? c.action().name() : work.job().action().name();
         }
         if (work instanceof Calls c) {
-            List<Calls.Call> calls = c.calls();             // read once: an estimate and a confirmation count the same
+            List<Calls.Entry> calls = c.calls();             // read once: an estimate and a confirmation count the same
             if (calls.stream().anyMatch(x -> x.cost() != null)) {
                 // calls with their own costs (12 competitions at 2 credits): counted in the API's units, so the offer
                 // prices each call at its own cost rather than the action's per unit
                 ActionInfo a = c.action();
                 long each = a.estimatedCost().total(1);
-                ToLongFunction<Calls.Call> cost = x -> x.cost() != null ? x.cost() : each;
+                ToLongFunction<Calls.Entry> cost = x -> x.cost() != null ? x.cost() : each;
                 return entry(new ActionInfo(a.resource(), a.name(), Cost.each(1), a.mode(), a.priority(), a.upTo(), a.held()),
-                        calls.stream().filter(Calls.Call::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
+                        calls.stream().filter(Calls.Entry::due).mapToLong(cost).sum(), calls.stream().mapToLong(cost).sum(),
                         "", afterTheReset, List.copyOf(calls));
             }
-            return entry(c.action(), calls.stream().filter(Calls.Call::due).count(), calls.size(), "", afterTheReset,
+            return entry(c.action(), calls.stream().filter(Calls.Entry::due).count(), calls.size(), "", afterTheReset,
                     List.copyOf(calls));
         }
         Job j = work.job();
         return entry(j.action(), j.count(), j.count(), j.key(), afterTheReset, null);
     }
 
-    private Plan entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Call> calls) {
+    private Plan entry(ActionInfo action, long due, long all, String settings, boolean afterTheReset, List<Calls.Entry> calls) {
         if (resource == null) {
             resource = action.resource();
             steward.recheckIfOld(resource);
@@ -120,8 +120,8 @@ public final class Plan {
         return this;
     }
 
-    /** The endpoint calls due now (StewardEndpoints), for an app that makes them itself: {@code for (Call c : plan.due()) …}. */
-    public List<StewardEndpoints.Call> due() {
+    /** The endpoint calls due now, as handles, for an app that makes them itself: {@code for (EndpointCall c : plan.due()) c.fetchIfDue();}. */
+    public List<EndpointCall> due() {
         return endpointWork.stream().flatMap(ec -> ec.due().stream()).toList();
     }
 
@@ -136,18 +136,18 @@ public final class Plan {
             throw new IllegalStateException("run() makes endpoint calls only; " + other + " isn't one (run it with steward.run)");
         }
         Total t = sum();
-        boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(FetchWork::stepByStep);
+        boolean cut = !endpointWork.isEmpty() && endpointWork.stream().allMatch(EndpointCalls::stepByStep);
         if (!t.fits() && !cut) {
             return new Steward.Ran<>(0, 0, "Not run: " + t.text());
         }
-        List<FetchWork> ordered = new ArrayList<>(endpointWork.stream().filter(ec -> !waits(ec)).toList());
+        List<EndpointCalls> ordered = new ArrayList<>(endpointWork.stream().filter(ec -> !waits(ec)).toList());
         ordered.addAll(endpointWork.stream().filter(this::waits).toList());
         long before = steward.balance(resource()).spent();
         int made = 0;
         String stopped = null;
         work:
-        for (FetchWork ec : ordered) {
-            for (Object args : ec.dueArgs()) {
+        for (EndpointCalls ec : ordered) {
+            for (Object[] args : ec.dueArgs()) {
                 try {
                     ec.fetch(args);
                     made++;
@@ -161,7 +161,7 @@ public final class Plan {
     }
 
     /** Whether an endpoint's calls wait on another endpoint in this plan (its @ForEach after). */
-    private boolean waits(FetchWork ec) {
+    private boolean waits(EndpointCalls ec) {
         return endpointWork.stream().anyMatch(ec::waitsFor);
     }
 
@@ -225,8 +225,8 @@ public final class Plan {
         for (Entry e : entries) {
             Calls.Answer a;
             if (e.calls() != null) {
-                List<Calls.Call> calls = !all ? e.calls() : e.calls().stream()
-                        .map(c -> new Calls.Call(c.label(), c.why(), c.group(), true, null, c.cost())).toList();
+                List<Calls.Entry> calls = !all ? e.calls() : e.calls().stream()
+                        .map(c -> new Calls.Entry(c.label(), c.why(), c.group(), true, null, c.cost())).toList();
                 a = Calls.of(e.action(), () -> calls).answer(steward);
             } else {
                 ActionInfo x = e.action();

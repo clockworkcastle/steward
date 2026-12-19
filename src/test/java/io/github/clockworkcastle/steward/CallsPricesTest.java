@@ -14,8 +14,8 @@ class CallsPricesTest {
 
     @Test
     void callsOfTheirOwnCostAreAddedUp() {
-        List<Calls.Call> twelve = java.util.stream.IntStream.range(0, 12)
-                .mapToObj(i -> new Calls.Call("league " + i, null, null, true, null, 2L)).toList();
+        List<Calls.Entry> twelve = java.util.stream.IntStream.range(0, 12)
+                .mapToObj(i -> new Calls.Entry("league " + i, null, null, true, null, 2L)).toList();
         Calls.Answer a = Calls.of(matchResult, () -> twelve).answer(steward);
         assertThat(a.calls()).allSatisfy(i -> assertThat(i.cost()).isEqualTo(2));
         assertThat(a.amount()).isEqualTo(24);
@@ -24,10 +24,10 @@ class CallsPricesTest {
 
     @Test
     void plainCallsAreAtTheActionsCostAsBefore() {
-        List<Calls.Call> three = List.of(new Calls.Call("a", null, null, true), new Calls.Call("b", null, null, true),
-                new Calls.Call("c", null, null, false, "saved today"));
+        List<Calls.Entry> three = List.of(new Calls.Entry("a", null, null, true), new Calls.Entry("b", null, null, true),
+                new Calls.Entry("c", null, null, false, "saved today"));
         Calls.Answer a = Calls.of(ActionInfo.of("scores-api", "squads", Cost.each(1)).ranged(), () -> three).answer(steward);
-        assertThat(a.calls()).extracting(Calls.Item::cost).containsExactly(1L, 1L, 1L);
+        assertThat(a.calls()).extracting(Calls.Line::cost).containsExactly(1L, 1L, 1L);
         assertThat(a.amount()).as("the due ones").isEqualTo(2);
         assertThat(a.cost()).isEqualTo("up to 2 calls");
     }

@@ -202,7 +202,7 @@ public interface ScoresApi {
 
     @GetExchange("/results/{league}")
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Priority(OPTIONAL)                      // only while plenty is left
+    @RunsAt(OPTIONAL)                      // only while plenty is left
     @Stale(after = "forever")                              // last season never changes
     Results results(@PathVariable String league, @RequestParam int page);
 
@@ -238,7 +238,7 @@ public interface ScoresApi {
 | `@DeleteExchange`, `@PatchExchange`, `@PostExchange`, `@PutExchange` | Spring | the same as `@GetExchange`, for DELETE, PATCH, POST and PUT | – |
 | `@GetExchange("/fixtures/{league}")` | Spring | send a GET request to this path | – |
 | `@HttpExchange` | Spring | on the interface: it's an HTTP client; with a path, the start every method's path shares | – |
-| `@Priority(OPTIONAL)` | Steward | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
+| `@RunsAt(OPTIONAL)` | Steward | the [priority](#priorities) its calls run at (`OPTIONAL` by static import from `Priority`) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | Steward | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@PathVariable` | Spring | this parameter fills `{league}` in the path | – |
 | `@RequestBody` | Spring | this parameter is sent as the request's body | – |
@@ -338,7 +338,7 @@ public interface ScoresApi {
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Priority(OPTIONAL)
+    @RunsAt(OPTIONAL)
     @Stale(after = "forever")
     Results results(String league, int page);
 
@@ -365,7 +365,7 @@ public interface ScoresApi {
 |---|---|---|
 | `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
 | `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
-| `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
+| `@RunsAt(OPTIONAL)` | the [priority](#priorities) its calls run at (`OPTIONAL` by static import from `Priority`) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@Stale(after = "6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@Stale(on = GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
@@ -514,7 +514,7 @@ public interface ScoresApi {
     List<Fixture> fixtures(String league);
 
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Priority(OPTIONAL)
+    @RunsAt(OPTIONAL)
     @Stale(after = "forever")
     Results results(String league, int page);
 
@@ -543,7 +543,7 @@ public interface ScoresApi {
 | `@Cost(1)` | what one call costs, before it's sent; on the interface, every method without its own ([any rule](#each-calls-values)) | learnt from the API's headers; 1 until then |
 | `@CostEach` | on a parameter: the cost multiplies by its items (a list's size, a comma-separated text's parts, a number) | – |
 | `@CountFrom(UsageShown.class)` | your class reads the API's remaining count from a response, so Steward's count follows it (only if the SDK shows it) | Steward counts each call at its `@Cost` |
-| `@Priority(OPTIONAL)` | the [priority](#priorities) its calls run at (the level by static import) | `NORMAL` |
+| `@RunsAt(OPTIONAL)` | the [priority](#priorities) its calls run at (`OPTIONAL` by static import from `Priority`) | `NORMAL` |
 | `@Pages(param = "page", atMost = 5, until = LastResultsPage.class)` | it comes a page at a time, until your class says the response was the last; `expect = SeasonSaved.class`: how many pages your class expects a call to take (empty: not known), counted before what Steward has learnt or `atMost` | one page |
 | `@Stale(after = "6h")` | how long after it's fetched its data goes stale and it's due again: a duration or `forever` | always due |
 | `@Stale(on = GameFinished.class)` | the [actions](#actions) it goes stale on; `now = true`: fetched straight away | never by an action |
@@ -892,7 +892,7 @@ yourself; Steward treats them exactly like headers:
 
 ```java
 Fixtures f = scores.get().uri("/fixtures/{league}", "PL").retrieve().body(Fixtures.class);
-steward.said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
+steward.hooks().said("scores-api", f.rateLimit().remaining(), f.rateLimit().limit(), f.rateLimit().resetsAt());
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -1274,9 +1274,19 @@ An API that says nothing about what's remaining is safest in the database.
 
 #### Somewhere Else
 
-Implement `AllowanceStore` (read and write a row per allowance, record and read runs) and make it a bean.
-`MemoryAllowanceStore` is a short example to start from.
-Without Spring, pass it to `new Steward(...)` instead.
+Give Steward three methods over your storage (Redis, a file, a cloud table), and it keeps everything there: the
+count, runs, periods, shares and the fetch log, as text under keys starting `steward/`:
+
+```java
+AllowanceStore store = AllowanceStore.of(new AllowanceStore.KeyValue() {
+    public String get(String key) { return redis.get(key); }
+    public void put(String key, String value) { redis.set(key, value); }
+    public void remove(String key) { redis.del(key); }
+});
+```
+
+Make `store` a bean, or, without Spring, pass it to `new Steward(...)`. A class implementing `AllowanceStore` directly
+must keep the fetch log too, or every endpoint call is always due; Steward warns at start-up if it doesn't.
 
 #### Your Own Migrations (Flyway, Liquibase)
 
@@ -1432,7 +1442,7 @@ steward.all();   // every allowance's balance, in the order declared
 
 <sub>Example: [Football Scores API](#example)</sub>
 
-To ask the API itself now, call `steward.catchUp("scores-api")`. It asks the allowance's
+To ask the API itself now, call `steward.hooks().catchUp("scores-api")`. It asks the allowance's
 [usage endpoint](#usage-check), if it has one, and the next balance shows the API's own count.
 
 #### Spare Capacity
@@ -1441,7 +1451,7 @@ Background work that only needs to run when the calls are there (refreshing data
 can ask whether now is a good time:
 
 ```java
-Estimate e = steward.estimate(new LastSeason().times(40));   // a @Priority(OPTIONAL) action
+Estimate e = steward.estimate(new LastSeason().times(40));   // a @RunsAt(OPTIONAL) action
 if (e.affordable()) loadLastSeason("PL");                    // plenty remaining: go ahead
 if (e.useItOrLoseIt()) refreshSquads();                      // lots unused, and the reset is near
 ```
@@ -1877,7 +1887,7 @@ what one costs; one that costs nothing needs nothing more.
 public record Fixtures() implements StewardAction {}
 
 @Spends("scores-api") @Cost(1) @AtMost                                     // 1 per page, up to that many
-@Priority(OPTIONAL)
+@RunsAt(OPTIONAL)
 public record LastSeason() implements StewardAction {}
 
 @Spends("scores-api") @Cost(2) @StepByStep @Held                     // 2 per refresh: /live, /stats
@@ -1897,7 +1907,7 @@ public record GameFinished(String league, long game, List<Long> team) implements
 |---|---|---|---|
 | `@Spends("scores-api")` | which allowance it spends: without it, it costs nothing | for one that spends | costs nothing |
 | `@Cost(2)` | your estimated cost of one; runs then learn the [actual cost](#actual-cost). Or `@CostEach` on a field, or your own `cost()` | no | 1 |
-| `@Priority(OPTIONAL)` | the [priority](#priorities) it runs at (the level by static import) | no | `NORMAL` |
+| `@RunsAt(OPTIONAL)` | the [priority](#priorities) it runs at (`OPTIONAL` by static import from `Priority`) | no | `NORMAL` |
 | `@StepByStep` | each call checked; it stops when the next won't fit | no | all-or-nothing |
 | `@AtMost` | its units are a most, not an exact count ("up to 40 calls") | no | exact |
 | `@Held` | [holds its likely cost](#runs) while it runs, so other work can't take it | no | holds nothing |
@@ -1992,7 +2002,7 @@ a person sees: the action's priority, the unit, how many are due, their order an
 
 ```java
 Calls squads = Calls.of(SQUADS, () -> teams.playingSoon().stream()
-        .map(t -> new Calls.Call(t.name() + " · squad", "players and their season stats", t.nextGameDay(),
+        .map(t -> new Calls.Entry(t.name() + " · squad", "players and their season stats", t.nextGameDay(),
                 t.squadIsOld(), t.squadIsOld() ? null : "saved after their last game"))
         .toList());
 
@@ -2034,7 +2044,7 @@ Squad squad(@PathVariable long id);
 @GetExchange("/results/{league}")
 @ForEach(Leagues.class)                                               // one call per ticked league
 @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-@Priority(OPTIONAL)
+@RunsAt(OPTIONAL)
 Results results(@PathVariable String league, @RequestParam int page);
 
 @GetExchange("/odds/{event}")
@@ -2077,7 +2087,7 @@ record LastResultsPage() implements LastPage<Results, Void> {
 - **Pages** – called until `until` says it was the last, or `atMost`; estimates count `atMost` until a call's page
   count is learnt. Most APIs need no class of their own: `LastPage.WhenEmpty` (the page has no items) or
   `LastPage.WhenShort` with `@Pages(size = 100)` (fewer items than a full page). A class that needs the call's values
-  takes the call: `LastPage<Results, Call>`, reading `call.text("league")`.
+  takes the call's values: `LastPage<Results, Args>`, reading `args.text("league")`.
 - **Costs** – `@Cost` when you know it before the call, times each `@CostEach` parameter's items; otherwise learnt
   from the API's headers (1 until then). The headers are read after every call either way, and Steward warns when
   they disagree with `@Cost`.
@@ -2184,7 +2194,7 @@ public interface ScoresApi {
     @GetExchange("/results/{league}")
     @ForEach(Leagues.class)
     @Pages(param = "page", atMost = 5, until = LastResultsPage.class)
-    @Priority(OPTIONAL)                                        // only while plenty is left
+    @RunsAt(OPTIONAL)                                        // only while plenty is left
     @Stale(after = "forever")                                                // last season never changes
     @SaveWith(ResultSaver.class)
     Results results(@PathVariable String league, @RequestParam int page);
@@ -2272,7 +2282,7 @@ Calls bettingWindow = endpoints.calls(ScoresApi.class, api -> api.odds(null, Lis
 A call's label shows only what differs between its calls ("ev-1", "ev-2"), in your words with `CallNames`.
 
 Each call in a calls answer carries its own cost (an endpoint's, from `@Cost` and `@CostEach`), and the answer's total
-adds the due ones up: a list of 12 calls at 2 credits reads "24 credits". A plain `Calls.Call` costs the action's cost
+adds the due ones up: a list of 12 calls at 2 credits reads "24 credits". A plain `Calls.Entry` costs the action's cost
 per unit, unless you give it its own (its last argument).
 
 ### When It's Due
@@ -2371,9 +2381,9 @@ Spring's cache (Caffeine, say), with `has` so a restart that empties it makes th
 ```java
 @SaveWith(CachedFixtures.class)
 
-record CachedFixtures(FixtureCache cache) implements Saver<List<Fixture>, Call> {      // Call: the call's values by name
-    public void save(List<Fixture> response, Call call) { cache.put(call.text("league"), response); }
-    public boolean has(Call call) { return cache.has(call.text("league")); }
+record CachedFixtures(FixtureCache cache) implements Saver<List<Fixture>, Args> {      // Args: the call's values by name
+    public void save(List<Fixture> response, Args args) { cache.put(args.text("league"), response); }
+    public boolean has(Args args) { return cache.has(args.text("league")); }
 }
 ```
 
@@ -2530,7 +2540,7 @@ its answers with whatever web server your app uses:
 
 ```java
 StewardActions actions = StewardActions.of(steward, List.of(squadsCalls), List.of(Fixtures.class, Squads.class));
-Estimate e = actions.estimate("squads", 75, null);   // affordable? ask first? e.ask(), e.why(), e.choices()
+Estimate e = actions.estimate(Ask.of("squads").units(75));   // affordable? ask first? e.ask(), e.why(), e.choices()
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>
@@ -2660,7 +2670,7 @@ a running app (a new Steward in memory waits for the API's count first). With a 
 
 ```java
 Steward steward = Steward.forTests(Clock.fixed(tenAm, ZoneOffset.UTC), new ScoresAllowance());
-steward.said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaining
+steward.hooks().said("scores-api", 52L, 1000L, null);   // as if the API said 52 remaining
 ```
 
 <sub>Example: [Football Scores API](#example)</sub>

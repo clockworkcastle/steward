@@ -74,33 +74,58 @@ public final class StewardActions {
     }
 
     /** Whether this name is an action class ("live-refresh"). */
-    public boolean isClass(String name) {
+    boolean isClass(String name) {
         return classes.containsKey(name);
     }
 
     /**
-     * A part of a plan as asked for: an action and either its units, or its own calls list priced call by call
-     * ({@code calls} "due": the calls due now, the default when no units are given; "all": every call, as from fresh).
+     * Work asked for by name: an action and its units ({@code Ask.of("squads").units(12)}), an action class from its
+     * fields as text ({@code Ask.of("extra-markets").fields(Map.of("markets", "btts"))}), or an action's own calls list,
+     * call by call ({@code calls}: "due", the default when nothing else is given, or "all", as from fresh).
+     * {@code settings}: what a learnt cost depends on (null: none).
      */
-    public record Ask(String action, Long units, String calls) {
+    public record Ask(String action, Long units, String calls, Map<String, String> fields, String settings) {
+
+        /** This action, nothing else said yet. */
+        public static Ask of(String action) {
+            return new Ask(action, null, null, null, null);
+        }
+
+        /** For this many units. */
+        public Ask units(long units) {
+            return new Ask(action, units, calls, fields, settings);
+        }
+
+        /** Its own calls list: "due" or "all". */
+        public Ask calls(String calls) {
+            return new Ask(action, units, calls, fields, settings);
+        }
+
+        /** An action class's fields, as text. */
+        public Ask fields(Map<String, String> fields) {
+            return new Ask(action, units, calls, fields, settings);
+        }
+
+        /** What its learnt cost depends on. */
+        public Ask settings(String settings) {
+            return new Ask(action, units, calls, fields, settings);
+        }
     }
 
-    /** Whether to ask before an action class runs or is published: its own cost and what it sets off straight away. */
-    public Estimate estimate(StewardAction action) {
-        Plan plan = steward.plan().add(action);
-        if (plan.api() == null) {
-            throw new IllegalArgumentException(TypedActions.name(action.getClass()) + " costs nothing and sets nothing off");
+    /**
+     * Whether to ask before this work runs: an action class from its fields (its own cost and what it sets off), or an
+     * action's units or calls list.
+     */
+    public Estimate estimate(Ask ask) {
+        if (ask.units() == null && ask.calls() == null && classes.containsKey(ask.action())) {
+            StewardAction built = TypedActions.build(classes.get(ask.action()), ask.fields() == null ? Map.of() : ask.fields());
+            Plan plan = steward.plan().add(built);
+            if (plan.api() == null) {
+                throw new IllegalArgumentException(ask.action() + " costs nothing and sets nothing off");
+            }
+            return plan.estimate();
         }
-        return plan.estimate();
-    }
-
-    /** The same for an action class by name, built from its fields as text (the web API's query). */
-    public Estimate estimate(String action, Map<String, String> fields) {
-        Class<? extends StewardAction> c = classes.get(action);
-        if (c == null) {
-            throw new IllegalArgumentException("No action class named \"" + action + "\"");
-        }
-        return estimate(TypedActions.build(c, fields));
+        return estimate(List.of(ask));
     }
 
     /**
@@ -141,22 +166,11 @@ public final class StewardActions {
         return a;
     }
 
-    /** Whether to ask before this action runs for this many units (settings: what its learnt cost depends on, or null). */
-    public Estimate estimate(String action, long units, String settings) {
-        ActionInfo a = action(action);
-        return steward.plan().add(new Job(a, checked(units), settings)).estimate();
-    }
-
-    /** Whether to ask before these run, as one plan; every part must be on the same API. */
-    public Estimate estimate(List<Estimate.Part> parts) {
-        return estimateFor(parts == null ? null : parts.stream().map(p -> new Ask(p.action(), p.units(), null)).toList());
-    }
-
     /**
-     * The same, each part given its units or priced from its own calls list (no units: its due calls; calls "all":
-     * every call). The app says which calls (its lists); Steward counts and prices them.
+     * Whether to ask before these run, as one plan; every part must be on the same API. Each part is given its units,
+     * or priced from its own calls list (no units: its due calls; calls "all": every call).
      */
-    public Estimate estimateFor(List<Ask> parts) {
+    public Estimate estimate(List<Ask> parts) {
         if (parts == null || parts.isEmpty()) {
             throw new IllegalArgumentException("A plan needs at least one part");
         }
@@ -170,14 +184,10 @@ public final class StewardActions {
             if (p.units() != null && p.calls() != null) {
                 throw new IllegalArgumentException(p.action() + ": give its units or its calls, not both");
             }
-            plan.add(p.units() != null ? a.times(checked(p.units())) : listed(p.action(), p.calls()));
+            plan.add(p.units() == null ? listed(p.action(), p.calls())
+                    : p.settings() == null ? a.times(checked(p.units())) : new Job(a, checked(p.units()), p.settings()));
         }
         return plan.estimate();
-    }
-
-    /** Whether to ask before an action's calls run: its due calls, or every call ("all"), each at its own cost. */
-    public Estimate estimate(String action, String calls) {
-        return estimateFor(List.of(new Ask(action, null, calls == null ? "due" : calls)));
     }
 
     /** An action's calls list as work: its due calls ("due" or null), or all of them ("all", as if every one were due). */
@@ -193,7 +203,7 @@ public final class StewardActions {
             throw new IllegalArgumentException("calls is \"due\" or \"all\", not \"" + which + "\"");
         }
         return Calls.of(c.action(), () -> c.calls().stream()
-                .map(x -> new Calls.Call(x.label(), x.why(), x.group(), true, null, x.cost())).toList());
+                .map(x -> new Calls.Entry(x.label(), x.why(), x.group(), true, null, x.cost())).toList());
     }
 
     /** The calls this action would make: IllegalArgumentException if it isn't declared, NoSuchElementException if it has no calls list. */

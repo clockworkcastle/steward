@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Where Steward keeps each API's allowance: the app's database (JdbcAllowanceStore: kept across restarts) or memory
- * (MemoryAllowanceStore: started again on a restart, then caught up from the API's own count).
+ * Where Steward keeps each API's allowance: the app's database (JdbcAllowanceStore: kept across restarts), memory
+ * (MemoryAllowanceStore: started again on a restart, then caught up from the API's own count), or a key-value store of
+ * your own ({@link #of(KeyValue)}). A class of your own implementing this directly must override the fetch log's
+ * methods too, or every endpoint call is always due (Steward warns).
  */
 public interface AllowanceStore {
 
@@ -66,6 +68,30 @@ public interface AllowanceStore {
 
     /** Forgets a call's fetch, so it's due (default: nothing kept). */
     default void evictFetch(String resource, String call) {
+    }
+
+    /**
+     * Somewhere of your own to keep Steward's numbers (Redis, a file, a cloud table): text values by key. Give it to
+     * {@link AllowanceStore#of(KeyValue)} and Steward keeps everything through these three.
+     */
+    interface KeyValue {
+
+        /** The value under this key (null: none). */
+        String get(String key);
+
+        /** Keeps this value under this key, replacing any. */
+        void put(String key, String value);
+
+        /** Forgets this key. */
+        void remove(String key);
+    }
+
+    /**
+     * A store over your own key-value storage: the count, runs, periods, shares and the fetch log, each as text under
+     * a key starting {@code steward/}. Kept across restarts.
+     */
+    static AllowanceStore of(KeyValue values) {
+        return new KeyValueAllowanceStore(values);
     }
 
     /** Whether what's spent survives a restart (memory: no, so Steward is careful until the API says its count). */

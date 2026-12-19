@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.15.0 (unreleased)
+
+The last breaking release before 1.0: each public name now means one thing, and `Steward` shows only what an app
+does. Behaviour is unchanged. These renames break without a deprecation step; from 1.0, every rename is deprecated
+for a version first. 0.14's deprecated names are removed.
+
+| 0.14 | 0.15 |
+|---|---|
+| `steward.said(...)`, `spent`, `check`, `answered`, `pace`, `catchUp`, `usage`, `refusals`… | `steward.hooks().said(...)` and so on (for adapters and tests) |
+| `StewardEndpoints.Call` (`call.arg("league")`), its map `args()` | `StewardEndpoints.Args` (`args.arg("league")`, `args.text(...)`), its map `values()` |
+| `Calls.Call` (a call the app lists) | `Calls.Entry` |
+| `Calls.Item` (a line of Steward's answer) | `Calls.Line` |
+| `actions.estimate("squads", 12, null)`, `estimate(name, fields)`, `estimate(name, calls)`, `estimateFor(asks)`, `estimate(parts)`, `estimate(action)` | `actions.estimate(Ask.of("squads").units(12))`, `actions.estimate(List<Ask>)`; an action instance: `steward.estimate(action)` |
+| `endpoints.calls(m).fetch(new Object[] {"PL", 1})`, `dueArgs()` | `endpoints.call(m, "PL", 1).fetch()` (whatever its age) or `.fetchIfDue()`; `calls(m).due()` gives handles |
+| `plan.due()` (values) | `plan.due()` (handles: `args()`, `fetchIfDue()`, `fetch()`) |
+| `@Priority(OPTIONAL)` (the annotation) | `@RunsAt(OPTIONAL)`; the enum stays `Priority` |
+| `new Estimate(...)` and the `Calls` answers' public constructors | none: they're answers; their JSON is unchanged |
+| a store of your own: implement `AllowanceStore` | `AllowanceStore.of(AllowanceStore.KeyValue)`: `get`, `put`, `remove` |
+| `@StaleAfter`, `@StaleOn`, `endpoints.read/readWithInfo/evict/fetched`, `steward.call` (deprecated in 0.14) | removed: `@Stale`, `endpoints.call(...)` handles, `steward.spend` |
+
+- Steward warns at start-up when endpoints are registered over a store of the app's own that keeps no fetch log
+  (every call would be due every time).
+- `public-api.txt`: 707 entries (0.14: 725).
+
 ## 0.14.0 (unreleased)
 
 Clearer names before 1.0. Behaviour is unchanged: what's due, counted and refused is as in 0.13. The 0.13 names still

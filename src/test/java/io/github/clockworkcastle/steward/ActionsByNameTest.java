@@ -36,14 +36,14 @@ class ActionsByNameTest {
     void start() {
         steward = new Steward(List.of(SCORES, ODDS), new MemoryAllowanceStore());
         actions = StewardActions.ofDeclared(steward, List.of(FIXTURES, RESULTS, SQUADS, HIGHLIGHTS, ODDS_ACTION), List.of(Calls.of(SQUADS,
-                () -> List.of(new Calls.Call("Oxford United · squad", null, null, true),
-                        new Calls.Call("Brentford · squad", null, null, false, "saved after their last game")))));
+                () -> List.of(new Calls.Entry("Oxford United · squad", null, null, true),
+                        new Calls.Entry("Brentford · squad", null, null, false, "saved after their last game")))));
     }
 
     @Test
     void oneActionThatFitsJustRuns() {
         steward.said("scores-api", 900L, 1000L, null);
-        Estimate c = actions.estimate("squads", 12, null);
+        Estimate c = actions.estimate(StewardActions.Ask.of("squads").units(12));
         assertThat(c.ask()).isFalse();
         assertThat(c.choices()).singleElement().satisfies(choice -> {
             assertThat(choice.kind()).isEqualTo(Estimate.Kind.ALL);
@@ -57,8 +57,8 @@ class ActionsByNameTest {
     @Test
     void aPlanThatDoesntFitOffersWhatFitsButNotAll() {
         steward.said("scores-api", 110L, 1000L, null);   // 60 above the 50 spare
-        Estimate c = actions.estimate(List.of(new Estimate.Part("fixtures", 6),
-                new Estimate.Part("results", 6), new Estimate.Part("squads", 75)));
+        Estimate c = actions.estimate(List.of(StewardActions.Ask.of("fixtures").units(6),
+                StewardActions.Ask.of("results").units(6), StewardActions.Ask.of("squads").units(75)));
         assertThat(c.ask()).isTrue();
         assertThat(c.choices()).extracting(Estimate.Choice::kind).doesNotContain(Estimate.Kind.ALL).contains(Estimate.Kind.WHAT_FITS, Estimate.Kind.NOT_NOW);
         Estimate.Choice fits = c.choices().stream().filter(x -> x.kind() == Estimate.Kind.WHAT_FITS).findFirst().orElseThrow();
@@ -69,24 +69,24 @@ class ActionsByNameTest {
 
     @Test
     void onePlanIsForOneApi() {
-        assertThatThrownBy(() -> actions.estimate(List.of(new Estimate.Part("squads", 1), new Estimate.Part("odds", 1))))
+        assertThatThrownBy(() -> actions.estimate(List.of(StewardActions.Ask.of("squads").units(1), StewardActions.Ask.of("odds").units(1))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("One plan is for one API: odds is odds-api, not scores-api");
     }
 
     @Test
     void anUnknownActionOrNegativeUnitsAreRefused() {
-        assertThatThrownBy(() -> actions.estimate("nothing", 1, null)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> actions.estimate(StewardActions.Ask.of("nothing").units(1))).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No action named \"nothing\" is declared");
-        assertThatThrownBy(() -> actions.estimate("squads", -1, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> actions.estimate(StewardActions.Ask.of("squads").units(-1))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> actions.estimate(List.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void askingSpendsNothing() {
         steward.said("scores-api", 900L, 1000L, null);
-        actions.estimate("squads", 75, null);
-        actions.estimate(List.of(new Estimate.Part("fixtures", 6)));
+        actions.estimate(StewardActions.Ask.of("squads").units(75));
+        actions.estimate(List.of(StewardActions.Ask.of("fixtures").units(6)));
         assertThat(steward.balance("scores-api").remaining()).isEqualTo(900);
     }
 

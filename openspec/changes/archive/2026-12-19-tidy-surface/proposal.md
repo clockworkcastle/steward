@@ -20,12 +20,13 @@ names anyway.
    `EndpointCall` stays the handle.
 3. **Pricing by name in two methods.** `StewardActions.estimate(Ask)` and `estimate(List<Ask>)`; `Ask` gains
    `fields` and `settings`, built with `Ask.of("squads").units(12)`. `price(...)` stays.
-4. **Due calls as handles.** `endpoints.calls(m).due()` returns `EndpointCall`s (with `args()`); `fetch(Object)`,
+4. **Due calls as handles.** `endpoints.calls(m).due()` and `plan.due()` return `EndpointCall`s (with `args()`, and
+   `fetch()` for whatever its age); `fetch(Object)`,
    `dueArgs()`, `waitsFor` and `stepByStep()` leave the public API.
 5. **No public constructors on answers.** `Estimate`, `Calls.Answer` and `Calls.Line` become final classes; their JSON
    keeps the same fields.
 6. **`@RunsAt(OPTIONAL)`** replaces the `@Priority` annotation; the enum stays `Priority` (no static-import trick).
-7. **A store from get and put.** `AllowanceStore.of(KeyValueStore)`: a store of your own is three methods (`get`,
+7. **A store from get and put.** `AllowanceStore.of(AllowanceStore.KeyValue)`: a store of your own is three methods (`get`,
    `put`, `remove`). Steward warns at start-up when endpoints are registered over a store that keeps no fetch log.
 8. **0.14's deprecated names removed** (`endpoints.read/readWithInfo/evict/fetched`, `@StaleAfter`, `@StaleOn`,
    `steward.call`).

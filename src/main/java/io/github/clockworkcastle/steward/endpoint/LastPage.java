@@ -7,8 +7,8 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * Whether a page was the last ({@link Pages}). {@code A} is the call ({@code StewardEndpoints.Call}, its values by
- * parameter name: {@code call.arg("league")}), a record whose fields Steward fills from the parameters of the same
+ * Whether a page was the last ({@link Pages}). {@code A} is the call ({@code StewardEndpoints.Args}, its values by
+ * parameter name: {@code args.arg("league")}), a record whose fields Steward fills from the parameters of the same
  * names (such as {@code record League(String league)}), or {@code Void}. Most paged APIs need none of their own:
  * {@link WhenEmpty} or {@link WhenShort}.
  */

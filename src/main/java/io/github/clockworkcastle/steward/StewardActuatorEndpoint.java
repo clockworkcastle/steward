@@ -45,8 +45,8 @@ class StewardActuatorEndpoint {
 
     /** The calls one action on this API would make (its Calls bean), or 404 when it has none. */
     @ReadOperation
-    public Calls.Answer breakdown(@Selector String resource, @Selector String action) {
+    public AnswersJson.Answer breakdown(@Selector String resource, @Selector String action) {
         Calls b = actions.callsOn(resource, action);
-        return b == null ? null : b.answer(steward);
+        return b == null ? null : AnswersJson.Answer.of(b.answer(steward));
     }
 }

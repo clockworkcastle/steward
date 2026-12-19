@@ -21,13 +21,13 @@ class DescribeTest {
     void inTheAppsWords() {
         endpoints.useNames((param, value) -> param.equals("league") && "PL".equals(value) ? "Premier League" : null);
         endpoints.call(OnActionsApi::results, "PL").read(() -> "saved");
-        Calls.Call pl = endpoints.calls(OnActionsApi::results).calls().get(0);
+        Calls.Entry pl = endpoints.calls(OnActionsApi::results).calls().get(0);
         assertThat(pl.label()).isEqualTo("Premier League · results");
         assertThat(pl.why()).isEqualTo("scores for form and the model");
         assertThat(pl.group()).isEqualTo("Premier League");
         assertThat(pl.due()).isFalse();
         assertThat(pl.notDueBecause()).isEqualTo("waiting for GameFinished");
-        Calls.Call elc = endpoints.calls(OnActionsApi::results).calls().get(1);
+        Calls.Entry elc = endpoints.calls(OnActionsApi::results).calls().get(1);
         assertThat(elc.label()).as("no name given: the value").isEqualTo("ELC · results");
         assertThat(elc.notDueBecause()).as("never fetched: due").isNull();
     }
@@ -45,13 +45,13 @@ class DescribeTest {
 
     @Test
     void withoutDescribeTheCallsKey() {
-        assertThat(endpoints.calls(OnActionsApi::squad).calls()).extracting(Calls.Call::label).containsExactly("OnActionsApi.squad(0)");
+        assertThat(endpoints.calls(OnActionsApi::squad).calls()).extracting(Calls.Entry::label).containsExactly("OnActionsApi.squad(0)");
     }
 
     @io.github.clockworkcastle.steward.Spends("scores-api")
     interface Squads {
         @io.github.clockworkcastle.steward.endpoint.ForEach(Brentford.class)
-        @io.github.clockworkcastle.steward.endpoint.StaleOn(GameFinished.class)
+        @io.github.clockworkcastle.steward.endpoint.Stale(on = GameFinished.class)
         @io.github.clockworkcastle.steward.endpoint.Describe(what = "squad", group = "team", notDue = "saved after their last game")
         String squad(long team);
     }
@@ -69,7 +69,7 @@ class DescribeTest {
         });
         endpoints.register(Squads.class, team -> "[]");
         endpoints.call(Squads::squad, 64L).read(() -> "saved");
-        Calls.Call c = endpoints.calls(Squads::squad).calls().get(0);
+        Calls.Entry c = endpoints.calls(Squads::squad).calls().get(0);
         assertThat(c.label()).isEqualTo("Brentford · squad");
         assertThat(c.group()).isEqualTo("Playing Sat 20 Dec");
         assertThat(c.notDueBecause()).isEqualTo("saved after their last game");

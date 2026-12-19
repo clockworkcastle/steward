@@ -61,7 +61,7 @@ class ActionInfoTest {
     @Test
     void aCostOnATypesSpendsStopsTheStart() {
         assertThatThrownBy(() -> new Priced().job()).isInstanceOf(IllegalStateException.class)
-                .hasMessage("Priced: @Spends cost is for methods; use @Cost (and @Priority for a priority)");
+                .hasMessage("Priced: @Spends cost is for methods; use @Cost (and @RunsAt for a priority)");
     }
 
     @Test

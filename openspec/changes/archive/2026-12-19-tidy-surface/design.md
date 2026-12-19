@@ -35,7 +35,7 @@ calls; a store of your own in three methods.
   `Answer`, `Line`) and the same components, so the JSON, the apps' pages and the OpenAPI schema names don't change.
   Alternative, Jackson annotations: rejected, as Steward has no Jackson dependency.
 - **`@RunsAt`** in `endpoint`, value of the enum `Priority`; `@Priority` the annotation is deleted.
-- **`KeyValueStore`**: `String get(String key)`, `void put(String key, String value)`, `void remove(String key)`.
+- **`AllowanceStore.KeyValue`** (nested: "KeyValueStore" clashes with Kafka Streams and others): `String get(String key)`, `void put(String key, String value)`, `void remove(String key)`.
   `AllowanceStore.of(kv)` writes each row as one text value under a key (`steward/<api>/row`, `…/fetch/<call>`,
   `…/runs/<action>/<settings>` holding the last 10, `…/periods` the last 31), so Redis, a file or a map works.
   `keepsAcrossRestarts()` is true (the app chose a store it keeps).

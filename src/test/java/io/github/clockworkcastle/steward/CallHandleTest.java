@@ -75,16 +75,39 @@ class CallHandleTest {
     }
 
     @Test
-    @SuppressWarnings("removal")
-    void theOldNamesGiveTheSameAnswer() {
+    void readGoesThroughTheHandle() {
         server.expect(ExpectedCount.once(), requestTo("https://api.test/fixtures/PL"))
                 .andRespond(withSuccess("[\"Arsenal v Leeds\"]", MediaType.APPLICATION_JSON));
         api.fixtures("PL");                                                  // PL saved and logged: not due
-        int before = (int) steward.balance("scores-api").remaining();
-
+        long before = steward.balance("scores-api").remaining();
         assertThat(endpoints.call(ScoresApi::fixtures, "PL").read(() -> store.saved.get("PL"))).containsExactly("Arsenal v Leeds");
-        assertThat(endpoints.read(ScoresApi::fixtures, "PL", () -> store.saved.get("PL"))).containsExactly("Arsenal v Leeds");
-        assertThat(steward.balance("scores-api").remaining()).as("neither made a call").isEqualTo(before);
+        assertThat(steward.balance("scores-api").remaining()).as("no call").isEqualTo(before);
+        server.verify();
+    }
+
+    @Test
+    void dueCallsAreHandles() {
+        server.expect(ExpectedCount.once(), requestTo("https://api.test/fixtures/FAC"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.once(), requestTo("https://api.test/fixtures/PL"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.once(), requestTo("https://api.test/fixtures/ELC"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        api.fixtures("FAC");                                                 // fetched now; the rule says 6h
+        List<EndpointCall> due = endpoints.calls(ScoresApi::fixtures).due();
+        assertThat(due).extracting(c -> c.args().text("league")).containsExactly("PL", "ELC");
+        long before = steward.balance("scores-api").remaining();
+        due.forEach(EndpointCall::fetchIfDue);
+        assertThat(before - steward.balance("scores-api").remaining()).isEqualTo(2);
+        server.verify();
+    }
+
+    @Test
+    void fetchFetchesWhateverItsAge() {
+        server.expect(ExpectedCount.twice(), requestTo("https://api.test/fixtures/PL"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        api.fixtures("PL");
+        endpoints.call(ScoresApi::fixtures, "PL").fetch();                   // not due, fetched anyway: a Refresh button
         server.verify();
     }
 }

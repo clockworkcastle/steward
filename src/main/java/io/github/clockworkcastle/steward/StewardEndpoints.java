@@ -50,21 +50,21 @@ public final class StewardEndpoints {
     }
 
     /** One call of an endpoint: "ScoresApi.fixtures" and its values by parameter name. A rule may take it in place of a record. */
-    public record Call(String endpoint, Map<String, Object> args) {
+    public record Args(String endpoint, Map<String, Object> values) {
         /** A value by its parameter's name (null: none). */
         public Object arg(String name) {
-            return args.get(name);
+            return values.get(name);
         }
 
         /** The same, as text (null: none). */
         public String text(String name) {
-            Object v = args.get(name);
+            Object v = values.get(name);
             return v == null ? null : v.toString();
         }
 
         /** The same, as a number (null: none, or not a number). */
         public Long number(String name) {
-            Object v = args.get(name);
+            Object v = values.get(name);
             if (v instanceof Number n) {
                 return n.longValue();
             }
@@ -88,6 +88,7 @@ public final class StewardEndpoints {
     private volatile StalenessPolicy policy;
     volatile CallNames names;
     final ActionRules on = new ActionRules(this);
+    private final Set<String> warnedNoLog = ConcurrentHashMap.newKeySet();
 
     /**
      * Outside Spring Boot: the instances the endpoints' rules name ({@code @ForEach(Leagues.class)} → a
@@ -106,7 +107,7 @@ public final class StewardEndpoints {
         this.steward = steward;
         this.rules = new EndpointRules(finder);
         this.fetcher = new EndpointFetcher(this, tx);
-        steward.rules = on;                                  // steward.publish reaches @StaleOn
+        steward.rules = on;                                  // steward.publish reaches @Stale(on)
     }
 
     /** Instances of the classes the rules name, used in place of finding or making them (plain Java, tests). */
@@ -186,59 +187,8 @@ public final class StewardEndpoints {
         return ScopedValue.where(Fetches.SAVED_ONLY, Boolean.TRUE).call(work::get);
     }
 
-    // ---- 0.13's names (removed in 0.15)
-
-    /** @deprecated {@code call(m).read(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, R, T> T read(M1<A, R> m, Supplier<T> reader) { return call(m).read(reader); }
-    /** @deprecated {@code call(m, p).read(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, R, T> T read(M2<A, P, R> m, P p, Supplier<T> reader) { return call(m, p).read(reader); }
-    /** @deprecated {@code call(m, p, q).read(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, Q, R, T> T read(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return call(m, p, q).read(reader); }
-    /** @deprecated {@code call(m, p, q, s).read(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, Q, S, R, T> T read(M4<A, P, Q, S, R> m, P p, Q q, S s, Supplier<T> reader) { return call(m, p, q, s).read(reader); }
-    /** @deprecated {@code call(m, p).read(staleAfter, reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, R, T> T read(M2<A, P, R> m, P p, Duration staleAfter, Supplier<T> reader) { return call(m, p).read(staleAfter, reader); }
-    /** @deprecated {@code call(m).readWithInfo(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, R, T> Read<T> readWithInfo(M1<A, R> m, Supplier<T> reader) { return call(m).readWithInfo(reader); }
-    /** @deprecated {@code call(m, p).readWithInfo(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, R, T> Read<T> readWithInfo(M2<A, P, R> m, P p, Supplier<T> reader) { return call(m, p).readWithInfo(reader); }
-    /** @deprecated {@code call(m, p, q).readWithInfo(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, Q, R, T> Read<T> readWithInfo(M3<A, P, Q, R> m, P p, Q q, Supplier<T> reader) { return call(m, p, q).readWithInfo(reader); }
-    /** @deprecated {@code call(m).evict()} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, R> void evict(M1<A, R> m) { call(m).evict(); }
-    /** @deprecated {@code call(m, p).evict()} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, R> void evict(M2<A, P, R> m, P p) { call(m, p).evict(); }
-    /** @deprecated {@code call(m, p, q).evict()} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, Q, R> void evict(M3<A, P, Q, R> m, P p, Q q) { call(m, p, q).evict(); }
-    /** @deprecated {@code call(m, p).fetchedBefore(at)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, R> void fetched(M2<A, P, R> m, P p, Instant at) { call(m, p).fetchedBefore(at); }
-    /** @deprecated {@code call(m, p, q).fetchedBefore(at)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, P, Q, R> void fetched(M3<A, P, Q, R> m, P p, Q q, Instant at) { call(m, p, q).fetchedBefore(at); }
-    /** @deprecated {@code call(api, call).read(reader)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A, T> T read(Class<A> api, Consumer<A> call, Supplier<T> reader) { return call(api, call).read(reader); }
-    /** @deprecated {@code call(api, call).evict()} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A> void evict(Class<A> api, Consumer<A> call) { call(api, call).evict(); }
-    /** @deprecated {@code call(api, call).fetchedBefore(at)} */
-    @Deprecated(since = "0.14", forRemoval = true)
-    public <A> void fetched(Class<A> api, Consumer<A> call, Instant at) { call(api, call).fetchedBefore(at); }
-
-    void fetchedBefore(Endpoint e, Object[] given, Instant at) {
-        String key = e.key(full(e, given));
+    void fetchedBefore(Endpoint e, Object[] args, Instant at) {
+        String key = e.key(args);
         if (steward.saved.readFetch(e.resource, key).isEmpty()) {
             steward.saved.writeFetch(e.resource, key, new AllowanceStore.FetchRow(at, 1));
         }
@@ -321,8 +271,7 @@ public final class StewardEndpoints {
 
     // ---- the work
 
-    <T> Read<T> readNow(Endpoint e, Object[] given, Duration staleAfter, Supplier<T> reader) {
-        Object[] args = full(e, given);
+    <T> Read<T> readNow(Endpoint e, Object[] args, Duration staleAfter, Supplier<T> reader) {
         State s = state(e, args, staleAfter);
         if (!s.due() || Fetches.SAVED_ONLY.isBound()) {
             return new Read<>(reader.get(), s.age(), false, s.due());
@@ -422,8 +371,8 @@ public final class StewardEndpoints {
         return args;
     }
 
-    void evict(Endpoint e, Object[] given) {
-        steward.saved.evictFetch(e.resource, e.key(full(e, given)));
+    void evict(Endpoint e, Object[] args) {
+        steward.saved.evictFetch(e.resource, e.key(args));
     }
 
     private Duration rule(Endpoint e, Object[] args) {
@@ -433,6 +382,10 @@ public final class StewardEndpoints {
     }
 
     private void check(Class<?> api) {
+        String noLog = noFetchLog(groups.get(api));
+        if (noLog != null && warnedNoLog.add(groups.get(api))) {
+            LOG.log(System.Logger.Level.WARNING, noLog);
+        }
         Set<String> names = new HashSet<>();
         endpoints.values().stream().filter(e -> e.api == api).forEach(e -> names.add(e.method()));
         for (Endpoint e : endpoints.values()) {
@@ -449,6 +402,22 @@ public final class StewardEndpoints {
                         + ": every call of it is due");
             }
         }
+    }
+
+    /**
+     * The warning when the store is a class of the app's own that keeps no fetch log (it doesn't override readFetch),
+     * so every call of this API's endpoints is always due; null when it keeps one.
+     */
+    String noFetchLog(String resource) {
+        Class<?> store = steward.saved.getClass();
+        try {
+            if (store.getMethod("readFetch", String.class, String.class).getDeclaringClass() != AllowanceStore.class) {
+                return null;
+            }
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+        return store.getSimpleName() + " keeps no fetch log: every call of " + resource + "'s endpoints is always due";
     }
 
     /** Every endpoint Steward knows. */

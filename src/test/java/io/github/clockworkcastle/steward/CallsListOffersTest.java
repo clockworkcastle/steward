@@ -26,8 +26,8 @@ class CallsListOffersTest {
         steward.said("odds-api", 400L, 500L, null);
         // 44 teams, 30 of them due; 6 competitions at 2 credits each
         actions = StewardActions.ofDeclared(steward, List.of(SQUADS, ODDS, POST_MATCH), List.of(
-                Calls.of(SQUADS, () -> IntStream.range(0, 44).mapToObj(i -> new Calls.Call("team " + i, null, null, i < 30)).toList()),
-                Calls.of(ODDS, () -> IntStream.range(0, 6).mapToObj(i -> new Calls.Call("league " + i, null, null, true, null, 2L)).toList())));
+                Calls.of(SQUADS, () -> IntStream.range(0, 44).mapToObj(i -> new Calls.Entry("team " + i, null, null, i < 30)).toList()),
+                Calls.of(ODDS, () -> IntStream.range(0, 6).mapToObj(i -> new Calls.Entry("league " + i, null, null, true, null, 2L)).toList())));
     }
 
     private static Estimate.Choice all(Estimate c) {
@@ -36,38 +36,38 @@ class CallsListOffersTest {
 
     @Test
     void noUnitsMeansItsDueCalls() {
-        Estimate.Choice a = all(actions.estimateFor(List.of(new StewardActions.Ask("squads", null, null))));
+        Estimate.Choice a = all(actions.estimate(List.of(new StewardActions.Ask("squads", null, null, null, null))));
         assertThat(a.cost()).isEqualTo(30);
         assertThat(a.text()).startsWith("up to 30 calls");
     }
 
     @Test
     void allMeansEveryCall() {
-        Estimate.Choice a = all(actions.estimateFor(List.of(new StewardActions.Ask("squads", null, "all"))));
+        Estimate.Choice a = all(actions.estimate(List.of(new StewardActions.Ask("squads", null, "all", null, null))));
         assertThat(a.cost()).isEqualTo(44);
         assertThat(a.text()).startsWith("up to 44 calls");
-        assertThat(all(actions.estimate("squads", "all")).cost()).as("the action's own offer").isEqualTo(44);
+        assertThat(all(actions.estimate(StewardActions.Ask.of("squads").calls("all"))).cost()).as("the action's own offer").isEqualTo(44);
     }
 
     @Test
     void callsOfTheirOwnCostArePricedEach() {
-        Estimate.Choice a = all(actions.estimate("odds", "due"));
+        Estimate.Choice a = all(actions.estimate(StewardActions.Ask.of("odds").calls("due")));
         assertThat(a.cost()).as("6 at 2 credits, not 6 at the action's 1").isEqualTo(12);
         assertThat(a.text()).startsWith("12 calls");   // (this test allowance counts in calls)
     }
 
     @Test
     void unitsWorkAsBefore() {
-        assertThat(all(actions.estimateFor(List.of(new StewardActions.Ask("squads", 5L, null)))).cost()).isEqualTo(5);
-        assertThat(all(actions.estimate(List.of(new Estimate.Part("post-match", 2)))).cost()).isEqualTo(6);
+        assertThat(all(actions.estimate(List.of(new StewardActions.Ask("squads", 5L, null, null, null)))).cost()).isEqualTo(5);
+        assertThat(all(actions.estimate(List.of(StewardActions.Ask.of("post-match").units(2)))).cost()).isEqualTo(6);
     }
 
     @Test
     void nothingToCountIsRefused() {
-        assertThatThrownBy(() -> actions.estimateFor(List.of(new StewardActions.Ask("post-match", null, null))))
+        assertThatThrownBy(() -> actions.estimate(List.of(new StewardActions.Ask("post-match", null, null, null, null))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("post-match");
-        assertThatThrownBy(() -> actions.estimateFor(List.of(new StewardActions.Ask("squads", 3L, "all"))))
+        assertThatThrownBy(() -> actions.estimate(List.of(new StewardActions.Ask("squads", 3L, "all", null, null))))
                 .hasMessageContaining("not both");
-        assertThatThrownBy(() -> actions.estimate("squads", "some")).hasMessageContaining("\"due\" or \"all\"");
+        assertThatThrownBy(() -> actions.estimate(StewardActions.Ask.of("squads").calls("some"))).hasMessageContaining("\"due\" or \"all\"");
     }
 }

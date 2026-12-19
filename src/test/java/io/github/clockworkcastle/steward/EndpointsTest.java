@@ -127,7 +127,7 @@ class EndpointsTest {
         expect("/fixtures/PL", "[]");
         api.fixtures("PL");
         clock.now = TEN_AM.plus(Duration.ofHours(2));
-        assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).extracting(c -> c.arg("league"))
+        assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).extracting(c -> c.args().arg("league"))
                 .as("the allowance's rule (6h) overrides @StaleAfter (1h)").containsExactly("ELC", "FAC");
         clock.now = TEN_AM.plus(Duration.ofHours(7));
         assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).hasSize(3);
@@ -139,7 +139,7 @@ class EndpointsTest {
         expect("/teams/1/squad", "[]");
         api.squad(1);
         clock.now = TEN_AM.plus(Duration.ofHours(23));
-        assertThat(steward.plan().add(endpoints.calls(ScoresApi::squad)).due()).extracting(c -> c.arg("id"))
+        assertThat(steward.plan().add(endpoints.calls(ScoresApi::squad)).due()).extracting(c -> c.args().arg("id"))
                 .as("@StaleAfter(\"1d\"): squad 1 fresh, squad 2 never fetched").containsExactly(2L);
         clock.now = TEN_AM.plus(Duration.ofHours(25));
         assertThat(steward.plan().add(endpoints.calls(ScoresApi::squad)).due()).hasSize(2);
@@ -202,7 +202,7 @@ class EndpointsTest {
         expect("/fixtures/PL", "[\"Arsenal v Leeds\"]");
         store.fail = true;
         assertThatThrownBy(() -> api.fixtures("PL")).hasMessage("the table is locked");
-        assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).extracting(c -> c.arg("league"))
+        assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).extracting(c -> c.args().arg("league"))
                 .as("PL stays due").contains("PL");
         assertThat(steward.balance("scores-api").remaining()).as("the call was made: counted").isEqualTo(901);
     }
@@ -214,7 +214,7 @@ class EndpointsTest {
         Plan plan = steward.plan().add(endpoints.calls(ScoresApi::fixtures));
         assertThat(plan.all().estimate().text()).isEqualTo("3 calls · 901 remaining · fits 300 times");
         List<Calls.Answer> b = steward.plan().add(endpoints.calls(ScoresApi::fixtures)).breakdown();
-        assertThat(b.get(0).calls()).extracting(Calls.Item::label)
+        assertThat(b.get(0).calls()).extracting(Calls.Line::label)
                 .containsExactly("ScoresApi.fixtures(PL)", "ScoresApi.fixtures(ELC)", "ScoresApi.fixtures(FAC)");
         assertThat(b.get(0).calls().get(0).notDueBecause()).isEqualTo("fetched just now");
     }

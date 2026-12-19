@@ -35,7 +35,7 @@ class TypedActionsTest {
     void itsPlanIsPricedAtItsCost() {
         steward.said("scores-api", 900L, 1000L, null);
         assertThat(steward.plan().add(new LiveRefresh(42, "PL")).estimate().cost()).isEqualTo(2);
-        Estimate c = StewardActions.of(steward, List.of(), List.of(), List.of(LiveRefresh.class)).estimate(new LiveRefresh(42, "PL"));
+        Estimate c = steward.estimate(new LiveRefresh(42, "PL"));
         assertThat(c.choices().get(0).text()).isEqualTo("2 calls · 850 remaining");
     }
 
@@ -74,13 +74,13 @@ class TypedActionsTest {
     void aClassRunsAndIsConfirmedUnitsTimes() {
         steward.said("scores-api", 900L, 1000L, null);
         StewardActions actions = StewardActions.of(steward, List.of(), List.of(), List.of(Squads.class));
-        assertThat(actions.estimate("squads", 40, null).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
+        assertThat(actions.estimate(StewardActions.Ask.of("squads").units(40)).choices().get(0).text()).isEqualTo("up to 40 calls · 850 remaining");
         assertThat(steward.run(new Squads().times(3), () -> "ok").finished()).isTrue();
     }
 
     @Test
     void aClassHasACallsList() {
-        Calls list = Calls.of(Squads.class, () -> List.of(new Calls.Call("Brentford · squad", null, null, true)));
+        Calls list = Calls.of(Squads.class, () -> List.of(new Calls.Entry("Brentford · squad", null, null, true)));
         StewardActions actions = StewardActions.of(steward, List.of(), List.of(list), List.of(Squads.class));
         assertThat(actions.calls("squads").calls()).hasSize(1);
     }

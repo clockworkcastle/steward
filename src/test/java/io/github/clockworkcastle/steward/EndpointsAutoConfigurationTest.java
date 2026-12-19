@@ -74,7 +74,7 @@ class EndpointsAutoConfigurationTest {
             assertThat(steward.balance("scores-api").spent()).as("counted").isEqualTo(1);
             assertThat(context.getBean(ScoresApi.Store.class).saved).as("saved").containsKey("PL");
             assertThat(steward.plan().add(endpoints.calls(ScoresApi::fixtures)).due()).as("logged: PL isn't due")
-                    .extracting(c -> c.arg("league")).containsExactly("ELC", "FAC");
+                    .extracting(c -> c.args().arg("league")).containsExactly("ELC", "FAC");
         });
     }
 

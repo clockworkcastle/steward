@@ -16,7 +16,7 @@ import java.util.OptionalLong;
  * Its cost is the endpoint's (its @Cost, or learnt), "up to" while its values aren't known yet, its pages aren't
  * learnt, or it's @StepByStep.
  */
-public final class EndpointCalls implements Calls, FetchWork {
+public final class EndpointCalls implements Calls {
 
     private final StewardEndpoints endpoints;
     final Endpoint e;
@@ -96,15 +96,15 @@ public final class EndpointCalls implements Calls, FetchWork {
     }
 
     @Override
-    public List<Call> calls() {
+    public List<Entry> calls() {
         List<Object[]> all = args();
-        List<Call> out = new ArrayList<>();
+        List<Entry> out = new ArrayList<>();
         OptionalLong atMost = all.isEmpty() ? endpoints.atMost(e) : OptionalLong.empty();
         if (atMost.isPresent()) {
             long most = atMost.getAsLong();
             String why = e.after != null ? "list known after " + e.after : "list not known yet";
             for (long i = 1; i <= most; i++) {
-                out.add(new Call(e.name + " (up to " + most + ", " + why + ")", null, null, true));
+                out.add(new Entry(e.name + " (up to " + most + ", " + why + ")", null, null, true));
             }
             return out;
         }
@@ -113,38 +113,36 @@ public final class EndpointCalls implements Calls, FetchWork {
             long pages = endpoints.pages(e, a);
             long cost = endpoints.cost(e, a);
             for (long p = 1; p <= pages; p++) {
-                out.add(new Call(label(a) + (pages > 1 ? " page " + p : ""), e.why.isBlank() ? null : e.why, group(a),
+                out.add(new Entry(label(a) + (pages > 1 ? " page " + p : ""), e.why.isBlank() ? null : e.why, group(a),
                         s.due(), s.due() ? null : e.notDue.isBlank() ? s.why() : e.notDue, cost));
             }
         }
         return out;
     }
 
-    @Override
-    public List<StewardEndpoints.Call> due() {
-        return dueArgs().stream().map(a -> new StewardEndpoints.Call(e.name, e.argMap(a))).toList();
+    /** A handle for each call due now, to fetch, read or ask about: {@code for (EndpointCall c : calls.due()) c.fetchIfDue();}. */
+    public List<EndpointCall> due() {
+        return dueArgs().stream().map(a -> EndpointCall.of(endpoints, e, a)).toList();
     }
 
     /** The due calls' arguments, listed now (so after the call they depend on has run, its values are known). */
-    @Override
-    public List<Object[]> dueArgs() {
+    List<Object[]> dueArgs() {
         return args().stream().filter(a -> endpoints.state(e, a, null).due()).toList();
     }
 
     /** Makes one call as Steward does: pages looped, the response saved, the fetch logged. */
-    @Override
-    public void fetch(Object args) {
-        endpoints.fetch(e, (Object[]) args);
+    void fetch(Object[] args) {
+        endpoints.fetch(e, args);
     }
 
-    @Override
-    public boolean stepByStep() {
+    /** Whether a plan may make some of these calls and stop, rather than all or none. */
+    boolean stepByStep() {
         return e.stepByStep;
     }
 
-    @Override
-    public boolean waitsFor(FetchWork other) {
-        return e.after != null && other instanceof EndpointCalls o && o.e.api == e.api && o.e.method().equals(e.after);
+    /** Whether these calls' values come from another's (its @ForEach after), so that one runs first. */
+    boolean waitsFor(EndpointCalls other) {
+        return e.after != null && other.e.api == e.api && other.e.method().equals(e.after);
     }
 
     /** Every call it lists, due or not (ActionRules: which an action matches). */
