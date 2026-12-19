@@ -28,4 +28,24 @@ class HooksTest {
                 .doesNotContainAnyElementsOf(hooks);
         assertThat(Arrays.stream(Hooks.class.getDeclaredMethods()).map(Method::getName)).containsAll(hooks);
     }
+
+    /** An adapter of the app's own that counts its calls with hooks().spent: under an endpoint, counted once. */
+    @Spends("scores-api")
+    interface CountingSdk {
+        java.util.List<String> fixtures(String league);
+    }
+
+    @Test
+    void anAdaptersCountIsntCountedAgainByTheEndpointAroundIt() {
+        Steward steward = Steward.forTests(ForTestsTest.SCORES);
+        StewardEndpoints endpoints = new StewardEndpoints(steward);
+        CountingSdk sdk = endpoints.register(CountingSdk.class, league -> {
+            steward.hooks().spent("scores-api", 1);                   // the adapter counts its own call
+            return java.util.List.of("Arsenal v Leeds");
+        });
+        sdk.fixtures("PL");
+        assertThat(steward.balance("scores-api").remaining()).as("counted once").isEqualTo(999);
+        steward.spend("scores-api").run(() -> { steward.hooks().spent("scores-api", 1); return "x"; });
+        assertThat(steward.balance("scores-api").remaining()).as("spend() around it: once too").isEqualTo(998);
+    }
 }

@@ -17,6 +17,13 @@ final class Declared {
     private Declared() {
     }
 
+    /** Notes the call running now as counted, so the endpoint call or one-off call around it doesn't count it again. */
+    static void counted() {
+        if (GUARDED.isBound()) {
+            GUARDED.get().set(true);
+        }
+    }
+
     /** The endpoint's declared cost, or the interceptor's own. */
     static long cost(long otherwise) {
         return COST.isBound() ? COST.get() : otherwise;

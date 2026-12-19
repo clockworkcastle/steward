@@ -31,9 +31,13 @@ public final class Hooks {
         steward.pace(resource);
     }
 
-    /** Records what a call spent (for calls whose cost is known only once they've answered). */
+    /**
+     * Records what a call spent (for calls whose cost is known only once they've answered). Inside an endpoint call or
+     * {@code spend(...).run(...)}, that call counts as counted: it isn't counted again.
+     */
     public void spent(String resource, long cost) {
         steward.spent(resource, cost);
+        Declared.counted();
     }
 
     /** What the API itself said (null: it didn't say that): its count wins over Steward's. */
@@ -43,10 +47,12 @@ public final class Hooks {
 
     /**
      * A response to a call declared to cost {@code declared}: its headers read as the allowance says, its real cost and
-     * what's left recorded, anything that doesn't add up noted. Call it for every response, errors included.
+     * what's left recorded, anything that doesn't add up noted. Call it for every response, errors included. Like
+     * {@link #spent}, it marks the call around it as counted.
      */
     public void answered(String resource, Function<String, String> header, long declared) {
         steward.answered(resource, header, declared);
+        Declared.counted();
     }
 
     /** The API refused a call (its allowance used up): what it says is left, and when to try again. */

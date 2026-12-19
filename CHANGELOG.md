@@ -23,6 +23,8 @@ for a version first. 0.14's deprecated names are removed.
 - Steward warns at start-up when endpoints are registered over a store of the app's own that keeps no fetch log
   (every call would be due every time).
 - `public-api.txt`: 707 entries (0.14: 725).
+- Fixed: a call an adapter counts itself through `hooks().spent(...)` or `hooks().answered(...)` inside an endpoint
+  call or `spend(...).run(...)` is no longer counted a second time by the call around it.
 
 ## 0.14.0 (unreleased)
 

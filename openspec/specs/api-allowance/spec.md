@@ -1555,13 +1555,18 @@ Checked by: `NoSpringTest`
 
 ### Requirement: Hooks for adapters
 What a client adapter or a test tells Steward SHALL be on `steward.hooks()`: `check`, `spent`, `said`, `answered`,
-`refusedByApi`, `rateLimited`, `pace`, `usage`, `catchUp` and `refusals`. `Steward` itself SHALL have none of them.
+`refusedByApi`, `rateLimited`, `pace`, `usage`, `catchUp` and `refusals`. `Steward` itself SHALL have none of them. A
+call counted through `spent` or `answered` SHALL not be counted again by the endpoint call or `spend` around it.
 
 Checked by: `HooksTest`, `PublicApiTest`
 
 #### Scenario: The API said
 - **WHEN** `steward.hooks().said("scores-api", 52L, 1000L, null)` runs on a 1,000-a-day allowance
 - **THEN** `steward.balance("scores-api").remaining()` is 52, and `Steward.said` isn't in the public API
+
+#### Scenario: An adapter's own count
+- **WHEN** an endpoint's implementation calls `hooks().spent("scores-api", 1)` for its one call, with 1,000 left
+- **THEN** 999 are left: the endpoint call around it doesn't count it again (and the same inside `spend(...).run(...)`)
 
 ### Requirement: Due calls as handles
 `endpoints.calls(m).due()` and `plan.due()` SHALL return a handle (`EndpointCall`) for each call due now, whose
