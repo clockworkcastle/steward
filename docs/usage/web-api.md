@@ -63,14 +63,14 @@ steward:
 
 <!-- /code-tabs -->
 
-The answers are Steward's own JSON. If your API wraps its answers in a format of its own, turn the web API off and
-answer from `StewardActions` in your own controller, as the Without Spring Boot tab shows. The endpoints have no security of their own:
+The responses are Steward's own JSON. If your API wraps its responses in a format of its own, turn the web API off and
+response from `StewardActions` in your own controller, as the Without Spring Boot tab shows. The endpoints have no security of their own:
 your app's security covers them like any other URL.
 
 ## Without Spring Boot
 
-Every answer comes from `StewardActions`, which is plain Java. Make one from your calls lists and action classes, and serve
-its answers with whatever web server your app uses:
+Every response comes from `StewardActions`, which is plain Java. Make one from your calls lists and action classes, and serve
+its responses with whatever web server your app uses:
 
 <!-- code-tabs -->
 

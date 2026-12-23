@@ -10,7 +10,7 @@ the reset, the API's `Retry-After`, or the next free slot.
 
 ## In A Web Request
 
-Nothing to write: Steward answers `503 Service Unavailable`, with the reason as a Problem Detail (RFC 9457) and a
+Nothing to write: Steward responds with `503 Service Unavailable`, with the reason as a Problem Detail (RFC 9457) and a
 `Retry-After`, so the page can show it.
 
 ```
@@ -21,7 +21,7 @@ Content-Type: application/problem+json
 {"type": "about:blank", "title": "Service Unavailable", "status": 503, "detail": "1 call needed, 0 remaining (50 kept spare) until it resets"}
 ```
 
-To answer differently, your own handler wins:
+To respond differently, your own handler wins:
 
 ```java
 @RestControllerAdvice

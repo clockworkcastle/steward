@@ -40,7 +40,7 @@ if (e.useItOrLoseIt()) refreshSquads();                      // lots unused, and
 ## Usage Level
 
 To show a person how heavy their settings are on an allowance ("High Usage"), give Steward what one run costs and your
-own bands, in runs per period, to its [estimate](../plan/plans.md#estimate). Steward answers the level and a line; the words and colours
+own bands, in runs per period, to its [estimate](../plan/plans.md#estimate). Steward gives the level and a line; the words and colours
 are yours.
 
 ```java

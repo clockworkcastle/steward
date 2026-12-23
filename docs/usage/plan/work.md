@@ -155,7 +155,7 @@ a.calls();      // Brentford · squad (not due: saved after their last game), 1.
   which is the order What Fits cuts them in.
 - **Due or not** – a call that isn't due (what's saved is still current) is listed but not counted; say why with its
   last argument, or leave it null.
-- **Nothing spent** – counting and answering make no calls and hold nothing. Build the list from what's saved, never
+- **Nothing spent** – counting and pricing make no calls and hold nothing. Build the list from what's saved, never
   by calling the API.
 
 Declared as a Spring bean, its calls are also on the [Actuator Endpoint](../../monitoring.md#actuator-endpoint) at

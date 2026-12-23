@@ -73,4 +73,4 @@ s.available();   // 6: the pool can only give 6 now, so that's what they can do
 - **Signed-in users** – in a Spring web app, `steward.pooled.user-from-principal: true` runs each request as its
   signed-in user (the principal's name). Pass an id, never personal data: it's kept in `steward_share`.
 - **Only need "N a day each"?** That's a table and a check; you may not need Steward for it. Pooled allowances earn
-  their place for keeping the pool in step with the API, priorities across people, and every answer being per person.
+  their place for keeping the pool in step with the API, priorities across people, and every response being per person.

@@ -121,7 +121,7 @@ steward.plan()
 - **A job or an action** – its count and cost, with no calls.
 - **After the reset** – its cost line says so: "40 calls after the reset".
 
-Each piece is the same answer [calls](work.md#calls) give on their own (`Calls.Answer`), so whatever shows one can show a
+Each piece is the same response [calls](work.md#calls) give on their own (`Calls.Answer`), so whatever shows one can show a
 plan's. Like every read of a plan, it makes no calls and holds nothing.
 
 An endpoint's calls read as its name and values ("ScoresApi.results(PL)") until you say how they should read, with
