@@ -213,7 +213,7 @@ class EndpointsTest {
         api.fixtures("PL");
         Plan plan = steward.plan().add(endpoints.calls(ScoresApi::fixtures));
         assertThat(plan.all().estimate().text()).isEqualTo("3 calls · 901 remaining · fits 300 times");
-        List<Calls.Answer> b = steward.plan().add(endpoints.calls(ScoresApi::fixtures)).breakdown();
+        List<Calls.Breakdown> b = steward.plan().add(endpoints.calls(ScoresApi::fixtures)).breakdown();
         assertThat(b.get(0).calls()).extracting(Calls.Line::label)
                 .containsExactly("ScoresApi.fixtures(PL)", "ScoresApi.fixtures(ELC)", "ScoresApi.fixtures(FAC)");
         assertThat(b.get(0).calls().get(0).notDueBecause()).isEqualTo("fetched just now");

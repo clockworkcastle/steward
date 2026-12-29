@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (unreleased)
+## 0.15.0 (29 December 2026)
 
 The last breaking release before 1.0: each public name now means one thing, and `Steward` shows only what an app
 does. Behaviour is unchanged. These renames break without a deprecation step; from 1.0, every rename is deprecated
@@ -12,6 +12,7 @@ for a version first. 0.14's deprecated names are removed.
 | `StewardEndpoints.Call` (`call.arg("league")`), its map `args()` | `StewardEndpoints.Args` (`args.arg("league")`, `args.text(...)`), its map `values()` |
 | `Calls.Call` (a call the app lists) | `Calls.Entry` |
 | `Calls.Item` (a line of Steward's answer) | `Calls.Line` |
+| `Calls.Answer`, `calls.answer(steward)` (what a calls list says: its cost, the due calls, in order) | `Calls.Breakdown`, `calls.breakdown(steward)`, as `plan.breakdown()` already says |
 | `actions.estimate("squads", 12, null)`, `estimate(name, fields)`, `estimate(name, calls)`, `estimateFor(asks)`, `estimate(parts)`, `estimate(action)` | `actions.estimate(Ask.of("squads").units(12))`, `actions.estimate(List<Ask>)`; an action instance: `steward.estimate(action)` |
 | `endpoints.calls(m).fetch(new Object[] {"PL", 1})`, `dueArgs()` | `endpoints.call(m, "PL", 1).fetch()` (whatever its age) or `.fetchIfDue()`; `calls(m).due()` gives handles |
 | `plan.due()` (values) | `plan.due()` (handles: `args()`, `fetchIfDue()`, `fetch()`) |
@@ -28,7 +29,7 @@ for a version first. 0.14's deprecated names are removed.
 - Fixed: an endpoint call inside an action's run now counts towards that run too, so what the action really costs is
   learnt with its endpoint calls in it; and a held action's hold no longer stops the calls inside it.
 
-## 0.14.0 (unreleased)
+## 0.14.0 (never released: these changes came out in 0.15.0)
 
 Clearer names before 1.0. Behaviour is unchanged: what's due, counted and refused is as in 0.13. The 0.13 names still
 work, deprecated, and are removed in 0.15.

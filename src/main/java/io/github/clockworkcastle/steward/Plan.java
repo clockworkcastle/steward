@@ -219,22 +219,22 @@ public final class Plan {
      * with why not (all of them after all()); for a job or an action, its count and cost, with no calls (none is known in
      * advance). Work after the reset ends its cost line with " after the reset". Makes no calls and holds nothing.
      */
-    public List<Calls.Answer> breakdown() {
+    public List<Calls.Breakdown> breakdown() {
         resource();
-        List<Calls.Answer> out = new ArrayList<>();
+        List<Calls.Breakdown> out = new ArrayList<>();
         for (Entry e : entries) {
-            Calls.Answer a;
+            Calls.Breakdown a;
             if (e.calls() != null) {
                 List<Calls.Entry> calls = !all ? e.calls() : e.calls().stream()
                         .map(c -> new Calls.Entry(c.label(), c.why(), c.group(), true, null, c.cost())).toList();
-                a = Calls.of(e.action(), () -> calls).answer(steward);
+                a = Calls.of(e.action(), () -> calls).breakdown(steward);
             } else {
                 ActionInfo x = e.action();
                 long n = all ? e.all() : e.due();
-                a = new Calls.Answer(x.resource(), x.name(), x.priority(), steward.balance(x.resource()).unit(), (int) n, (int) n,
+                a = new Calls.Breakdown(x.resource(), x.name(), x.priority(), steward.balance(x.resource()).unit(), (int) n, (int) n,
                         estimates.amount(x, n, e.settings()), x.estimatedCost().total(n), List.of());
             }
-            out.add(e.afterTheReset() ? new Calls.Answer(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(),
+            out.add(e.afterTheReset() ? new Calls.Breakdown(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(),
                     a.cost() + " after the reset", a.amount(), a.calls()) : a);
         }
         return out;

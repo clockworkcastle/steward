@@ -59,11 +59,11 @@ class ExpectedPagesTest {
         List<Calls.Entry> calls = endpoints.calls(Results::results).calls();
         assertThat(calls).extracting(Calls.Entry::label).filteredOn(l -> l.contains("PL")).hasSize(1);
         assertThat(calls).extracting(Calls.Entry::label).filteredOn(l -> l.contains("ELC")).hasSize(5);
-        Calls.Answer a = endpoints.calls(Results::results).answer(steward);
+        Calls.Breakdown a = endpoints.calls(Results::results).breakdown(steward);
         assertThat(a.amount()).isEqualTo(6);
         assertThat(a.cost()).as("ELC not known yet: still up to").isEqualTo("up to 6 calls");
         SAVED.add("ELC");
-        Calls.Answer both = endpoints.calls(Results::results).answer(steward);
+        Calls.Breakdown both = endpoints.calls(Results::results).breakdown(steward);
         assertThat(both.amount()).isEqualTo(2);
         assertThat(both.cost()).as("both expected: a count, not an up to").isEqualTo("2 calls");
     }

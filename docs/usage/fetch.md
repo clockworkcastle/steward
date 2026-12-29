@@ -115,6 +115,6 @@ Calls bettingWindow = endpoints.calls(ScoresApi.class, api -> api.odds(null, Lis
 
 A call's label shows only what differs between its calls ("ev-1", "ev-2"), in your words with `CallNames`.
 
-Each call in a calls answer carries its own cost (an endpoint's, from `@Cost` and `@CostEach`), and the answer's total
+Each call in a calls list's breakdown carries its own cost (an endpoint's, from `@Cost` and `@CostEach`), and the breakdown's total
 adds the due ones up: a list of 12 calls at 2 credits reads "24 credits". A plain `Calls.Entry` costs the action's cost
 per unit, unless you give it its own (its last argument).

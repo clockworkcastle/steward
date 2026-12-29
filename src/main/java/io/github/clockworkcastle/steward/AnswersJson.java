@@ -6,7 +6,7 @@ import io.github.clockworkcastle.steward.Estimate.Choice;
 
 /**
  * The JSON of Steward's answers, for its web API and Actuator endpoint: records with the same simple names and fields
- * as the answer classes (Steward's Estimate, {@link Calls.Answer}, {@link Calls.Line}),
+ * as the answer classes (Steward's Estimate, {@link Calls.Breakdown}, {@link Calls.Line}),
  * which have no public constructors. AnswersJsonTest keeps them in step.
  */
 final class AnswersJson {
@@ -19,11 +19,11 @@ final class AnswersJson {
                     boolean useItOrLoseIt, long afterTheReset, long optional, Steward.Balance usage, Level.Basis perRun) {
     }
 
-    record Answer(String api, String action, Priority priority, String unit, int due, int total, String cost, long amount,
+    record Breakdown(String api, String action, Priority priority, String unit, int due, int total, String cost, long amount,
                   List<Line> calls) {
 
-        static Answer of(Calls.Answer a) {
-            return new Answer(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(), a.cost(), a.amount(),
+        static Breakdown of(Calls.Breakdown a) {
+            return new Breakdown(a.api(), a.action(), a.priority(), a.unit(), a.due(), a.total(), a.cost(), a.amount(),
                     a.calls().stream().map(Line::of).toList());
         }
     }

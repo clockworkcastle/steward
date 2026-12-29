@@ -140,7 +140,7 @@ Calls squads = Calls.of(SQUADS, () -> teams.playingSoon().stream()
 steward.plan().add(squads).estimate().text();          // the due ones: "up to 2 calls · 902 remaining · fits 451 times"
 steward.plan().add(squads).all().estimate().text();    // every one, as if nothing were saved: "up to 3 calls · …"
 
-Calls.Answer a = squads.answer(steward);       // the same as a plan's breakdown() gives for it
+Calls.Breakdown a = squads.breakdown(steward);       // the same as a plan's breakdown() gives for it
 a.priority();   // NORMAL
 a.due();        // 2 (of a.total(): 3)
 a.cost();       // "up to 2 calls"

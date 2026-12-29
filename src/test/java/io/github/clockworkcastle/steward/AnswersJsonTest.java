@@ -16,7 +16,7 @@ class AnswersJsonTest {
 
     @Test
     void noPublicConstructors() {
-        for (Class<?> c : List.of(Estimate.class, Calls.Answer.class, Calls.Line.class)) {
+        for (Class<?> c : List.of(Estimate.class, Calls.Breakdown.class, Calls.Line.class)) {
             assertThat(Arrays.stream(c.getDeclaredConstructors()).map(Constructor::getModifiers).filter(Modifier::isPublic))
                     .as(c.getSimpleName()).isEmpty();
         }
@@ -25,7 +25,7 @@ class AnswersJsonTest {
     @Test
     void theJsonKeepsEveryField() {
         same(Estimate.class, AnswersJson.Estimate.class);
-        same(Calls.Answer.class, AnswersJson.Answer.class);
+        same(Calls.Breakdown.class, AnswersJson.Breakdown.class);
         same(Calls.Line.class, AnswersJson.Line.class);
     }
 

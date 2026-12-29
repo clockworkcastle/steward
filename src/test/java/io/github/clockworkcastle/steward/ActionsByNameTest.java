@@ -92,7 +92,7 @@ class ActionsByNameTest {
 
     @Test
     void anActionsCallsOrA404WhenItHasNone() {
-        Calls.Answer a = actions.calls("squads");
+        Calls.Breakdown a = actions.calls("squads");
         assertThat(a.due()).isEqualTo(1);
         assertThat(a.total()).isEqualTo(2);
         assertThatThrownBy(() -> actions.calls("highlights")).isInstanceOf(NoSuchElementException.class)

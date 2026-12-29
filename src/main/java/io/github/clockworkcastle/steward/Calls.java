@@ -57,7 +57,7 @@ public non-sealed interface Calls extends Work {
      * line ("24 credits", "up to 2 calls" for an "up to" action) and as a number, and each call with its own cost, the
      * due ones numbered from 1 in order.
      */
-    final class Answer {
+    final class Breakdown {
 
         private final String api;
         private final String action;
@@ -69,7 +69,7 @@ public non-sealed interface Calls extends Work {
         private final long amount;
         private final List<Line> calls;
 
-        Answer(String api, String action, Priority priority, String unit, int due, int total, String cost, long amount, List<Line> calls) {
+        Breakdown(String api, String action, Priority priority, String unit, int due, int total, String cost, long amount, List<Line> calls) {
             this.api = api;
             this.action = action;
             this.priority = priority;
@@ -119,7 +119,7 @@ public non-sealed interface Calls extends Work {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Answer o && Objects.equals(api, o.api) && Objects.equals(action, o.action) && Objects.equals(priority, o.priority) && Objects.equals(unit, o.unit) && due == o.due && total == o.total && Objects.equals(cost, o.cost) && amount == o.amount && Objects.equals(calls, o.calls);
+            return other instanceof Breakdown o && Objects.equals(api, o.api) && Objects.equals(action, o.action) && Objects.equals(priority, o.priority) && Objects.equals(unit, o.unit) && due == o.due && total == o.total && Objects.equals(cost, o.cost) && amount == o.amount && Objects.equals(calls, o.calls);
         }
 
         @Override
@@ -129,7 +129,7 @@ public non-sealed interface Calls extends Work {
 
         @Override
         public String toString() {
-            return "Answer[api=" + api + ", action=" + action + ", priority=" + priority + ", unit=" + unit + ", due=" + due + ", total=" + total + ", cost=" + cost + ", amount=" + amount + ", calls=" + calls + "]";
+            return "Breakdown[api=" + api + ", action=" + action + ", priority=" + priority + ", unit=" + unit + ", due=" + due + ", total=" + total + ", cost=" + cost + ", amount=" + amount + ", calls=" + calls + "]";
         }
     }
 
@@ -205,7 +205,7 @@ public non-sealed interface Calls extends Work {
     }
 
     /** Steward's answer for these calls: no calls made, nothing held. */
-    default Answer answer(Steward steward) {
+    default Breakdown breakdown(Steward steward) {
         ActionInfo a = action();
         String unit = steward.balance(a.resource()).unit();
         List<Line> items = new ArrayList<>();
@@ -223,6 +223,6 @@ public non-sealed interface Calls extends Work {
         }
         long cost = priced ? own : a.estimatedCost().total(due);
         String line = (a.upTo() && cost > 0 ? "up to " : "") + Units.of(cost, unit);
-        return new Answer(a.resource(), a.name(), a.priority(), unit, due, items.size(), line, cost, List.copyOf(items));
+        return new Breakdown(a.resource(), a.name(), a.priority(), unit, due, items.size(), line, cost, List.copyOf(items));
     }
 }

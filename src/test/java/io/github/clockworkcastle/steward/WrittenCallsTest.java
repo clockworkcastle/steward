@@ -113,7 +113,7 @@ class WrittenCallsTest {
     @Test
     void listedAsAnActionEachCallAtItsOwnCost() {
         EndpointCalls calls = endpoints.calls(Odds.class, o -> o.eventOdds(null, null, "h2h,btts,totals", null)).as(BetWindow.class);
-        Calls.Answer a = calls.answer(steward);
+        Calls.Breakdown a = calls.breakdown(steward);
         assertThat(a.action()).isEqualTo("bet-window");
         assertThat(a.priority()).isEqualTo(Priority.ESSENTIAL);
         assertThat(a.due()).as("one per game").isEqualTo(2);

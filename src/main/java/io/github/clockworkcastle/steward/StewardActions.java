@@ -207,13 +207,13 @@ public final class StewardActions {
     }
 
     /** The calls this action would make: IllegalArgumentException if it isn't declared, NoSuchElementException if it has no calls list. */
-    public Calls.Answer calls(String action) {
+    public Calls.Breakdown calls(String action) {
         action(action);
         Calls c = calls.get(action);
         if (c == null) {
             throw new NoSuchElementException("\"" + action + "\" has no calls list");
         }
-        return c.answer(steward);
+        return c.breakdown(steward);
     }
 
     /** The calls list for this action on this API, or null (the Actuator endpoint's lookup). */

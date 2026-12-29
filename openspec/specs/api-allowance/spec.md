@@ -1366,7 +1366,7 @@ Checked by: `WrittenCallsTest`
 - **THEN** its answer is "bet-window" at essential priority, 2 due, each call 3 credits
 
 ### Requirement: Calls lists price each call
-Each call in a calls answer SHALL carry its own cost (an endpoint call's, else the action's per unit), and the answer's
+Each call in a calls list's breakdown SHALL carry its own cost (an endpoint call's, else the action's per unit), and the breakdown's
 total SHALL be the sum of the due calls' costs, "up to" kept for an action that is.
 
 Checked by: `CallsPricesTest`
@@ -1604,7 +1604,7 @@ Checked by: `ActionsByNameTest`, `StewardWebControllerTest`
 - **THEN** the one choice reads "up to 12 calls · 850 remaining", affordable
 
 ### Requirement: Answers without public constructors
-`Estimate`, `Calls.Answer` and `Calls.Line` SHALL have no public constructor; Steward's web API and Actuator endpoint
+`Estimate`, `Calls.Breakdown` and `Calls.Line` SHALL have no public constructor; Steward's web API and Actuator endpoint
 SHALL answer them with the same JSON fields as in 0.14.
 
 Checked by: `AnswersJsonTest`, `PublicApiTest`

@@ -87,7 +87,7 @@ class StewardWebController {
     public AnswersJson.Estimate estimate(@RequestBody List<StewardActions.Ask> parts) { return actions.estimate(parts).json(); }
 
     @GetMapping("/actions/{action}/calls")
-    public AnswersJson.Answer calls(@PathVariable String action) { return AnswersJson.Answer.of(actions.calls(action)); }
+    public AnswersJson.Breakdown calls(@PathVariable String action) { return AnswersJson.Breakdown.of(actions.calls(action)); }
 
     /** The web API's errors as Problem Details: only for this controller (first for it), so the app's own handling is unchanged. */
     @RestControllerAdvice(assignableTypes = StewardWebController.class)
